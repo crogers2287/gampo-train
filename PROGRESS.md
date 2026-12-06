@@ -253,3 +253,9 @@
 - **Tests run & result** — All 17 local unit tests and three subtests passed, including exact signed PPO clipping derivatives, zero advantages for tied rewards, document boundaries, native token/probability alignment and BF16 master updates. The CLI loaded in a CPU-only environment. [Commands and scope](docs/PHASE-3.md)
 - **Peak VRAM (GPU 0 / GPU 1)** — These checks ran on CPU.
 - **Next step / Blockers** — Test against the independently built latest Basalt stock reference, then run the SFT and four-rollout update on both hosts.
+
+- **Commit / Step** — Add a Linux stdio judge for complete Python coding trajectories.
+- **What changed** — The judge runs a fresh isolated interpreter per case and scores its stdout in the parent. The subprocess has a syscall allowlist, bounded CPU, memory, wall time and output, and receives only the current input.
+- **Tests run & result** — A sorting solution passed both cases on fred, Randy and the symmetric host. A wrong program, an attempted host file read and oversized output failed. The full local suite passed 18 tests, three subtests and CPU CTest.
+- **Peak VRAM (GPU 0 / GPU 1)** — The verifier runs on CPU.
+- **Next step / Blockers** — Run the integrated native policy and verifier against the pinned Basalt main build.

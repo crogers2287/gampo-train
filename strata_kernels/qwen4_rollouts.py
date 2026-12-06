@@ -146,6 +146,10 @@ def _integer(node, x):
 
 def verify(task, text):
     kind = task["verifier_type"]
+    if kind == "python_stdio":
+        from .python_verifier import run_cases
+
+        return run_cases(text, task["cases"])
     if kind == "json_value":
         if "expected" not in task:
             raise ValueError("JSON task needs an expected value")
