@@ -289,3 +289,9 @@
 - **Tests run & result** — The exact checkout accepted the patch, an unqualified executable was rejected, 19 trainer tests and three subtests passed, and CPU CTest passed. A first 2,048-token request exposed Basalt's eight-position admission reserve. After fixing it in the trainer and probe, Randy generated real 2,048-token continuations.
 - **Peak VRAM (GPU 0 / GPU 1)** — The first admission attempt reached 13,908 / 9,259 MiB. Longer backward measurements are recorded separately when complete.
 - **Next step / Blockers** — Collect the length-dependent device-wide peaks and the second rig's reward-checkpoint evidence before Phase 4.
+
+- **Commit / Step** — Profile the real coding rollout and checkpointed backward on Randy at full configured length.
+- **What changed** — Added the actual device samples' peaks, response counts, gradients, and generation-versus-training log-probability checks. [Length profile](docs/PHASE-3.md)
+- **Tests run & result** — All four continuations reached 2,048 emitted tokens. Backward and Adam completed at 512, 1,024 and 2,048 input tokens. Worst log-probability error at full length was 2.56e-6 nats. This group's equal verifier rewards left Anchor KL as its gradient source.
+- **Peak VRAM (GPU 0 / GPU 1)** — Generation 13,970 / 9,259 MiB. Full-length backward 14,918 / 10,603 MiB, leaving 1,624 MiB on the 5070. Both inference models on Randy returned to ready.
+- **Next step / Blockers** — Randy is eligible for the measured sequential sweep. Collect tenspeed's second genuine reward update and final reload before Phase 4.

@@ -34,3 +34,16 @@ A `python_stdio` task accepts a complete Python program and a list of `{"stdin":
 ### Randy hardware smoke
 
 On the official pack and Basalt `a8c99e07`, the warm-up consumed nine labeled tokens. The first four integer-doubling expressions all passed. The second task asked for rounding down to the nearest even integer. One of four expressions passed the verifier and received 0.99125; the other three received zero. The policy-plus-anchor gradient norm was 0.02134 before replay on that step. Its maximum difference between behavior and trainer token log probabilities was 1.69e-6 nats. The updated BF16 overlay was saved and reloaded exactly and had a different hash from the warm overlay. The 5070 peaked at 10,349 MiB. These tasks establish end-to-end reward training on Randy. Held-out performance requires the three-arm evaluation. [Full training journal](../tests/fixtures/qwen4_training_asymmetric.json)
+
+### Randy at coding rollout lengths
+
+Four independent T=2 generations each emitted 2,048 tokens after a 151-token coding prompt. Total device usage was sampled every 200 ms with the trainer and head resident. Training used unpadded prefixes of the longest trajectory and the production checkpointed objective, with an FP32 Adam update at each length. All four answers failed the task's verifier. The relative policy advantages were zero, and Anchor KL supplied the measured gradients. [Raw measurements](../tests/fixtures/qwen4_rollout_memory_asymmetric.json)
+
+| Work | 5060 Ti peak (MiB) | 5070 peak (MiB) |
+| --- | ---: | ---: |
+| Generate four 2,048-token answers | 13,970 | 9,259 |
+| Backward at 512 input tokens | 14,808 | 10,379 |
+| Backward at 1,024 input tokens | 14,892 | 10,471 |
+| Backward at 2,048 input tokens | 14,918 | 10,603 |
+
+At the configured 2,048-token training limit the 5070 had 1,624 MiB of its reported 12,227 MiB left. The final backward used 1,898 response targets and differed from generation by at most 2.56e-6 nats per token. Randy can run this measured one-trajectory-at-a-time workload with its Qwen4 serving model unloaded.

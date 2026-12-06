@@ -1,0 +1,97 @@
+{
+  "profile": "5060ti_16gb_plus_5070_12gb",
+  "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+  "engine_sha256": "ed6e7fc9eb7c48f67aa74e17a822141e7566e17d896f62cb71207d3e03934a7d",
+  "stages": {
+    "rollout": {
+      "elapsed_s": 134.7681934630964,
+      "device_peak_mib": [
+        13970,
+        9259
+      ],
+      "device_total_mib": [
+        16311,
+        12227
+      ],
+      "prompt_tokens": 151,
+      "generated_tokens": [
+        2048,
+        2048,
+        2048,
+        2048
+      ],
+      "passed": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    "backward_512": {
+      "input_tokens": 512,
+      "response_targets": 362,
+      "seed": 818,
+      "group_advantage": 0.0,
+      "metrics": {
+        "primary": -0.0,
+        "anchor_kl": 0.0004917940823361278,
+        "tokens": 362,
+        "max_behavior_logprob_error": 2.2651365725323558e-06
+      },
+      "grad_norm": 1.6747730114730075e-05,
+      "elapsed_s": 108.58166004996747,
+      "device_peak_mib": [
+        14808,
+        10379
+      ],
+      "device_total_mib": [
+        16311,
+        12227
+      ]
+    },
+    "backward_1024": {
+      "input_tokens": 1024,
+      "response_targets": 874,
+      "seed": 818,
+      "group_advantage": 0.0,
+      "metrics": {
+        "primary": -0.0,
+        "anchor_kl": 0.00034376655821688473,
+        "tokens": 874,
+        "max_behavior_logprob_error": 2.4537439458072186e-06
+      },
+      "grad_norm": 4.722409812529804e-06,
+      "elapsed_s": 142.9772119729314,
+      "device_peak_mib": [
+        14892,
+        10471
+      ],
+      "device_total_mib": [
+        16311,
+        12227
+      ]
+    },
+    "backward_2048": {
+      "input_tokens": 2048,
+      "response_targets": 1898,
+      "seed": 818,
+      "group_advantage": 0.0,
+      "metrics": {
+        "primary": -0.0,
+        "anchor_kl": 0.00041678769048303366,
+        "tokens": 1898,
+        "max_behavior_logprob_error": 2.5559083951520734e-06
+      },
+      "grad_norm": 5.019496711611282e-06,
+      "elapsed_s": 233.607181845,
+      "device_peak_mib": [
+        14918,
+        10603
+      ],
+      "device_total_mib": [
+        16311,
+        12227
+      ]
+    }
+  }
+}
