@@ -7,8 +7,42 @@ engine serves, but with backward passes, so adapters and healing runs train agai
 **Status: V.1 (experimental).**
 - First target: [inclusionAI/Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) (BailingMoeV3, 8B total /
   1.3B active, 128 experts, top-8).
-- Tested on Windows with CUDA 13.2, MSVC 2022, PyTorch 2.11 (cu128) and RTX 40/50-series cards (sm_89, sm_120).
+- Tested on Windows with CUDA 13.2, MSVC 2022 and PyTorch 2.11 (cu128), on an RTX 4070 Ti SUPER.
+- Also compiled for RTX 50-series (sm_120) but not yet run on one.
 - Other systems are untested.
+
+## Goal
+
+Bring model customization within reach of the hardware people actually have: consumer cards and older server cards,
+not rented clusters.
+
+- **Train against the deployed weights.** The kernels train directly against the quantized weights you will run, so a
+  3-bit model can be adapted or repaired on an 8-12 GB card.
+- **Honest comparisons.** The ledger keeps those runs comparable, so "it got better" means it got better.
+- **Future planner UI.** Pick a model, your card and a method, and see whether it fits, how long it will take and
+  what to compare it against, before you spend the GPU time.
+
+## Hardware
+
+V.1 peak VRAM, measured at the default batch of 2 × 4,096 tokens:
+
+| what you train | peak VRAM | 8 GB card | 12 GB card | 16 GB+ card |
+|---|---|---|---|---|
+| 1-pass adapter, Q3 GGUF experts | 6.4 GB | yes | yes | yes |
+| loop adapter (T=2), Q3 GGUF experts | 8.8 GB | needs a smaller batch (not yet measured) | yes | yes |
+| 1-pass adapter, Q6 GGUF experts | 9.9 GB | no | yes | yes |
+| either adapter, int8 experts | 11.8 GB | no | tight | yes |
+
+About 4.7 GB of that is fixed: the model with Q3 experts. Most of the rest scales with the batch.
+
+| GPU family | arch | status |
+|---|---|---|
+| RTX 40 series | sm_89 | **supported, tested** |
+| RTX 50 series | sm_120 | compiled, not yet run |
+| RTX 30 series, A40 / A100 / A-series workstation | sm_80 / sm_86 | uses the same instructions; needs a build flag and testing (next release) |
+| DGX Spark / GB10 | sm_121, ARM Linux | should work once there is a Linux build; forks welcome |
+| V100, T4, RTX 20 series | sm_70 / sm_75 | no BF16 tensor cores: needs an FP16 tensor-core path (planned) |
+| P40, P100, GTX 10 series | sm_60 / sm_61 | no tensor cores: needs an int8 (dp4a) / FP32 path (planned). The P40's 24 GB and fast int8 make it a good target. |
 
 ## What's in it
 
@@ -90,6 +124,26 @@ untuned control.
 
 The ledger encodes that lesson so it isn't repeated. Next steps: LoRA/partial unfreeze with a stronger teacher, and a
 redesigned loop (V3) under the same matched-control rules.
+
+## Roadmap
+
+1. **Home-GPU release.**
+   - RTX 30 / Ampere builds.
+   - A batch-size setting with a measured configuration for 8 GB cards.
+   - A plain-text data loader: bring your own text, no teacher traces needed. Cross-entropy alone trained as well as
+     distillation in our tests.
+   - A tested "fits on my card" table.
+2. **Older server cards.**
+   - An FP16 tensor-core path (V100, T4, RTX 20).
+   - An int8 dp4a / FP32 path (P40, P100).
+3. **More platforms.** A Linux build, then ARM Linux (DGX Spark / GB10).
+4. **More models** beyond Ling-3.0-tiny, starting with other MoE models served by Strata.
+5. **More training methods.** LoRA and partial unfreezing on the attention and shared experts, anchored to the stock
+   model, under the same matched-control rules.
+6. **Planner UI.** Choose a model, card, quant and method, and see the VRAM and time estimate before running. It will
+   then launch the runs and read the results back through the ledger.
+
+Contributions, forks and hardware reports are welcome, especially from people on older or unusual cards.
 
 ## Credits and license
 
