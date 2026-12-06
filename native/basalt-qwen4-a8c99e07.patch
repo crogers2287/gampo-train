@@ -1,0 +1,834 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c2e34fe..1adac26 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,6 +210,12 @@ add_library(model_qwen4exp STATIC src/models/qwen4exp/adapter.cpp src/models/qwe
+   src/models/qwen4exp/cli/control_vectors.cpp
+   src/models/qwen4exp/cli/report.cpp
+   src/models/qwen4exp/load/qfn_run.cpp)
++find_package(OpenSSL REQUIRED COMPONENTS Crypto)
++target_sources(model_qwen4exp PRIVATE src/models/qwen4exp/serve/loop_overlay.cpp src/models/qwen4exp/serve/loop_verify.cpp)
++find_path(GAMPO_LOOP_INCLUDE qwen4_loop.h REQUIRED)
++find_library(GAMPO_LOOP_LIBRARY strata_qwen4_loop REQUIRED)
++target_include_directories(model_qwen4exp PRIVATE "${GAMPO_LOOP_INCLUDE}")
++target_link_libraries(model_qwen4exp PRIVATE OpenSSL::Crypto "${GAMPO_LOOP_LIBRARY}")
+ target_include_directories(model_qwen4exp PRIVATE ${_gpu_include_directories})
+ target_include_directories(model_qwen4exp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/program/tokenizer)
+ target_link_libraries(model_qwen4exp PUBLIC model tokenizer serve_shared model_qwen4exp_engine engine_session grammar model_qwen4exp_prefill spec ${_gpu_runtime_target})
+diff --git a/include/basalt/models/qwen4exp/decode/verify.hpp b/include/basalt/models/qwen4exp/decode/verify.hpp
+index 33f7f48..690f166 100644
+--- a/include/basalt/models/qwen4exp/decode/verify.hpp
++++ b/include/basalt/models/qwen4exp/decode/verify.hpp
+@@ -114,6 +114,8 @@ public:
+     /// Called before a batch window's graphs are captured (they take device memory): the engine makes `bytes` of room above
+     /// its reserve, as the elastic KV does, or says why not. Null: no room is made.
+     std::function<bool(uint64_t bytes, std::string& err)> graph_room;
++    // Records the overlay on the last middle stage's stream, before handing its rows to the next visit.
++    std::function<bool(float*, float*, float*, int, cudaStream_t)> finish_middle;
+     Verifier() = default;
+     ~Verifier();
+     Verifier(const Verifier&) = delete;
+diff --git a/include/basalt/models/qwen4exp/options.hpp b/include/basalt/models/qwen4exp/options.hpp
+index 478ed34..bb680b0 100644
+--- a/include/basalt/models/qwen4exp/options.hpp
++++ b/include/basalt/models/qwen4exp/options.hpp
+@@ -8,6 +8,8 @@
+ namespace basalt::models::qwen4exp {
+
+ struct Options : CommonOptions {
++    std::string loop_overlay;
++    int loop_passes = 0;
+     /// The forms the pack's weights are in, from its sections (qfn_run): the prompt path's readers and buffers follow them.
+     bool native_dense = false;   ///< the dense projections are native GGUF blocks (no int8 copy)
+     bool hc_bf16 = false;        ///< the hyper-connection matrices are BF16 (no int8 or FP8 copy)
+diff --git a/include/basalt/models/qwen4exp/train_io.hpp b/include/basalt/models/qwen4exp/train_io.hpp
+new file mode 100644
+index 0000000..5a309fe
+--- /dev/null
++++ b/include/basalt/models/qwen4exp/train_io.hpp
+@@ -0,0 +1,94 @@
++#pragma once
++#include "basalt/model/adapter.hpp"
++#include <cuda_runtime.h>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <vector>
++
++namespace gampo_train {
++constexpr int hidden = 2048, streams = 4, middle = hidden * streams;
++inline const char* root() { return std::getenv("GAMPO_TRAIN_IO"); }
++inline bool active() { return root() != nullptr; }
++inline int inject_at = -1;
++constexpr int replay_width = 10 * hidden + 16;
++inline int replay_start = 0, replay_end = 0;
++inline float* replay = nullptr;
++inline bool tap(int layer, int offset, const void* src, size_t bytes, cudaStream_t stream) {
++    if (!replay || layer < replay_start || layer >= replay_end) return true;
++    return cudaMemcpyAsync(replay + (layer - replay_start) * replay_width + offset,
++                           src, bytes, cudaMemcpyDeviceToHost, stream) == cudaSuccess;
++}
++inline float *input = nullptr, *boundary = nullptr, *head = nullptr;
++
++inline bool capture(float* host, const float* device, int n, cudaStream_t stream) {
++    return cudaMemcpyAsync(host, device, sizeof(float) * n, cudaMemcpyDeviceToHost, stream) == cudaSuccess;
++}
++
++template<class Session, class Settle>
++int forward(Session& session, int max_context, Settle settle) {
++    // One process owns one document and one visit to the middle slice. Each
++    // visit starts with fresh KV, GDN and PLE state and commits every position.
++    namespace fs = std::filesystem;
++    const fs::path dir(root());
++    auto fail = [](const char* msg) { std::fprintf(stderr, "Basalt training forward: %s\n", msg); return 1; };
++    std::ifstream ids(dir / "tokens.i32", std::ios::binary | std::ios::ate);
++    const auto bytes = ids.tellg();
++    if (bytes <= 0 || bytes % sizeof(int32_t) || bytes / sizeof(int32_t) > (size_t)max_context)
++        return fail("invalid document length");
++    std::vector<int32_t> tokens((size_t)bytes / sizeof(int32_t));
++    if (!ids.seekg(0).read(reinterpret_cast<char*>(tokens.data()), bytes)) return fail("short token file");
++    for (int32_t id : tokens) if (id < 0 || id >= 248320) return fail("invalid token ID");
++    const bool input_middle = fs::exists(dir / "middle.f32"), input_coda = fs::exists(dir / "coda.f32");
++    if (input_middle && input_coda) return fail("ambiguous injection");
++    inject_at = input_middle ? 12 : input_coda ? 28 : -1;
++    std::ifstream activation;
++    if (inject_at >= 0) {
++        activation.open(dir / (input_middle ? "middle.f32" : "coda.f32"), std::ios::binary | std::ios::ate);
++        if (activation.tellg() != static_cast<std::streamoff>(tokens.size() * middle * sizeof(float)))
++            return fail("activation dimensions differ from document");
++        activation.seekg(0);
++    }
++    std::ofstream tape;
++    size_t tape_values = 0;
++    if (std::getenv("GAMPO_REPLAY_TAPE")) {
++        if (inject_at != 12 && inject_at != 28) return fail("replay requires a middle or coda input");
++        replay_start = inject_at;
++        replay_end = inject_at == 12 ? 28 : 40;
++        tape_values = (replay_end - replay_start) * replay_width + middle;
++        if (cudaHostAlloc(&replay, tape_values * sizeof(float), cudaHostAllocPortable) != cudaSuccess)
++            return fail("replay tape buffer");
++        tape.open(dir / "replay.f32", std::ios::binary | std::ios::trunc);
++        if (!tape) return fail("opening replay tape");
++    }
++    std::ofstream results(dir / "states.f32", std::ios::binary | std::ios::trunc);
++    if (!results || cudaHostAlloc(&input, (2 * middle + hidden) * sizeof(float), cudaHostAllocPortable) != cudaSuccess)
++        return fail("training buffers");
++    boundary = input + middle;
++    head = boundary + middle;
++    basalt::model::ModelSession* slot = &session;
++    int keep = 1;
++    std::string error;
++    auto room = session.kv_back(tokens.size());
++    if (!room.ok()) return fail(room.message.c_str());
++    for (size_t pos = 0; pos < tokens.size(); ++pos) {
++        if (inject_at >= 0 && !activation.read(reinterpret_cast<char*>(input), middle * sizeof(float)))
++            return fail("short activation file");
++        basalt::model::DecodeRequest request;
++        request.tokens = &tokens[pos]; request.n_tokens = 1; request.pos = pos;
++        auto result = session.decode_window(request);
++        if (result.ok()) result = session.decode_kept(&slot, &keep, 1);
++        if (!result.ok()) return fail(result.message.c_str());
++        if (!settle(error)) return fail(error.c_str());
++        if (replay && !tape.write(reinterpret_cast<const char*>(replay), tape_values * sizeof(float)))
++            return fail("writing replay tape");
++        if (!results.write(reinterpret_cast<const char*>(boundary), (middle + hidden) * sizeof(float)))
++            return fail("writing hidden states");
++    }
++    results.close();
++    if (replay) tape.close();
++    return results && (!replay || tape) ? 0 : fail("closing hidden states or replay tape");
++}
++}
+diff --git a/src/models/qwen4exp/decode/verify/batch_execution.cpp b/src/models/qwen4exp/decode/verify/batch_execution.cpp
+index afdbb94..bbef9ce 100644
+--- a/src/models/qwen4exp/decode/verify/batch_execution.cpp
++++ b/src/models/qwen4exp/decode/verify/batch_execution.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+ #include "diagnostics.hpp"
+@@ -260,7 +261,7 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
+     // the sampling is queued behind the window's graph before the host waits for it: the picks' launches overlap the graph's
+     // tail instead of following its wait (the stream orders them; a window that fails is discarded whole, its picks with it)
+     const bool tail_sample = le_ >= g.n_layers;
+-    if (tail_sample && !sample_rows(R, err, false)) return false;
++    if (tail_sample && !gampo_train::active() && !sample_rows(R, err, false)) return false;
+     progress_at("verify batch: waiting for the GPU to finish the window", R);
+     const cudaError_t se = cudaStreamSynchronize(cs_);
+     const bool dm_ok = !dm || dm_end(err);
+@@ -270,7 +271,7 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
+     if (prof_on_) collect_profile();
+     ++windows;
+     if (le_ < g.n_layers) return next_ == nullptr || next_->run_slot_segs(rows, lens, S, tokens, pos, pool, next_user_, out, err);
+-    for (int t = 0; t < R; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
++    for (int t = 0; t < R; ++t) out[t] = gampo_train::active() ? 0 : ((volatile int32_t*) h_out_)[t];
+     progress_at("decode");
+     progress_beat();
+     return true;
+diff --git a/src/models/qwen4exp/decode/verify/expert_resources.cpp b/src/models/qwen4exp/decode/verify/expert_resources.cpp
+index 0003821..cb9a547 100644
+--- a/src/models/qwen4exp/decode/verify/expert_resources.cpp
++++ b/src/models/qwen4exp/decode/verify/expert_resources.cpp
+@@ -30,6 +30,7 @@
+ namespace basalt::core {
+
+ bool Verifier::tile_layer(int64_t l) const {
++    if (std::getenv("GAMPO_GROUPED_NVFP4") != nullptr) return false;
+     if (!ar_on() || g_ == nullptr || g_->dense() || l < 0) return false;
+     const auto& lay = basalt::kernels::cpu::expert_layout();
+     if (!lay.native || (size_t) l >= lay.fmt.size()) return false;
+diff --git a/src/models/qwen4exp/decode/verify/lifecycle.cpp b/src/models/qwen4exp/decode/verify/lifecycle.cpp
+index bf84850..5005c86 100644
+--- a/src/models/qwen4exp/decode/verify/lifecycle.cpp
++++ b/src/models/qwen4exp/decode/verify/lifecycle.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "basalt/core/device_copy.hpp"
+ #include "common.hpp"
+ #include "basalt/models/qwen4exp/shape.hpp"
+@@ -272,7 +273,7 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
+         head_mixed_ = b.take<float>(T * N); head_inj_ = b.take<float>(HC);
+         sh_gate_ = b.take<float>(T * (uint64_t) g.ffn_width());
+         sh_up_ = b.take<float>(T * (uint64_t) g.ffn_width()); sh_g_ = b.take<float>(T + 4);
+-        head_logits_ = b.take<float>(T * (uint64_t) n_vocab_);
++        head_logits_ = b.take<float>(gampo_train::active() ? 1 : T * (uint64_t) n_vocab_);
+         if (head_ != nullptr && head_->vproxy() != nullptr) {
+             vhead_scratch_ = b.take<uint8_t>(basalt::kernels::q6k_vhead_scratch_bytes());
+             head_from_d_ = b.take<int32_t>(4);
+diff --git a/src/models/qwen4exp/decode/verify/record.cpp b/src/models/qwen4exp/decode/verify/record.cpp
+index 2670962..019128b 100644
+--- a/src/models/qwen4exp/decode/verify/record.cpp
++++ b/src/models/qwen4exp/decode/verify/record.cpp
+@@ -43,6 +43,10 @@ bool Verifier::WindowRecorder::run() {
+     }
+     if (lz_open) cudaStreamWaitEvent(cs, v_.lz_join_, 0);
+     if (v_.le_ < g.n_layers) {   // a layer split's earlier stage: hand the residual on, no head
++        if (v_.finish_middle && !v_.finish_middle(v_.R_, v_.bo_, v_.inj2_, T, cs)) {
++            err = "recording the middle-pass overlay";
++            return false;
++        }
+         float* hout = v_.hand_out_;
+         copy_from_mapped(hout, v_.R_, (int64_t) T * HC * N, cs);
+         copy_from_mapped(hout + (size_t) T * HC * N, v_.bo_, (int64_t) T * N, cs);
+diff --git a/src/models/qwen4exp/decode/verify/record_head.cpp b/src/models/qwen4exp/decode/verify/record_head.cpp
+index fb2f795..70697d4 100644
+--- a/src/models/qwen4exp/decode/verify/record_head.cpp
++++ b/src/models/qwen4exp/decode/verify/record_head.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "record.hpp"
+ #include "expert_plan.hpp"
+@@ -71,6 +72,10 @@ bool Verifier::WindowRecorder::head() {
+                 }
+             }
+         }
++        if (gampo_train::replay && gampo_train::replay_end == 40 &&
++            !gampo_train::capture(gampo_train::replay + 12*gampo_train::replay_width, Rt(0), HC*N, cs)) return false;
++        if (gampo_train::active())
++            return T == 1 && gampo_train::capture(gampo_train::head, v_.head_mixed_, N, cs);
+         if (v_.head_ != nullptr && v_.head_->loaded()) {
+             try {
+                 if (!head_q8) native_quantize_q8_1(v_.head_mixed_, v_.xq_, (int) N, T, cs);
+diff --git a/src/models/qwen4exp/decode/verify/record_layer.cpp b/src/models/qwen4exp/decode/verify/record_layer.cpp
+index 1843e44..cdf3335 100644
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "record.hpp"
+ #include "expert_plan.hpp"
+@@ -65,6 +66,12 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+     // the previous layer's FFN write, folded into this layer's first read (a control vector after it has
+     // already applied it)
+     bool pending = l > 0 && !cvec().covers(l - 1);
++    if (gampo_train::active() && l == gampo_train::inject_at) {
++        if (T != 1 || cudaMemcpyAsync(Rt(0), gampo_train::input, HC * N * sizeof(float),
++                                      cudaMemcpyHostToDevice, cs) != cudaSuccess) return false;
++        pending = false;
++        comb_def = false;
++    }
+     if (comb_def && !(dec_hc && pending && !(l == 1 && ple_on))) flush_comb();
+     if (l == 1 && ple_on) {
+         if (!ple_side && v_.ple_dev_ != nullptr && !v_.batch_rec_) {   // --exp ple_dev: no host rows to wait for
+@@ -236,13 +243,19 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             gr_read_group(0, pending, v_.inj2_, v_.inj_);
+         }
+     }
++    if (gampo_train::replay && l == 28 && gampo_train::replay_end == 28 &&
++        !gampo_train::capture(gampo_train::replay + 16*gampo_train::replay_width, Rt(0), HC*N, cs)) return false;
++    if (gampo_train::active() && l == 28 &&
++        !gampo_train::capture(gampo_train::boundary, Rt(0), HC * N, cs)) return false;
++    if (!gampo_train::tap(l, 0, Rt(0), HC*N*4, cs) ||
++        !gampo_train::tap(l, 4*N, v_.mixed_, N*4, cs)) return false;
+     stamp(l, 1);
+     // the block drafter's taps of layer l - 1: layer l's block input (the hc read's mixed rows), what the drafter was
+     // trained on
+     for (size_t k = 0; k < v_.df_layers_.size() && v_.df_taps_ != nullptr; ++k)
+         if (v_.df_layers_[k] + 1 == l)
+             cudaMemcpy2DAsync(v_.df_taps_ + k * N, (size_t) v_.df_ld_ * sizeof(float), v_.mixed_, (size_t) N * sizeof(float),
+-                              (size_t) N * sizeof(float), (size_t) n, cudaMemcpyDeviceToDevice, cs);
++                              (size_t) N * sizeof(float), (size_t) n, cudaMemcpyDefault, cs);
+     if (gs_ring) {
+         if (!read_q8) native_quantize_q8_1(v_.mixed_, v_.xq_, (int) N, n, cs);
+         const int64_t r = l - v_.lb_;
+@@ -343,6 +356,8 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             gr_read_group(1, true, v_.inj_, v_.inj2_);
+         }
+     }
++    if (!gampo_train::tap(l, 5*N, Rt(0), HC*N*4, cs) ||
++        !gampo_train::tap(l, 9*N, v_.mixed_, N*4, cs)) return false;
+     if (g.dense()) return dense_ffn(l, v);   // the feed-forward is a gated MLP: no router, experts or side branch
+     if (sh_fork) {
+         cudaEventRecord(v_.ev_fork_, cs);
+@@ -404,6 +419,8 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             route_tail_skip(v_.ids_, v_.w_, held, n * (int) K, (int) K, v_.route_tail_skip_, (int) g.n_expert,
+                             v_.dm_->route_counts, cs);
+     }
++    if (!gampo_train::tap(l, 10*N, v_.ids_, K*4, cs) ||
++        !gampo_train::tap(l, 10*N+K, v_.w_, K*4, cs)) return false;
+     if (dm) {   // the tiers, CUDA0's plan, the q8_1 rows and the rings in one launch
+         DmRouteArgs ra;
+         ra.ids = v_.ids_; ra.x = xm; ra.n_tok = n; ra.k = (int) K; ra.n_embd = (int) N;
+diff --git a/src/models/qwen4exp/flags.cpp b/src/models/qwen4exp/flags.cpp
+index 611760e..9bcf623 100644
+--- a/src/models/qwen4exp/flags.cpp
++++ b/src/models/qwen4exp/flags.cpp
+@@ -25,6 +25,14 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
+     if (model::parse_rope_flag(a, args, o.rope)) {}
+     else if (model::parse_route_flag(a, args, o.route, code)) {}
+     else if (a == "--prompt-cache-every") o.prompt_cache_every = std::max(0LL, std::atoll(args.next("--prompt-cache-every")));
++    else if (a == "--loop-overlay") o.loop_overlay = args.next("--loop-overlay");
++    else if (a == "--loop-passes") {
++        std::string value = args.next("--loop-passes");
++        if (value != "1" && value != "2" && value != "3") {
++            basalt::log::error("basalt", "--loop-passes must be 1, 2 or 3");
++            code = 2;
++        } else o.loop_passes = value[0] - '0';
++    }
+     else if (a == "--dump-residual") o.dump_residual = args.next("--dump-residual");
+     else if (a == "--dump-mixed") o.dump_mixed = args.next("--dump-mixed");
+     else if (a == "--dump-routing") o.dump_routing = args.next("--dump-routing");
+diff --git a/src/models/qwen4exp/load/layer_plan.cpp b/src/models/qwen4exp/load/layer_plan.cpp
+index 92778e2..5fd427e 100644
+--- a/src/models/qwen4exp/load/layer_plan.cpp
++++ b/src/models/qwen4exp/load/layer_plan.cpp
+@@ -57,6 +57,7 @@ int layer_plan(Context& context) {
+         const size_t ns = o.gpus.cards.size();
+         LayerSplit& split = *context.split;
+         LayerSplit::Open in;
++        in.loop = o.loop_passes > 1;
+         in.pack = &pack_files;
+         in.native_shards = &o.native_shards;
+         in.skip = &skip;
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index b922855..98b620e 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -22,6 +22,16 @@ namespace basalt::models::qwen4exp {
+
+ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+     using namespace basalt::models::qwen4exp::generate;
++    if (!o.loop_passes) o.loop_passes = o.loop_overlay.empty() ? 1 : 2;
++    if (o.loop_passes > 1) {
++        if (o.loop_overlay.empty() || !o.serve || o.gpus.mode != basalt::program::GpuMode::Split ||
++            o.gpus.cards.size() != 2 || o.batch < 1 || o.vision)
++            return fatal_start_error("looping requires a text overlay and --serve on a two-GPU split with slots");
++        o.short_read = o.max_context;
++        // Upstream persistent snapshots omit later stages. Replay prompts from their token IDs.
++        o.prompt_cache = 0;
++        o.conversation_cache_mib = 0;
++    }
+     Context context;
+     std::string& ppl_base = o.ppl_base;
+     std::string& ppl_out = o.ppl_out;
+@@ -71,12 +81,15 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+         // the pack's block drafter on one card (its taps are read on the card that runs the whole stack), the MTP with
+         // several cards or when --drafter mtp asks for it; --drafter dflash2 also takes the block drafter beside a peer
+         const bool one_card = o.gpus.mode == basalt::program::GpuMode::One;
+-        const bool block = !srcs.dflash2.empty() && o.gpus.mode != basalt::program::GpuMode::Split &&
++        const bool block = !srcs.dflash2.empty() &&
+                            (o.drafter == "dflash2" || (o.drafter.empty() && (one_card || !has_mtp)));
+         if (o.drafter == "dflash2" && !block)
+             return fatal_start_error(o.model + (srcs.dflash2.empty() ? " has no dflash2 section" : ": --drafter dflash2 runs without a layer split"));
+         if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
+-        if (block) o.dflash2 = o.model;
++        if (block) {
++            o.dflash2 = o.model;
++            if (o.gpus.mode == basalt::program::GpuMode::Split) o.short_read = o.max_context;
++        }
+         else if (has_mtp) o.mtp = o.model;
+         // the expert profile: the one --expert-profile names, else the engine's for this model when it has one
+         uint64_t prof_bytes = 0;
+diff --git a/src/models/qwen4exp/load/sessions.cpp b/src/models/qwen4exp/load/sessions.cpp
+index 41087ec..bdcb4a0 100644
+--- a/src/models/qwen4exp/load/sessions.cpp
++++ b/src/models/qwen4exp/load/sessions.cpp
+@@ -17,7 +17,7 @@ bool stage_preflight(int device, std::string& err) {
+     };
+     int count = 0;
+     if (const cudaError_t e = cudaGetDeviceCount(&count); e != cudaSuccess) return fail("cudaGetDeviceCount", e);
+-    if (device < 1 || device >= count) {
++    if (device < 0 || device >= count) {
+         err = "CUDA" + std::to_string(device) + ": CUDA device is not visible";
+         return false;
+     }
+@@ -494,7 +494,7 @@ int sessions(Context& context) {
+     }
+     basalt::core::NativeHead native_head;
+     basalt::core::NativeHead mtp_head;   // a layer split: the drafter's copy of the head on CUDA0
+-    if (multi_gpu && mtp_on) {
++    if (multi_gpu && (mtp_on || df_on)) {
+         if (!mtp_head.load(o.native_shards, *context.model_file, g.n_embd, n_vocab, *context.reads, err)) {
+             basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+             return 1;
+diff --git a/src/models/qwen4exp/load/split.cpp b/src/models/qwen4exp/load/split.cpp
+index 1c3f5b2..111fed5 100644
+--- a/src/models/qwen4exp/load/split.cpp
++++ b/src/models/qwen4exp/load/split.cpp
+@@ -43,7 +43,20 @@ basalt::model::SplitSpec LayerSplit::split_spec(const basalt::model::GpuCards& c
+ }
+
+ bool LayerSplit::split_place(const basalt::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) {
+-    (void) err;
++    if (std::getenv("GAMPO_MIDDLE_ON_GPU1")) {
++        if (devices.size() != 2 || in_.g->n_layers != 40 || in_.g->n_embd != 2048) {
++            err = "middle placement needs two GPUs and 40 Qwen4 layers";
++            return false;
++        }
++        *in_.split_at = {12, 28};
++        *in_.split_devs = {devices[1], devices[0]};
++        return true;
++    }
++    if (in_.loop) {
++        *in_.split_at = {12, 20, 28};
++        *in_.split_devs = {devices[0], devices[1], devices[1]};
++        return true;
++    }
+     in_.split_at->assign(cut.first.begin() + 1, cut.first.end());
+     in_.split_devs->assign(devices.begin() + 1, devices.end());
+     return true;
+diff --git a/src/models/qwen4exp/load/split.hpp b/src/models/qwen4exp/load/split.hpp
+index 3919380..ff20fd4 100644
+--- a/src/models/qwen4exp/load/split.hpp
++++ b/src/models/qwen4exp/load/split.hpp
+@@ -21,6 +21,7 @@ class LayerSplit final : public basalt::model::SplitHooks {
+ public:
+     /// What the bytes are counted over, once the geometry is known.
+     struct Open {
++        bool loop = false;
+         const basalt::core::PackFiles* pack = nullptr;
+         const std::vector<std::string>* native_shards = nullptr;
+         const std::set<std::string>* skip = nullptr;    ///< tensors no card loads
+diff --git a/src/models/qwen4exp/serve/loop_overlay.cpp b/src/models/qwen4exp/serve/loop_overlay.cpp
+new file mode 100644
+index 0000000..3e8ceb4
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_overlay.cpp
+@@ -0,0 +1,152 @@
++#include "loop_overlay.hpp"
++#include "qwen4_loop.h"
++#include "basalt/core/on_device.hpp"
++#include "basalt/core/model_file.hpp"
++#include <openssl/evp.h>
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstring>
++#include <fstream>
++#include <iomanip>
++#include <memory>
++#include <sstream>
++#include <stdexcept>
++
++namespace basalt::models::qwen4exp::serve {
++namespace {
++constexpr int width = 2048, streams = 4;
++std::string digest(const std::string& path) {
++    std::ifstream in(path, std::ios::binary);
++    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
++    if (!in || !ctx || !EVP_DigestInit_ex(ctx.get(), EVP_sha256(), nullptr)) return {};
++    std::vector<char> block(4 << 20);
++    do {
++        in.read(block.data(), block.size());
++        if (!EVP_DigestUpdate(ctx.get(), block.data(), in.gcount())) return {};
++    } while (in);
++    unsigned char value[EVP_MAX_MD_SIZE];
++    unsigned size = 0;
++    if (!in.eof() || in.bad() || !EVP_DigestFinal_ex(ctx.get(), value, &size)) return {};
++    std::ostringstream result;
++    for (unsigned i = 0; i < size; ++i)
++        result << std::hex << std::setw(2) << std::setfill('0') << unsigned(value[i]);
++    return result.str();
++}
++}
++
++bool LoopOverlay::load(const std::string& path, const std::string& base, std::string& err) {
++    using basalt::core::Json;
++    auto fail = [&](const char* why) { err = std::string("loop overlay: ") + why; return false; };
++    std::ifstream f(path, std::ios::binary | std::ios::ate);
++    auto size = f.tellg();
++    if (!f || size < 8 || size > (2 << 20)) return fail("unexpected safetensors size");
++    uint64_t n = 0;
++    if (!f.seekg(0).read(reinterpret_cast<char*>(&n), 8) || n > 65536 || n + 8 > uint64_t(size))
++        return fail("invalid safetensors header");
++    std::string header(n, ' ');
++    Json j;
++    if (!f.read(header.data(), n) || !basalt::core::parse_json(header.data(), n, j, err)) return false;
++    const auto* meta = j.get("__metadata__");
++    auto field = [&](const char* key) {
++        const auto* value = meta ? meta->get(key) : nullptr;
++        return value && value->is_string() ? value->s : std::string{};
++    };
++    if (field("format") != "gampo.qwen4.loop.v1" || field("first") != "12" || field("last") != "27")
++        return fail("incompatible format or layer range");
++    if (field("base_sha256").size() != 64 || digest(base) != field("base_sha256"))
++        return fail("base SHA-256 differs");
++    rank_ = field("rank") == "16" ? 16 : field("rank") == "32" ? 32 : 0;
++    if (!rank_ || j.members.size() != 5) return fail("invalid parameter set");
++    std::vector<std::pair<uint64_t,uint64_t>> ranges;
++    auto read = [&](const char* name, std::initializer_list<int> wanted, std::vector<float>& out) {
++        const Json* t = j.get(name);
++        if (!t) return false;
++        const auto* shape = t->get("shape");
++        const auto* off = t->get("data_offsets");
++        const auto* type = t->get("dtype");
++        if (!shape || !shape->is_array() || shape->count != wanted.size() || !off || !off->is_array() ||
++            off->count != 2 || !type || (type->s != "BF16" && type->s != "F32")) return false;
++        bool bf = type->s == "BF16";
++        if (ranges.empty()) bf16_ = bf;
++        if (bf != bf16_) return false;
++        size_t i = 0, count = 1;
++        for (int d : wanted) {
++            const Json& x = shape->items[i++];
++            if (x.type != Json::Type::Int || x.neg || x.u != unsigned(d)) return false;
++            count *= d;
++        }
++        for (const auto& x : off->items) if (x.type != Json::Type::Int || x.neg) return false;
++        auto a = off->items[0].u, b = off->items[1].u;
++        if (b > uint64_t(size) - 8 - n || a > b || b - a != count * (bf ? 2 : 4)) return false;
++        ranges.emplace_back(a,b);
++        out.resize(count);
++        if (!f.seekg(8 + n + a)) return false;
++        if (bf) {
++            std::vector<uint16_t> raw(count);
++            if (!f.read(reinterpret_cast<char*>(raw.data()), 2 * count)) return false;
++            for (i = 0; i < count; ++i) {
++                uint32_t bits = uint32_t(raw[i]) << 16;
++                std::memcpy(&out[i], &bits, 4);
++            }
++        } else if (!f.read(reinterpret_cast<char*>(out.data()), 4 * count)) return false;
++        return std::all_of(out.begin(), out.end(), [](float x) { return std::isfinite(x); });
++    };
++    if (!read("down",{2,rank_,width},down_) || !read("up",{2,width,rank_},up_) ||
++        !read("step",{2,rank_},step_) || !read("exit_gate",{2,streams,1},gate_))
++        return fail("invalid parameter shapes, dtype, offsets or values");
++    std::sort(ranges.begin(), ranges.end());
++    uint64_t end = 0;
++    for (auto [a,b] : ranges) {
++        if (a != end) return fail("overlapping or noncontiguous parameters");
++        end = b;
++    }
++    return end == uint64_t(size) - 8 - n || fail("trailing tensor data");
++}
++
++bool LoopOverlay::prepare(int device, int max_rows, std::string& error) {
++    device_ = device;
++    basalt::core::OnDevice scope(device);
++    const size_t rows = size_t(max_rows) * streams;
++    const size_t params = down_.size() + up_.size() + step_.size() + gate_.size();
++    if (cudaMalloc(&storage_, (params + rows*(width+rank_)) * sizeof(float)) != cudaSuccess) {
++        error = "allocating middle-pass overlay buffers";
++        return false;
++    }
++    float* next = storage_;
++    auto copy = [&](const std::vector<float>& src, float*& dest) {
++        dest = next;
++        next += src.size();
++        return cudaMemcpy(dest, src.data(), src.size()*sizeof(float), cudaMemcpyHostToDevice) == cudaSuccess;
++    };
++    if (!copy(down_,d_down_) || !copy(up_,d_up_) || !copy(step_,d_step_) || !copy(gate_,d_gate_)) {
++        error = "uploading middle-pass overlay parameters";
++        return false;
++    }
++    previous_ = next;
++    features_ = next + rows*width;
++    return true;
++}
++
++LoopOverlay::~LoopOverlay() {
++    if (storage_) {
++        const basalt::core::OnDevice scope(device_);
++        cudaFree(storage_);
++    }
++}
++
++bool LoopOverlay::finish_visit(float* residual, float* block, float* inject, int rows, int pass, cudaStream_t cs) {
++    const size_t bytes = size_t(rows) * streams * width * sizeof(float);
++    if (gampo_loop_complete(residual, block, inject, rows, 1 /* current Basalt uses expf for both HC formats */, cs)) return false;
++    if (pass > 1) {
++        const int slot = pass - 2;
++        if (gampo_loop_refine(previous_, residual, d_down_+slot*rank_*width, d_up_+slot*width*rank_,
++                              d_step_+slot*rank_, d_gate_+slot*streams, features_, residual, rows, rank_, bf16_, cs))
++            return false;
++    }
++    // The next stage receives a completed residual and a zero deferred write.
++    return cudaMemcpyAsync(previous_, residual, bytes, cudaMemcpyDeviceToDevice, cs) == cudaSuccess &&
++           cudaMemsetAsync(block, 0, size_t(rows)*width*sizeof(float), cs) == cudaSuccess &&
++           cudaMemsetAsync(inject, 0, size_t(rows)*streams*sizeof(float), cs) == cudaSuccess;
++}
++}
+diff --git a/src/models/qwen4exp/serve/loop_overlay.hpp b/src/models/qwen4exp/serve/loop_overlay.hpp
+new file mode 100644
+index 0000000..e8cd24c
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_overlay.hpp
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <cuda_runtime.h>
++#include <string>
++#include <vector>
++
++namespace basalt::models::qwen4exp::serve {
++class LoopOverlay {
++public:
++    bool load(const std::string& overlay, const std::string& base, std::string& err);
++    bool prepare(int device, int max_rows, std::string& error);
++    bool finish_visit(float* residual, float* block, float* inject, int rows, int pass, cudaStream_t stream);
++    ~LoopOverlay();
++private:
++    int rank_ = 0, device_ = -1;
++    bool bf16_ = false;
++    std::vector<float> down_, up_, step_, gate_;
++    float *storage_ = nullptr, *previous_ = nullptr, *features_ = nullptr;
++    float *d_down_ = nullptr, *d_up_ = nullptr, *d_step_ = nullptr, *d_gate_ = nullptr;
++};
++}
+diff --git a/src/models/qwen4exp/serve/loop_verify.cpp b/src/models/qwen4exp/serve/loop_verify.cpp
+new file mode 100644
+index 0000000..45cb996
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_verify.cpp
+@@ -0,0 +1,91 @@
++#include "qfn_engine.hpp"
++#include "basalt/core/on_device.hpp"
++#include "basalt/models/qwen4exp/decode/session.hpp"
++
++namespace basalt::models::qwen4exp::serve {
++bool QfnEngine::init_loop() {
++    if (g.n_layers != 40 || g.n_embd != 2048 || g.hc != 4 || split_at.front() != 12 ||
++        split_at.back() != 28 || turns || bslot_ss.empty()) {
++        err = "the overlay requires Qwen4-35B layers [12,28) and batchable KV";
++        return false;
++    }
++    if (!loop.load(o.loop_overlay, model_file.path(), err)) return false;
++    const int last_middle = n_stages - 2;
++    if (!loop.prepare(stages.at(last_middle-1)->dev, qwen4exp::window_rows(o), err)) return false;
++    auto finish = [this](int pass) {
++        return [this,pass](float* residual, float* block, float* inject, int rows, cudaStream_t stream) {
++            return loop.finish_visit(residual, block, inject, rows, pass, stream);
++        };
++    };
++    basalt::core::Verifier* tail = &stage_ver(last_middle);
++    tail->finish_middle = finish(1);
++    for (int pass = 2; pass <= o.loop_passes; ++pass) {
++        for (int st = 1; st <= last_middle; ++st) {
++            auto visit = std::make_unique<MiddleVisit>();
++            visit->owner = st;
++            auto& owner = *stages.at(st-1);
++            const basalt::core::OnDevice device(owner.dev);
++            auto& v = visit->verifier;
++            // The entry for another visit is the completed previous L27 handoff. Only
++            // one stage writes a handoff at a time, so all visits reuse these buffers.
++            const size_t input = st == 1 ? size_t(last_middle) : size_t(st-1);
++            float *hin = nullptr, *hout = nullptr;
++            if (cudaHostGetDevicePointer(&hin, hand_hosts.at(input), 0) != cudaSuccess ||
++                cudaHostGetDevicePointer(&hout, hand_hosts.at(st), 0) != cudaSuccess) {
++                err = "mapping middle pass handoffs";
++                return false;
++            }
++            v.set_stage(owner.lb, owner.le, hin, hout);
++            v.set_route_tail_skip(o.route.tail_skip);
++            v.set_route_prior(o.route.prior);
++            basalt::core::VerifyHits hits;
++            hits.d_res = owner.d_res;
++            hits.h_res = host_res.empty() ? nullptr : host_res.data();
++            hits.cache_base = owner.cache.device_slot(0);
++            hits.blob = thits.blob;
++            hits.slot_off = owner.cache.slot_offsets();
++            hits.n_slots = owner.cache.slots();
++            if (!fixed_experts(hits, owner.dev) ||
++                !v.init(owner.wt, g, owner.ss, hits, nullptr, qwen4exp::window_rows(o), err)) return false;
++            std::vector<basalt::core::SessionState*> ptrs;
++            for (size_t slot = 0; slot < bslot_ss[st].size(); ++slot) {
++                engine_local::SlotSession state(new basalt::core::SessionState(), engine_local::SlotDelete{true,owner.dev});
++                const auto bytes = basalt::core::slot_state_bytes(g, slot_cap[slot], owner.lb, owner.le);
++                void*& buffer = state.get_deleter().buf;
++                if (cudaMalloc(&buffer, bytes) != cudaSuccess ||
++                    !basalt::core::slot_state_init(g, slot_cap[slot], K, buffer, *state, owner.ss, owner.lb, owner.le)) {
++                    err = "allocating independent KV/GDN for middle visit " + std::to_string(pass);
++                    return false;
++                }
++                ptrs.push_back(state.get());
++                visit->slots.push_back(std::move(state));
++            }
++            if (!v.init_slots(ptrs, err)) return false;
++            if (df_on) v.set_dflash2_taps(split_dflash_taps, dflash2.tap_ld(), dflash2.config().targets);
++            visit->routing = split_drive;
++            visit->routing.plan[st] = v.plan_sink();
++            tail->set_next(&v, &visit->routing);
++            tail = &v;
++            if (st == last_middle) v.finish_middle = finish(pass);
++            visits.push_back(std::move(visit));
++        }
++    }
++    tail->set_next(&stage_ver(n_stages-1), &split_drive);
++    basalt::log::info("basalt loop", "%d passes, %zu independent middle verifier stages", o.loop_passes, visits.size());
++    return true;
++}
++
++bool QfnEngine::zero_loop(int slot, std::string& error) {
++    if (!ver.wait_commit(error)) return false;
++    for (auto& visit : visits) {
++        auto& owner = *stages[visit->owner-1];
++        const basalt::core::OnDevice on(owner.dev);
++        basalt::core::slot_state_zero(*visit->slots.at(slot), g, owner.stream);
++        if (cudaStreamSynchronize(owner.stream) != cudaSuccess) {
++            error = "resetting the middle pass KV/GDN state";
++            return false;
++        }
++    }
++    return true;
++}
++}
+diff --git a/src/models/qwen4exp/serve/qfn_engine.hpp b/src/models/qwen4exp/serve/qfn_engine.hpp
+index aef76c3..0d388ad 100644
+--- a/src/models/qwen4exp/serve/qfn_engine.hpp
++++ b/src/models/qwen4exp/serve/qfn_engine.hpp
+@@ -4,6 +4,7 @@
+ #include "basalt/models/qwen4exp/shared_names.hpp"
+ #include "../../../program/serve/state.hpp"
+ #include "qfn_runtime.hpp"
++#include "loop_overlay.hpp"
+ #include "basalt/model/adapter.hpp"
+ #include "../../../program/cli/tokens.hpp"
+ #include "loans.hpp"
+@@ -254,6 +255,17 @@ private:
+     basalt::core::Verifier ver_b{};   // pipelined windows: the second chain over the same sessions (stage 0)
+     void* pair_snap{};
+     std::vector<float*> hand_hosts{};
++    float* split_dflash_taps = nullptr;
++    LoopOverlay loop;
++    struct MiddleVisit {
++        int owner;
++        engine_local::SplitDrive routing;
++        std::vector<engine_local::SlotSession> slots;
++        basalt::core::Verifier verifier;
++    };
++    std::vector<std::unique_ptr<MiddleVisit>> visits;
++    bool init_loop();
++    bool zero_loop(int slot, std::string& error);
+     float* hb_host{};
+     int n_stages{};
+     bool pipe_on{};
+diff --git a/src/models/qwen4exp/serve/qfn_serve.cpp b/src/models/qwen4exp/serve/qfn_serve.cpp
+index c3201d8..06ce63c 100644
+--- a/src/models/qwen4exp/serve/qfn_serve.cpp
++++ b/src/models/qwen4exp/serve/qfn_serve.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ // src/models/qwen4exp/serve/qfn_serve.cpp - Flash-Next's engine handed to the shared server: the slots' sessions, the model they
+ // belong to, and the checks that run in place of serving.
+ #include "basalt/core/gpu_mem_info.hpp"
+@@ -183,6 +184,16 @@ int QfnEngine::serve() {
+         basalt::log::error("basalt serve", "the qwen4exp adapter is not registered");
+         return 1;
+     }
++    if (gampo_train::active()) {
++        if (o.batch != 1 || stages.empty() || g.n_layers != 40 || g.n_embd != 2048) {
++            basalt::log::error("basalt train", "requires one slot and the Qwen4 two-GPU split");
++            return 1;
++        }
++        auto settle = [this](std::string& error) { return commit_settle(error); };
++        int rc = gampo_train::forward(*started.sessions.front(), o.max_context, settle);
++        at_exit();
++        return rc;
++    }
+     if (o.diag_batch_check) return batch_check(started);
+     warm_solo_graphs();
+     warm_batch_graphs();
+diff --git a/src/models/qwen4exp/serve/qfn_session.cpp b/src/models/qwen4exp/serve/qfn_session.cpp
+index 11917f4..4088bfc 100644
+--- a/src/models/qwen4exp/serve/qfn_session.cpp
++++ b/src/models/qwen4exp/serve/qfn_session.cpp
+@@ -139,6 +139,13 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
+             const QfnSession& s = *static_cast<QfnSession*>(sessions[i]);
+             sb[i] = s.b_; r0[i] = s.r0_; nn[i] = s.kept_; p0[i] = s.pos0_;
+         }
++        if (rt.multi_gpu) {
++            int rows = 0;
++            for (int i = 0; i < n; ++i) rows = std::max(rows, r0[i] + nn[i]);
++            if (cudaMemcpyAsync(rt.dflash2.taps(0), rt.split_dflash_taps, rows * rt.dflash2.tap_ld() * sizeof(float),
++                                cudaMemcpyHostToDevice, rt.ver.stream()) != cudaSuccess)
++                return {Status::Error, "split DFlash2 tap transfer failed"};
++        }
+         if (!rt.dflash2.commit_window(sb, r0, nn, p0, n, rt.ver.stream(), err)) return {Status::Error, err};
+     }
+     const Clock::time_point c0 = Clock::now();
+diff --git a/src/models/qwen4exp/serve/qfn_slots.cpp b/src/models/qwen4exp/serve/qfn_slots.cpp
+index eebbde6..7eb1254 100644
+--- a/src/models/qwen4exp/serve/qfn_slots.cpp
++++ b/src/models/qwen4exp/serve/qfn_slots.cpp
+@@ -45,6 +45,7 @@ void QfnEngine::make_view(basalt::core::SessionState& v, int b, size_t stage) {
+ bool QfnEngine::zero_slot(int b, std::string& e) {
+     // the windows' deferred commit lands before the slot is zeroed: a bound slot's, or the main session's without slot sessions
+     if ((solo_b_ == b || solo()) && !ver.wait_commit(e)) return false;
++    if (!visits.empty() && !zero_loop(b, e)) return false;
+     if (!mrope_host.empty() && !vis_set(b, {}, false, e)) return false;
+     for (size_t k = 0; k <= stages.size(); ++k) {
+         basalt::core::SessionState& u = stage_state(k, b);
+diff --git a/src/models/qwen4exp/serve/verify.cpp b/src/models/qwen4exp/serve/verify.cpp
+index 9e998b9..64f47a5 100644
+--- a/src/models/qwen4exp/serve/verify.cpp
++++ b/src/models/qwen4exp/serve/verify.cpp
+@@ -165,12 +165,22 @@ int QfnEngine::init_verify() {
+     ver.set_cpu_warm(drive.d.pool, drive.d.src);
+     if (!ver.init(wt, g, ss, vh, native_head.loaded() ? &native_head : nullptr, basalt::models::qwen4exp::window_rows(o), err) ||
+         (mtp_on && !mtp.bind(wt, multi_gpu ? &mtp_head : &native_head, ver.final_R_all(), err)) ||
+-        (df_on && !dflash2.bind(&native_head, n_vocab, err))) {
++        (df_on && !dflash2.bind(multi_gpu ? &mtp_head : &native_head, n_vocab, err))) {
+         basalt::log::error("basalt serve", "%s", err.c_str());
+         return 1;
+     }
+     if (df_on) {   // the windows and the prompt chunks write the block drafter's taps
+-        ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);
++        if (multi_gpu) {
++            float* tap_host = nullptr;
++            const size_t bytes = basalt::kernels::kVerifyMaxT * dflash2.tap_ld() * sizeof(float);
++            if (cudaHostAlloc(&tap_host, bytes, cudaHostAllocPortable) != cudaSuccess) return 1;
++            split_dflash_taps = tap_host;
++            hand_hosts.push_back(tap_host);
++            for (int st = 0; st < n_stages; ++st)
++                stage_ver(st).set_dflash2_taps(tap_host, dflash2.tap_ld(), dflash2.config().targets);
++        } else {
++            ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);
++        }
+         sp.set_dflash2_taps(dflash2.taps(1), dflash2.tap_ld(), basalt::core::Dflash2Drafter::kTapRows, dflash2.config().targets);
+     }
+     if (pipe_on && !ver_b.init(wt, g, ss, vh, native_head.loaded() ? &native_head : nullptr, basalt::models::qwen4exp::window_rows(o), err)) {
+@@ -196,6 +206,10 @@ int QfnEngine::init_verify() {
+         if (pipe_on) split_drive_b.plan[st] = stage_verb(st).plan_sink();
+     }
+     // the pool the verify windows call: with a layer split, the wrapper that routes each layer to its stage
++    if (o.loop_passes > 1 && !init_loop()) {
++        basalt::log::error("basalt loop", "%s", err.c_str());
++        return 1;
++    }
+     win_pool_fn = n_stages > 1 ? &drive_pool_split : &drive_pool_multi;
+     win_pool_user = n_stages > 1 ? (void*) &split_drive : (void*) &drive;
+     return 0;

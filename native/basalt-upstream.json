@@ -1,0 +1,30 @@
+{
+  "upstream": "https://github.com/jesdga95/basalt",
+  "build_revision": "a8c99e072946458da9744423202cb2d3795cefa9",
+  "last_checked_main": "9671259991637107f107d73179b6fa2c7259a604",
+  "qualified_release": {
+    "tag": "v0.7.0",
+    "revision": "bf55f01d0fcaa512f683524e24eaae744f4209d8"
+  },
+  "evaluation_pr": {
+    "number": 1356,
+    "head": "2108fe7fb0bcc55c331d3d9baec112431b4b282c"
+  },
+  "reviewed_prs": {
+    "1161": "ecb51af3855689338516ceeb2944c1bc69c49d16",
+    "1219": "cd0f4b9b628916f52b8460f92456ee3448bd9ad2",
+    "1379": "df16c66a555fcfa8e798934d7fe6a2263440cbf2",
+    "1439": "128522ba0c995aa0fc3126653a74ca6c50a7eb22",
+    "1460": "969576e3e0a79eefbcbb1b60c7d47b74e9abbfa4",
+    "1468": "4f9f8571525aed5d238cea75183a0713cc5bbedf",
+    "1485": "d8ebedf020cfafdac1f0f2d5ffa7dde6defe8d30",
+    "1488": "65af65fee04c58e524ec6ed8c2eb59d0d3efa772",
+    "1494": "5d2eff8b936f4ceb9051a7509d0b22416dcccdc9",
+    "1554": "12188917f1fd661dd59e5cf9653580fc773e1998",
+    "1595": "0c1083383286d83af48c27abc1f32131104919fe",
+    "1627": "94716cc459fbb937a276c8454fd4819fa7c874d0",
+    "1641": "782f901071726a45fb98f0f38f5e2477d55f0db7",
+    "1642": "74eb605e273398d8a43c7035e3b8e51ef0f30a9e",
+    "1669": "a76e2d939bb52fd7bc86ce9c97fb1f4414dbf942"
+  }
+}

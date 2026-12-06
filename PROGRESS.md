@@ -259,3 +259,9 @@
 - **Tests run & result** — A sorting solution passed both cases on fred, Randy and the symmetric host. A wrong program, an attempted host file read and oversized output failed. The full local suite passed 18 tests, three subtests and CPU CTest.
 - **Peak VRAM (GPU 0 / GPU 1)** — The verifier runs on CPU.
 - **Next step / Blockers** — Run the integrated native policy and verifier against the pinned Basalt main build.
+
+- **Commit / Step** — Build the loop engine against post-v0.7.0 Basalt on both Blackwell profiles and audit upstream PRs.
+- **What changed** — Pinned source revision `a8c99e07`, ported the training and loop patch, added an upstream drift check, and inventoried 164 release references, 43 subsequent merges and 133 open PRs at 21:02 UTC. [Build and PR review](docs/BASALT-UPSTREAM.md)
+- **Tests run & result** — Both rigs compiled stock and loop executables and repeated the eight-label stock comparison within 4.77e-7 nats. Randy repeated the four monotonic updates to 6.522272 loss and both drafters reproduced the verifier tokens. PR #1356 produced the exact same Qwen4 executable as main on each machine. PR #1468 passed the two CPU tests and the GPU reader test on Randy.
+- **Peak VRAM (GPU 0 / GPU 1)** — Device-wide samples through 21:05 UTC reached 14,883 / 10,347 MiB on Randy and 15,308 / 13,507 MiB on the dual 5060 Ti. The latter also includes memory used by other processes on the devices.
+- **Next step / Blockers** — Finish the fresh symmetric runtime and backward checks, then compare warm T=2 generation on the release, main and PR #1468 using identical prompts and output tokens. Phase 3 hardware training is pending.

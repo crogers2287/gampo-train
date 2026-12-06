@@ -1,0 +1,341 @@
+group	kind	number	state	title	upstream_url	merge_or_open_head_sha
+release notes	PR	311	MERGED	convert: build the PLE n-gram table as IQ4_NL, 23 GiB smaller	https://github.com/jesdga95/basalt/pull/311	c4556f219e94d424a76711e65e528cc457949f45
+release notes	PR	331	MERGED	serve: the vision scratch dir is created Low-labeled, so a Low-integrity encoder can write it	https://github.com/jesdga95/basalt/pull/331	26cb934418716074608f48da4bbdc02392f39fa9
+release notes	PR	501	MERGED	qwen4exp: size prompt split handoffs for the draft window	https://github.com/jesdga95/basalt/pull/501	b1940f6c5c1559725def9b53dc79cd80deaaf849
+release notes	PR	684	MERGED	serve: force a call when thinking reopens with tools offered (opt-in)	https://github.com/jesdga95/basalt/pull/684	823d05b5f5f316a8f78afb2d6b85b43248d619bb
+release notes	PR	701	MERGED	serve: add render-only POST /apply-template route (#678)	https://github.com/jesdga95/basalt/pull/701	a66b2005fa0e854066b9c72c82438e8a91d1ba96
+release notes	PR	711	MERGED	platform: open Windows read fds overlapped and reuse thread-local event in pread	https://github.com/jesdga95/basalt/pull/711	19bd7790981855a28e685963cbabf9fbb80b8fc4
+release notes	PR	771	MERGED	qwen4exp: Flash-Next with an NVFP4 pack takes an sm_89 (Ada) peer	https://github.com/jesdga95/basalt/pull/771	32e1092e1169fd2fa248bf5c31ed5a0b526581c5
+release notes	PR	797	MERGED	core/model/inkling2: fix Windows WDDM host VMM/pin cap (#289/#403), 2-card split fallback (#594), and peer batch row chunking	https://github.com/jesdga95/basalt/pull/797	e117aaecd68ed06d3d4ab82a29cd2f666340b2b0
+release notes	PR	799	MERGED	inkling2: convert and load ISTA-DASLab's GSQ-RCO GGUFs (IQ/Q2_0 experts as stored, K-quant attention to Q8_0), on top of #750	https://github.com/jesdga95/basalt/pull/799	a1915ba4648479338a309109060269da3e99661f
+release notes	PR	849	MERGED	verify: give a GDN row the same bits in solo and batch windows	https://github.com/jesdga95/basalt/pull/849	9c51e137b926d567547fd3631d9d7cbed003e5fe
+release notes	PR	875	MERGED	kernels/cpu: add AVX-512 VNNI multi-token MXFP4 expert rows	https://github.com/jesdga95/basalt/pull/875	a5e0c8095c08fdf45d1f5eb29eb333dd182a539c
+release notes	PR	904	MERGED	deepseek41: submit peer copies before arming the next share (fix multi-GPU decode stalls)	https://github.com/jesdga95/basalt/pull/904	84ddb79471aed7177003bb2740883cabf28a5ee1
+release notes	PR	929	MERGED	spec, serve: blend resident Tensor Core slope into unmeasured window cost prior	https://github.com/jesdga95/basalt/pull/929	55e1c8691e67f266495f97c3b88df689faf3fe83
+release notes	PR	949	MERGED	Decode-gap warnings and a flight recorder: see where a slow token went, and dump the last seconds as a Perfetto trace	https://github.com/jesdga95/basalt/pull/949	fcb2e1aebaefd89578b6c6b312c1f0c2622792e4
+release notes	PR	952	MERGED	arm64: Add Windows on Arm support for RTX Spark laptops (N1X)	https://github.com/jesdga95/basalt/pull/952	924f45bbd4007fedee54c51add4523bcf8b81ff7
+release notes	PR	954	MERGED	kernels/cpu: exact multi-token AVX2 IQ2/IQ3/IQ4_XS gate/up for clamped, softcapped, and GELU layers	https://github.com/jesdga95/basalt/pull/954	3c7c3c25153168a571f3025a2ccf5c5016187dd8
+release notes	PR	955	MERGED	kernels/cpu: add bit-exact AVX2 multi-token kernels for K-quants, Q5_0, Q5_1, and Q8_0	https://github.com/jesdga95/basalt/pull/955	c75125666bfb153c71273845e0654cf5aee2eb1c
+release notes	PR	959	MERGED	serve: fix batch overlap solo-bounce race, silence watchdogs, and Prometheus queue count	https://github.com/jesdga95/basalt/pull/959	9a496b588ff6215f59ddfd3e9fb51929aa5ea951
+release notes	PR	970	MERGED	kernels/cuda: cache prompt token rows in registers during router logits sweep	https://github.com/jesdga95/basalt/pull/970	95dd6019fbcfa13cd668ba6ca99dd6133db96859
+release notes	PR	978	MERGED	ernie55: Prefill performance update (32K prompt chunks & RAM-sized single-GPU expert ring)	https://github.com/jesdga95/basalt/pull/978	584bf07c217abd88571b939c795c22b1d0a345de
+release notes	PR	981	MERGED	qwen4exp: fix HTTP 500 aborts when mixing image and text requests with --parallel > 1 (queue via BWAIT)	https://github.com/jesdga95/basalt/pull/981	623eeadbe89561d29a326b5578489cf3e9ede782
+release notes	PR	982	MERGED	experts: EXL3 trellis experts for Qwen3.8-Flash-Next (ExLlamaV3 checkpoints)	https://github.com/jesdga95/basalt/pull/982	669ff1e81b2086180ee0673d4f8b75c84c534a73
+release notes	PR	990	MERGED	serve: cap the checkpoint pool by the host RAM budget; stop cleanly on a startup GPU error	https://github.com/jesdga95/basalt/pull/990	64486cd929fe5761c692bb85bbb0d42a721a5765
+release notes	PR	994	MERGED	serve: two aliases may share one model file (#985)	https://github.com/jesdga95/basalt/pull/994	359e6134743b39ba8e73f6b3e2dba448582f8a35
+release notes	PR	1000	MERGED	convert: the qwen35 block drafter's Q8_0 jobs carry the value-head count	https://github.com/jesdga95/basalt/pull/1000	a9380a7015e01660f9a61279acecd9f58c939613
+release notes	PR	1004	MERGED	tests: exact-byte tail allocation + compute-sanitizer --padding 65536 red-control pattern for vectorized kernels	https://github.com/jesdga95/basalt/pull/1004	53c6a4b42b5146424b1e4419fa030f8338349bd4
+release notes	PR	1012	MERGED	inkling2: keep a BF16 trunk and decode it	https://github.com/jesdga95/basalt/pull/1012	585545858927039a576b9d283d6e506f95f35a46
+release notes	PR	1028	MERGED	convert: qwen35moe reads next-token experts stored one by one, and the qwen3_5_moe_vision tower type	https://github.com/jesdga95/basalt/pull/1028	66be7432af2d78d8bb20151399f9bdc9d2c2f4c1
+release notes	PR	1040	MERGED	core: register ExpertTier mapped view for RAM-guard reclaim, flush WDDM streams, and fix partial reclaim headroom	https://github.com/jesdga95/basalt/pull/1040	b1797061ff50bdd94ddb6f331abc4d8b343f2a0a
+release notes	PR	1046	MERGED	ernie55: submit peer copies before arming the next share (fix multi-GPU decode stalls)	https://github.com/jesdga95/basalt/pull/1046	f60d89aff2b08d6aa88d7775cf14c23930ef33c4
+release notes	PR	1061	MERGED	quality: --smoke reads --test2 on the same slice	https://github.com/jesdga95/basalt/pull/1061	a09e4de96f1ed45ba82c12d8903fa92b3bfeb832
+release notes	PR	1075	MERGED	ngram: EXL3 packs take the checkpoint's own n-gram table (types 180 + K)	https://github.com/jesdga95/basalt/pull/1075	5afd075319d226ff12f5cbd78d234dfbaf4c7256
+release notes	PR	1080	MERGED	Decode-gap time breakdown for every model: a shared window clock (stacked on #949)	https://github.com/jesdga95/basalt/pull/1080	bc8c4efca15c1a23d7b62345f392a0f1c03b3020
+release notes	PR	1082	MERGED	serve: cache raw image hashes before normalize and use PNG compress_level=1	https://github.com/jesdga95/basalt/pull/1082	ad1781ecec1a0dc5b40ee2f849b1886cc6c91cec
+release notes	PR	1089	MERGED	serve: make the no-progress limit a flag (--stall-seconds) (#1076)	https://github.com/jesdga95/basalt/pull/1089	61baf582f9936c90909f9a76e471e708039c26dd
+release notes	PR	1092	MERGED	serve: keep the thinking block a template's own none level opens (#980)	https://github.com/jesdga95/basalt/pull/1092	2660f22222d49680c5791b1049308690ea89fc47
+release notes	PR	1093	MERGED	build(docker): stamp commit so --community runs in docker builds	https://github.com/jesdga95/basalt/pull/1093	483f216d5f3b18acf6d95caa84a53c06ed6cc3de
+release notes	PR	1094	MERGED	serve: read the Inkling 2 call written as JSON or <functions.name> in the reply text (#577)	https://github.com/jesdga95/basalt/pull/1094	f0d3d06e5671ba8708e968882ac497f590afdee1
+release notes	PR	1096	MERGED	qwen4exp: EXL3 layers run the device-planned MoE tail on the main card	https://github.com/jesdga95/basalt/pull/1096	2424b8976b2f6a38fac2173ce88058491873ec7d
+release notes	PR	1097	MERGED	inkling2: window graphs and the server's checkpoint spare stay inside the free VRAM the copies leave	https://github.com/jesdga95/basalt/pull/1097	2ffed704eb76c40aee76d1348d1089233810de03
+release notes	PR	1098	MERGED	serve: a streamed completion with echo holds the prompt and the suffix	https://github.com/jesdga95/basalt/pull/1098	c4a50b6e7682d1398d33671faf6fc493fbcf9ec0
+release notes	PR	1099	MERGED	serve: a raw completion keeps a tail that only began a stop string	https://github.com/jesdga95/basalt/pull/1099	db1d2d0665a4a0329732a352a6b693ff8699292d
+release notes	PR	1102	MERGED	inkling2: a cache grow keeps the headroom its late allocations need, not a fixed 512 MiB (depends on #1097)	https://github.com/jesdga95/basalt/pull/1102	b674645459e8072e59e9c4abea09328cd6b3f67b
+release notes	PR	1105	MERGED	glm5next: zero-copy VRAM experts, chunk q8 gather, fused clamped SwiGLU-MMQ, and overlapped router D2H	https://github.com/jesdga95/basalt/pull/1105	eff5ee0963912f26b12a26db212e7ebf4e05b64c
+release notes	PR	1108	MERGED	qwen4exp: one pinned cuBLASLt algorithm per dense prompt product shape makes a token's bits independent of the chunk width (#132)	https://github.com/jesdga95/basalt/pull/1108	789d6fac85e9febeb16434dd227475e15706d37e
+release notes	PR	1112	MERGED	grammar: an open parameter schema takes the parameters a tool does not declare (#995)	https://github.com/jesdga95/basalt/pull/1112	93f7d2b04c72740acd48a93dc83600721977da6c
+release notes	PR	1113	MERGED	serve: vLLM-style continuous batching on one shared scheduler	https://github.com/jesdga95/basalt/pull/1113	2e22b63670b52e74595279566eaee10e66e71a8d
+release notes	PR	1115	MERGED	serve: enable faulthandler so a crash leaves a Python traceback (#956)	https://github.com/jesdga95/basalt/pull/1115	67784dca78a6c97691edbf6c2049b462f2b11619
+release notes	PR	1116	MERGED	vision: eliminate AVX2 GEMM register spills and add cache blocking	https://github.com/jesdga95/basalt/pull/1116	bfc17b4092024258f7e8bc8fe7f09d5963507ff1
+release notes	PR	1117	MERGED	kernels/cpu: interleave multi-token AVX2 MXFP8 rows (nt=2..8)	https://github.com/jesdga95/basalt/pull/1117	4892b1de6456fc27bf894d4f304a20e6e733df82
+release notes	PR	1119	MERGED	serve: read the tags a reply writes about, not the ones it uses	https://github.com/jesdga95/basalt/pull/1119	bd4f0db342ac6d940120a247c87702f233273296
+release notes	PR	1124	MERGED	community: the 5080 + 5070 Flash-Next run with the desktop off the 5080; drop its NVFP4-DQ6_K row	https://github.com/jesdga95/basalt/pull/1124	6ce44721b3d8ec790fc90f647810cc1096aa4682
+release notes	PR	1125	MERGED	kernels/cpu: the NVFP4 AVX-512 rows computed wrong results in MSVC builds	https://github.com/jesdga95/basalt/pull/1125	407aaf23db542a9977c2ef5d311a5c41567d63db
+release notes	PR	1126	MERGED	kernels/cpu: the MXFP8 AVX-512 rows interleave four rows and decode codes in two operations	https://github.com/jesdga95/basalt/pull/1126	5c5ca4f40f06a0db28bea69b3aa138e496181546
+release notes	PR	1127	MERGED	inkling2: the spill plan runs once, carries its RAM order, counts mapped bytes, and its refusals say what fits	https://github.com/jesdga95/basalt/pull/1127	d21cf21873fb93549f4c4a9e5bbdd724dcfe05be
+release notes	PR	1131	MERGED	park admission: shed parks at the physical-RAM gate the way the container gate does	https://github.com/jesdga95/basalt/pull/1131	3a1184acf42944eadf8cc0f96d4002ba1cb7d762
+release notes	issue	1134	CLOSED	DeepSeek41: incoherent replies introduced in 0.6.1 - answers questions/documents that were never sent; other models unaffected	https://github.com/jesdga95/basalt/issues/1134	N/A
+release notes	PR	1135	MERGED	community: add GB10 (sm_121) runs for Qwen3.8-Flash-Next and Hy4-flash	https://github.com/jesdga95/basalt/pull/1135	75e94fff09610e63ae176e01ed783f38598e668b
+release notes	PR	1136	MERGED	EXL3: faster prefill (+34%) and decode (+6-10% via 16-row pool split, AVX-512 kernel)	https://github.com/jesdga95/basalt/pull/1136	8a80c206e170737c77b97f6b4d5f172f025d04f4
+release notes	PR	1137	MERGED	community: Inkling-2-Mini on RTX 5060 Ti (single card, PCIe 3.0 x8)	https://github.com/jesdga95/basalt/pull/1137	18f4b09c96c3fba95b05e8ff7eebcf13e347a450
+release notes	PR	1139	MERGED	community: add DGX Spark (GB10) runs for Qwen3.8-Flash-Next and Hy4-flash	https://github.com/jesdga95/basalt/pull/1139	2759838661c2ef9ed435340a33155821eed2875d
+release notes	PR	1140	MERGED	core: link-weighted adaptive dual-link peer bus, H2D pump/fetch decoupling, and copies-only reclaim headroom	https://github.com/jesdga95/basalt/pull/1140	6da1a1039817e961e5011b86cd3f767aa030c577
+release notes	PR	1142	MERGED	ernie55: +2.1 GiB VRAM and +9–11% faster 262K split decode, plus -7.2% faster 16K split prefill	https://github.com/jesdga95/basalt/pull/1142	102e06e2f44abf764e5458d0196a6385491f813d
+release notes	PR	1144	MERGED	hy4flash, prefill/mmq: zero-copy VRAM experts, IEEE-exact fused SwiGLU-MMQ quantize, and overlapped router D2H	https://github.com/jesdga95/basalt/pull/1144	49a0400b53d3ee9f70b138e3c2127923ce281903
+release notes	PR	1145	MERGED	community: Inkling-2-Mini on RTX 5080 (360 W, Core Ultra 9 285K)	https://github.com/jesdga95/basalt/pull/1145	c13bd751abe00010ad35fa55f29702a38d7381f7
+release notes	PR	1146	MERGED	kernels: single-pass mhc_plain partial reduction	https://github.com/jesdga95/basalt/pull/1146	ad8fdc00f4d56423f26d4552ae832843268a88d0
+release notes	PR	1150	MERGED	dense: read batch attention segments from device tables for composition-agnostic graphs	https://github.com/jesdga95/basalt/pull/1150	dee3c28ae5c89ebe19ed560a857ae6feb87e9374
+release notes	PR	1154	MERGED	community: refresh inkling-2-mini run a72058d4010d (v0.6.1)	https://github.com/jesdga95/basalt/pull/1154	356db03eb386b2578abe69b6995a961bc1be4219
+release notes	PR	1158	MERGED	inkling2: save/restore a split visit's caches on its own card (fixes #1045)	https://github.com/jesdga95/basalt/pull/1158	c84b6efd5acb09d86d1c026ef172163331c64e51
+release notes	PR	1159	MERGED	grammar: allow sorted argument keys for Inkling 2 tool calls (fixes #1103)	https://github.com/jesdga95/basalt/pull/1159	9eff3b57654f0c55e438575eab50fb868700318d
+release notes	PR	1163	MERGED	grammar, gemma4: fix tool-call grammar closing quote, separator, and sorted param order	https://github.com/jesdga95/basalt/pull/1163	8f2e39a156aaa1c6730dba3e738ff35914577cc7
+release notes	PR	1164	MERGED	ernie55: allow sorted parameter order in tool-call grammar	https://github.com/jesdga95/basalt/pull/1164	5b23a38f79db1959bd24b4a990c71bb4b8bd296b
+release notes	PR	1165	MERGED	hy4flash: reserve at least 1536 MiB VRAM to prevent serve OOM / SIGABRT	https://github.com/jesdga95/basalt/pull/1165	856d1484700a473dc24615c0be77abdc262c231a
+release notes	PR	1167	MERGED	docs(community): add qwen3.8-flash-next run 6933d18ce129	https://github.com/jesdga95/basalt/pull/1167	1bb2eba644eac2e9ee6e33b4530f4b1b50ac871e
+release notes	PR	1169	MERGED	serve: include usage on final streaming /v1/completions chunk	https://github.com/jesdga95/basalt/pull/1169	68f775b3c5404a6e0a01e2e4e8364156a9805ad6
+release notes	PR	1171	MERGED	build: gate test microbenchmarks behind BASALT_BUILD_BENCH	https://github.com/jesdga95/basalt/pull/1171	bb6f9c4d05ca3a80ca0ad2b2263bbd59fe9e38a9
+release notes	PR	1172	MERGED	tests: add suite_main runner and merge spec/program/kernels header CPU suites	https://github.com/jesdga95/basalt/pull/1172	bb6f9c4d05ca3a80ca0ad2b2263bbd59fe9e38a9
+release notes	PR	1173	MERGED	tests: merge grammar, load_progress, and core header CPU suites	https://github.com/jesdga95/basalt/pull/1173	bb6f9c4d05ca3a80ca0ad2b2263bbd59fe9e38a9
+release notes	PR	1175	MERGED	inkling2: use visit_row_bytes(true) for SWA ring KV in running_state (#1168)	https://github.com/jesdga95/basalt/pull/1175	a57a858734437f9d925c22ac3c61c8ca01c044e7
+release notes	PR	1176	MERGED	hy4flash: join any pending MoE group before graph capture (#1166)	https://github.com/jesdga95/basalt/pull/1176	28e7bd2bf77bf8f6ffbdaaef510da3b81f3c3f82
+release notes	PR	1177	MERGED	quality: the paired mode takes the second build as Basalt rows (--basalt2)	https://github.com/jesdga95/basalt/pull/1177	72892ed4de081e4789b15920245d053020183d79
+release notes	PR	1178	MERGED	serve: keep turn-boundary checkpoint on session models when turn_token is present (#1152)	https://github.com/jesdga95/basalt/pull/1178	34d3be7946b895bc90f6a3535864d48fc76102da
+release notes	PR	1180	MERGED	community: Flash-Next NVFP4 on an RTX 5080 with an RTX 5070 peer and 96 GB of RAM	https://github.com/jesdga95/basalt/pull/1180	92aabea29b38d87cece6d992e6f31a4c1b37bd5b
+release notes	PR	1181	MERGED	Community/deepseek v4.1 flash 3ef997fbfc8f	https://github.com/jesdga95/basalt/pull/1181	610e9dbddb10367270d2bbb5f7400dfc2d5c38ea
+release notes	PR	1182	MERGED	community: Hy4-flash NVFP4 on RTX 5090 and RTX 5060 Ti peer, at 407aaf23	https://github.com/jesdga95/basalt/pull/1182	fa0c2ac3380e791a8d42c12653614a6207926ff6
+release notes	PR	1184	MERGED	community: Flash-Next NVFP4 on an RTX 5090 and a Ryzen 9 9950X3D under Windows with the WDDM pin cap at 75%, at 9085245e	https://github.com/jesdga95/basalt/pull/1184	1cffdcf0ba4cb38d1c34ee0ca8782096ef28bb8c
+release notes	PR	1185	MERGED	hy4flash: free 2.0–2.5 GiB VRAM on dual-GPU split and honour --vram-reserve-mib (#1165)	https://github.com/jesdga95/basalt/pull/1185	695c8ab7f19f224a26a80b7171aefd3f7ed9e261
+release notes	PR	1187	MERGED	community: ERNIE-5.5-Flash MXFP4 on RTX 5090 and RTX 5060 Ti peer, at 407aaf23	https://github.com/jesdga95/basalt/pull/1187	d0ba11b038a0de0b7c5ee9133b1438e170c4a49b
+release notes	PR	1189	MERGED	docker: pass BASALT_MODELS through as a build arg	https://github.com/jesdga95/basalt/pull/1189	e351dc1fae4bc264fd8598ecd625acb9d3eedab6
+release notes	PR	1190	MERGED	deepseek41, serve: fix batch-slot prefill slowdown and speed up solo long-prompt prefill up to +38–52% (8K solo grid + cross-chunk Engram prefetch, #1113)	https://github.com/jesdga95/basalt/pull/1190	5a8f1fdc8f78078cc9683ab7c91eb64a676a91c6
+release notes	PR	1192	MERGED	ngram: stage --ple-io ram tables into THP-backed anonymous memory	https://github.com/jesdga95/basalt/pull/1192	9089379e1f7a5416d37b48319380d9fb4aa5ac6b
+release notes	PR	1195	MERGED	dense: Qwen3.8-27B UBTree speculative decoding, batched tree verification, and GPU SpecInfer	https://github.com/jesdga95/basalt/pull/1195	67fca04f4c4620cbdcf7bf6eec988b13c97924c1
+release notes	PR	1197	MERGED	cmake: fix the Windows build with NVTX on (windows.h min/max macros reach engine code through trace.hpp)	https://github.com/jesdga95/basalt/pull/1197	24f0d19be1a432f485e1e22e0819059dfdd97828
+release notes	PR	1201	MERGED	community: countzerox's Qwen3.8-Flash-Next runs on two RTX 5070 Ti (peer) and one at x8 (NVFP4-DQ8, Windows)	https://github.com/jesdga95/basalt/pull/1201	04c552cc9bbbb1ca0f18e380eff6ee5a764d09ad
+release notes	PR	1204	MERGED	community: countzerox's Qwen3.8-27B run on two RTX 5070 Ti (split, NVFP4, Windows)	https://github.com/jesdga95/basalt/pull/1204	8329c6e143795cfad0bf9c302a1288e1cd2fc644
+release notes	PR	1207	MERGED	serve: Chat Completions checks stop, thinking budget and grammar before its turn	https://github.com/jesdga95/basalt/pull/1207	95d09167c4fea75eed52ea7def8e673600c8125e
+release notes	PR	1211	MERGED	serve: a seeded reply continued in a new run draws on from its own tokens	https://github.com/jesdga95/basalt/pull/1211	6b34d41443d680459e0714fe4785aefd1af4c542
+release notes	PR	1215	MERGED	core: fall back to NVML for free memory on Windows WDDM (rebase of #822)	https://github.com/jesdga95/basalt/pull/1215	c4e914c83f1cb066a093dec7f4f0c8cf10dd3191
+release notes	PR	1217	MERGED	Pin Windows CPU expert workers to their L3 cache groups (currently only Hy4 Flash uses this)	https://github.com/jesdga95/basalt/pull/1217	27dc0beb3c5a2e23fad6acefe90b5270d1df3dce
+release notes	PR	1222	MERGED	serve: a raw completion checks stop and max_tokens before it streams	https://github.com/jesdga95/basalt/pull/1222	b33caddeecc4f9b44e6e80d69aff8758c4b0adb8
+release notes	PR	1223	MERGED	Re-land: Qwen3.8-Flash-Next on the shared continuous-batching engine (crash fixed)	https://github.com/jesdga95/basalt/pull/1223	6b6be82b1906061f03cbe0cafedb6ea96020bced
+release notes	PR	1224	MERGED	ci: speed up lint server and tool tests	https://github.com/jesdga95/basalt/pull/1224	035f9f562879a020c5381828c007666c8fd5d3e1
+release notes	PR	1225	MERGED	"hy4flash: fix split-mode ""invalid resource handle"" crash and wrong-layer file reads on card 1"	https://github.com/jesdga95/basalt/pull/1225	9c7ef69be279602897edce7cfa818eaf14f0f253
+release notes	PR	1227	MERGED	qwen4exp, prefill: fix fp4_fused scratch bloat, chunk_plan tail bug, and cross-stream flushes (#1155)	https://github.com/jesdga95/basalt/pull/1227	3536659f230b601e7029f7ba8b28268ccfe0c7a9
+release notes	PR	1231	MERGED	ci: bump actions/cache to v6.1.0 and ccache-action to v1.2.26 (Node 24)	https://github.com/jesdga95/basalt/pull/1231	285e16dd4ed12620e7a98235f4c3655a4730fa18
+release notes	PR	1233	MERGED	docs(community): add qwen3.8-flash-next run 8af9c842b75c	https://github.com/jesdga95/basalt/pull/1233	a5f8c1a52d7451f10dc00181c4858a720e726283
+release notes	PR	1238	MERGED	platform, core: size pinned RAM without CMA and keep the pin from stalling on huge-page moves	https://github.com/jesdga95/basalt/pull/1238	bea212fdfd87350b124b645d4fdf73c19e27e72b
+release notes	PR	1239	MERGED	kernels/cuda, docs: enable Q5_K down-proj and document Hy4-flash hybrid packs (64-192 GB RAM, less RAM / higher quality)	https://github.com/jesdga95/basalt/pull/1239	a362ba4cc9acb10355e104477c39424c32d129e0
+release notes	PR	1241	MERGED	ernie55: accelerate long-context decode (17–31x faster indexer, 1.9–3.4x faster HCA, +17–20% 1-GPU 128K decode)	https://github.com/jesdga95/basalt/pull/1241	fd3440ae818769d455f674865043dbcf51c8859c
+release notes	PR	1242	MERGED	Qwen4 prep: Qwen4-MoE and dense Qwen4 on the Flash-Next engine (shapes from metadata), converter, tokenizer, chat dialect	https://github.com/jesdga95/basalt/pull/1242	16f92be45711c44076f46e86e43707903792739b
+release notes	PR	1243	MERGED	serve: listen first, check the models in the background (UI in ~0.15 s)	https://github.com/jesdga95/basalt/pull/1243	d7c2f0c9f05f289275bbe0f9f1580ce14d6e281e
+release notes	PR	1244	MERGED	serve: a GET on a POST-only route answers 405 with Allow, not a bare 404 (#1220)	https://github.com/jesdga95/basalt/pull/1244	f6165c69b98715f6fe7f90aa0431d8a976f237f4
+release notes	issue	1248	OPEN	Decode about 28% slower in the serving engine with --kv-resident since #1223	https://github.com/jesdga95/basalt/issues/1248	N/A
+release notes	PR	1249	MERGED	serve: a partial held-prefix match no longer takes a slot that holds nothing	https://github.com/jesdga95/basalt/pull/1249	a433d7b099c22b8f01086b7e50f7d07117df829d
+release notes	PR	1250	MERGED	Run ERNIE and GLM on one slot	https://github.com/jesdga95/basalt/pull/1250	5de5d2b043b43fb166004646e72ed37ac6f08b0d
+release notes	PR	1251	MERGED	deepseek41: 64 slots on 64-row batch windows	https://github.com/jesdga95/basalt/pull/1251	9644cfbc1a6d5555f94a52caf968edc0bd352f68
+release notes	PR	1253	MERGED	serve: the startup tests wait on the checks thread before interrupting main()	https://github.com/jesdga95/basalt/pull/1253	5a0b1968e25605865127e45710dc74cef84e63e0
+release notes	PR	1254	MERGED	serve: add GPU pool mode	https://github.com/jesdga95/basalt/pull/1254	a1d3a8fa64adaaddd6c4a2d05981419bef61edf4
+release notes	PR	1255	MERGED	serve: refuse n > 1, honor stream_options.include_usage, serve GET /v1/models/{id}	https://github.com/jesdga95/basalt/pull/1255	53aa09a656f1d754ac9bdcc9ed01a174c100c1ac
+release notes	PR	1259	MERGED	Require Python 3.12	https://github.com/jesdga95/basalt/pull/1259	1d486bf63715dcd7b18a251bb9af84593d5b8763
+release notes	PR	1260	MERGED	community: Flash-Next IQ3_XXS on an RTX 5080 under Windows	https://github.com/jesdga95/basalt/pull/1260	59183ab50d5614fcc93497a2f79a9947c10e573e
+release notes	PR	1263	MERGED	Qwen4-35B-A3B: pack, Qwen's encoder, vision budgets, hc8 read, 16 GB tier, docs	https://github.com/jesdga95/basalt/pull/1263	052c8070b06a70b4288e078ddf3a7dcefef3966b
+release notes	PR	1267	MERGED	fix(convert): record the n-gram row format and scale the pack holds	https://github.com/jesdga95/basalt/pull/1267	640211b1c008d2a745a0ba62aba7d2d900fcd646
+release notes	PR	1276	MERGED	qwen4exp: the MTP draft head's 2-bit copy only at the width its kernels cover	https://github.com/jesdga95/basalt/pull/1276	10ac4e59f0e6da6e962cb58cb76257f525953c76
+release notes	PR	1284	MERGED	qwen4exp: the CPU expert tier's row stride from the model's width	https://github.com/jesdga95/basalt/pull/1284	da89c7cab40175b7ca208cfc1c918ac482d77af6
+release notes	PR	1285	MERGED	hy4flash: slots from the KV pool, up to 64, on the shared batching engine	https://github.com/jesdga95/basalt/pull/1285	1cfbf4eb42cef485280043d416248f05625f57c4
+release notes	PR	1286	MERGED	Drop parallel and --batch: every model's slots come from its KV pool	https://github.com/jesdga95/basalt/pull/1286	bd28089a17d05033fad2b254745404c1278a904a
+release notes	PR	1287	MERGED	kernels, dense: grouped-query attention with up to 16 query heads per KV head	https://github.com/jesdga95/basalt/pull/1287	b2c8e9e55acf777829fee5d9d996df25d358d58f
+release notes	PR	1288	MERGED	convert: Qwen's official FP8 checkpoint of Qwen4-35B-A3B	https://github.com/jesdga95/basalt/pull/1288	e0f33153fc818eb2bc94f0ff566cdf68c8e1fff2
+release notes	PR	1290	MERGED	qwen4exp: the token path's hit quantizer reads the layer's width	https://github.com/jesdga95/basalt/pull/1290	518b5cb9e34368ea1bb2343dfca09df33c23e867
+release notes	PR	1292	MERGED	tools: two checks that survive an adaptive tier	https://github.com/jesdga95/basalt/pull/1292	5301fd08213e968157a8500d00de0550bcde7a47
+release notes	PR	1293	MERGED	qwen4exp: the device-planned MoE tail on one card at Qwen4-35B-A3B's expert width	https://github.com/jesdga95/basalt/pull/1293	4cbf9e366ab3f1c69f871bc42171f6820a70c4df
+release notes	PR	1300	MERGED	platform: withhold the huge-page hint when defrag would stall faults	https://github.com/jesdga95/basalt/pull/1300	ba634d8cf7b26407ba4bb0929729e6bd07bcaa01
+release notes	PR	1301	MERGED	community: bqq_1's Qwen4-35B-A3B row (330.3 tok/s decode)	https://github.com/jesdga95/basalt/pull/1301	57c87ad2378f2b8e5b4265af2bcb43cb31594419
+release notes	PR	1302	MERGED	bench: add Qwen4-35B-A3B community run	https://github.com/jesdga95/basalt/pull/1302	f458ea88da176fd4cc37e0bc87a4b6eaeb6d06b5
+release notes	PR	1303	MERGED	bench: refresh Qwen4 DFlash2 community run	https://github.com/jesdga95/basalt/pull/1303	fb5945a3208863664524124014518fa8a9ec9524
+release notes	PR	1313	MERGED	"fix(monitor): label single-GPU PCIe experts ""Over PCIe"", not ""Peer card"""	https://github.com/jesdga95/basalt/pull/1313	730bdefc79ab78a9acbcd412af2fbb6760d85055
+release notes	PR	1316	MERGED	cuda: split embedding gathers at the grid.y limit	https://github.com/jesdga95/basalt/pull/1316	3a47ccc337a2fdf10837ea9ed681ca409104f9ec
+release notes	PR	1320	MERGED	grammar: mask invalid lazy-trigger tokens when inactive	https://github.com/jesdga95/basalt/pull/1320	d5e9393b3a0d74efecdf812331be2e392eb81372
+release notes	PR	1323	MERGED	qwen4exp: release M-RoPE range when slot KV is trimmed to 0	https://github.com/jesdga95/basalt/pull/1323	b2381867dc36df2aa340502b3636d4d9e02836b6
+release notes	PR	1324	MERGED	qwen4exp: raise per-conversation image limit (kVisMaxImages) to 256	https://github.com/jesdga95/basalt/pull/1324	a6d60b039506244c5c27ef844b353299a2f6a2da
+release notes	PR	1327	MERGED	qwen4: reuse a shared system prompt across new chats	https://github.com/jesdga95/basalt/pull/1327	c97d9d66d30500b595c8eabaae15e95cdcf757bb
+release notes	PR	1331	MERGED	qwen4exp: a split stage's prompt reads its own card's state	https://github.com/jesdga95/basalt/pull/1331	aabe2d4ebcbe90dc0cfdf8532be8f74e5caf1047
+release notes	PR	1332	MERGED	serve, deepseek41: clear slot-0 solo checkpoints on park and guard kv_valid_ on restore	https://github.com/jesdga95/basalt/pull/1332	513035676eaefc41a1c30bb4ef7cd0b7b3fbb3df
+release notes	PR	1333	MERGED	qwen4exp, core: fix 2D strided KV state copy for elastic grouped QsaKvGroup in prompt-split	https://github.com/jesdga95/basalt/pull/1333	ecbc548c4ba4ea18e755737ef180309d0fa33edb
+release notes	PR	1342	MERGED	community: bqq_1's Qwen4-35B-A3B row on DFlash 2 (NVFP4 pack)	https://github.com/jesdga95/basalt/pull/1342	d3321a5daf676a429769f5fbdaf58e8fb52acd56
+release notes	PR	1347	MERGED	qwen4exp: extend --kv k8v5 to batch windows and --kv-resident	https://github.com/jesdga95/basalt/pull/1347	7a554f26ff18d520369a6af0079476fde5bcc41e
+release notes	PR	1348	MERGED	qwen4exp: apply the image position offset only once in verify windows	https://github.com/jesdga95/basalt/pull/1348	22d2323f7b0287b626368e2993d1779bacbe16aa
+release notes	PR	1349	MERGED	qwen4exp: clear solo_bound_ PLE window in zero_slot before solo_leave	https://github.com/jesdga95/basalt/pull/1349	5fddcd9743044b6a396a93a18ba84115dd28e261
+release notes	PR	1355	MERGED	serve: report configured/known n_ctx in /v1/models while loading (#1353)	https://github.com/jesdga95/basalt/pull/1355	a949e82f8cc58028d39561854ae23425378190c9
+release notes	PR	1357	MERGED	qwen4exp: disable lazy GDN commit under --profile (#1339)	https://github.com/jesdga95/basalt/pull/1357	554ddcc8eddbbb2dd3ea5ca39898cd7731fe5231
+release notes	PR	1358	MERGED	serve: match byte-less turn markers by id in meet_held (#1340)	https://github.com/jesdga95/basalt/pull/1358	b259eb19bf457536b16926002e7500e6ba29f1ab
+release notes	PR	1360	MERGED	qwen4exp: override disk_row_cells() with QSA idx_block (#1311)	https://github.com/jesdga95/basalt/pull/1360	b22b23558b63f857bee82e0086d0dd9510663415
+release notes	PR	1361	MERGED	core, serve: honor conversation-cache budget in put_slot and support configurable session headers	https://github.com/jesdga95/basalt/pull/1361	0b31983148e9fa6ace6f8c057ea33d54fa1a871b
+release notes	PR	1362	MERGED	community: update MadNode row 85d74aeca9a6 - gpu-mode split (2x5060 Ti, Gen3 x8)	https://github.com/jesdga95/basalt/pull/1362	7668b3fe13a30a2fbce516cd1f7ae1f272efe009
+release notes	PR	1364	MERGED	community: XniX's Qwen4-35B-A3B NVFP4 on an RTX 5090	https://github.com/jesdga95/basalt/pull/1364	144cdbe7ddbf8c9b7a8edaf01922b4867f3562fc
+release notes	PR	1365	MERGED	community: add br11k's Qwen4 RTX 5090 run	https://github.com/jesdga95/basalt/pull/1365	d4052ea5240610d74428639f6646b629ffcded7c
+release notes	PR	1366	MERGED	community: qwen4-35b-a3b on RTX5090 64G RAM.	https://github.com/jesdga95/basalt/pull/1366	bd2629131020bb88677af5a065a3d0046126d9ba
+release notes	PR	1372	MERGED	serve: expose conversation cache, expert, draft-position and memory figures in Prometheus 	https://github.com/jesdga95/basalt/pull/1372	0a603b553c8f9531212be52755cb6df5def20c33
+release notes	PR	1374	MERGED	cmake: keep the peer's sm_89 code on the mmq sources under PEER_ADA	https://github.com/jesdga95/basalt/pull/1374	dd47fbf96f04c048f49e33a63097b27dd1a66fd5
+release notes	PR	1376	MERGED	community: one model registry names models by shape and quants by tensor format	https://github.com/jesdga95/basalt/pull/1376	a52b57980c43631d0b84c0984ba2a2178dec68f0
+release notes	PR	1381	MERGED	contributing: an older card is accepted as the peer or the vision sidecar	https://github.com/jesdga95/basalt/pull/1381	fda98da36ca42e8d929fbe8a462ae87ec5a4545c
+release notes	PR	1396	MERGED	community: add Windows RTX 5090 runs for Qwen4-35B-A3B and Inkling-2-Mini	https://github.com/jesdga95/basalt/pull/1396	0459d66bd858f2afb61e34761460b2e5a645aac3
+release notes	PR	1418	MERGED	kernels/cpu: AVX-512 VNNI vpdpbusd/vpdpwssd, BMI2 pdep grid decode, scales2, and IQ2_XXS nt=1 down	https://github.com/jesdga95/basalt/pull/1418	d6d75bf8de4c09b7bffcf0684f333a50cd5098a6
+merged since release	PR	1382	MERGED	community: qwen4-35b-a3b on rtx 5070ti 12GB 64G RAM laptop.	https://github.com/jesdga95/basalt/pull/1382	9671259991637107f107d73179b6fa2c7259a604
+merged since release	PR	1444	MERGED	Add Qwen4-35B-A3B benchmark on NVIDIA GB10 (DGX Spark)	https://github.com/jesdga95/basalt/pull/1444	72e6bc6b4d83bc4c6c9ab12ae9f3550e34e9ea16
+merged since release	PR	1447	MERGED	community: add a Qwen4-35B-A3B run on RTX 5080 16 GB	https://github.com/jesdga95/basalt/pull/1447	539bd00056beff6c08af9943df2b50d1c65dcfac
+merged since release	PR	1472	MERGED	community: Qwen4-35B-A3B NVFP4 on an RTX 5080 under Windows	https://github.com/jesdga95/basalt/pull/1472	f968fc50fe54b93984c75431e7899f62d6dd119e
+merged since release	PR	1479	MERGED	community: KoliaNik's RTX 5070+32Gb RAM Qwen4-35B-A3B NVFP4 row, 307.5 tok/s decode	https://github.com/jesdga95/basalt/pull/1479	7af3da697d9b4336b08a172cf6db503f3d2323a6
+merged since release	PR	1500	MERGED	community: Qwen3.8-Flash-Next rows from an RTX 5090 (Q4_K_XL and Q6_K_XL)	https://github.com/jesdga95/basalt/pull/1500	5b8f362f412aebb938e67e58c2315f9652741ff5
+merged since release	PR	1501	MERGED	community: Qwen4-35B-A3B run on the RTX PRO 4000 Blackwell	https://github.com/jesdga95/basalt/pull/1501	2bf9de40b7b26b8aaea1e623f9dbf55dcdb3af8f
+merged since release	PR	1538	MERGED	community: Flash-Next NVFP4 on an RTX 5080 with an RTX 5060 Ti 16 GB peer	https://github.com/jesdga95/basalt/pull/1538	c065815de476d3627a0099f8011440b7a4a9a33b
+merged since release	PR	1541	MERGED	MSVC/Windows compatibility fixes	https://github.com/jesdga95/basalt/pull/1541	eaaf78f27a336b0d4b0ec19965bcca44b2804d70
+merged since release	PR	1542	MERGED	bench: update Qwen4 community run	https://github.com/jesdga95/basalt/pull/1542	a4c46abf8a0b1fc7850bba8bcd31e68de764b027
+merged since release	PR	1547	MERGED	Revert CI changed-model detection on main	https://github.com/jesdga95/basalt/pull/1547	9581a1adb6de42902455499cacc21b71f5405a85
+merged since release	PR	1549	MERGED	pdl_order: re-audit the allow-list against both CUDA toolchains, and refresh the Linux CUDA cache key	https://github.com/jesdga95/basalt/pull/1549	38da720d8319b71ab5cbae953f9f4a2bacc2f2cf
+merged since release	PR	1550	MERGED	ci: install cuobjdump for PDL order checks	https://github.com/jesdga95/basalt/pull/1550	4c927207e34d949644c0f9e727dbc94acb03340c
+merged since release	PR	1552	MERGED	ci: install nvdisasm with CUDA tools	https://github.com/jesdga95/basalt/pull/1552	82d324c71e1c8995954f6c769ee1d038f3887426
+merged since release	PR	1553	MERGED	tests: avoid copying structured bindings	https://github.com/jesdga95/basalt/pull/1553	11507703842ac85afd945351f0f5f563d051fd63
+merged since release	PR	1555	MERGED	Add Qwen4-35B-A3B community benchmark (RTX 5070 Ti Laptop 12G)	https://github.com/jesdga95/basalt/pull/1555	3d2d5aaac4681e705f1da0bd3e5536eeba7f2497
+merged since release	PR	1560	MERGED	community: add Qwen4 RTX 5060 Ti run	https://github.com/jesdga95/basalt/pull/1560	2d49b5abbb1437e2334804421c76678a3a8de594
+merged since release	PR	1563	MERGED	community: Qwen4-35B-A3B NVFP4 on RTX 5080 16 GB (Windows, v0.7.0)	https://github.com/jesdga95/basalt/pull/1563	bf9603b4bf6bfe9bff7792cacd1c82375dfe8abd
+merged since release	PR	1567	MERGED	community: add Qwen4-35B-A3B RTX 5070 Ti run	https://github.com/jesdga95/basalt/pull/1567	0a4268fb791900453dfbb41d610d0effb04079dc
+merged since release	PR	1573	MERGED	community: Qwen4-35B-A3B NVFP4, RTX 5090 (menirva85)	https://github.com/jesdga95/basalt/pull/1573	5f5edb3c32c5dc51ca61cf74edcac63108bf6191
+merged since release	PR	1578	MERGED	community: Qwen3.8 Flash-Next NVFP4, RTX 5090 (menirva85)	https://github.com/jesdga95/basalt/pull/1578	262885352dacd0b3fb36e13dbeafed3590037f6c
+merged since release	PR	1584	MERGED	community: Qwen3.8-Flash-Next IQ3_S on RTX 5090 Laptop GPU	https://github.com/jesdga95/basalt/pull/1584	4624f34208573eb0274439d8193e58d10fd4a728
+merged since release	PR	1585	MERGED	community: Qwen4-35B-A3B NVFP4, RTX 5090 (menirva85), rerun on 0.7.0	https://github.com/jesdga95/basalt/pull/1585	bfe35146349bc0cf23f94c39780dc3cab39f9344
+merged since release	PR	1588	MERGED	community: Qwen4-35B-A3B NVFP4, RTX 5070 Ti and 2x RTX 5070 Ti (split), botbehavior	https://github.com/jesdga95/basalt/pull/1588	1ca846fc0bc6f0546514524f60b82c80e9aab7d4
+merged since release	PR	1589	MERGED	community: Qwen4-35B-A3B NVFP4 on an RTX 5090 Laptop, at 82d324c7	https://github.com/jesdga95/basalt/pull/1589	865d122a8b4efb4fbee9489bc1a236cfd619f112
+merged since release	PR	1592	MERGED	community: Qwen4-35B-A3B NVFP4 run on an RTX 5070 12 GB	https://github.com/jesdga95/basalt/pull/1592	4a592efbc588d07206a8f530e219acb99d9c4000
+merged since release	PR	1593	MERGED	qwen4exp: a slot's DFlash 2 rings come with its first conversation	https://github.com/jesdga95/basalt/pull/1593	1d4bd0b2c9eaf90f6c67919f8ba271ea265c877f
+merged since release	PR	1594	MERGED	community: RTX 5090 run for Qwen4-35B-A3B	https://github.com/jesdga95/basalt/pull/1594	26dc7b14b1a5edbd4d800bf9f6d281e0d692eaa3
+merged since release	PR	1602	MERGED	serve: a parked conversation is evicted by the prefill it saves, not by age	https://github.com/jesdga95/basalt/pull/1602	a942f4483074d428b1d46bb3e6fb2bf460d54888
+merged since release	PR	1606	MERGED	docs(community): add mmknet2025 single RTX 5060 Ti run (Qwen4-35B-A3B)	https://github.com/jesdga95/basalt/pull/1606	1d673dbe080effe9b98d26d562a5ced9980b6d00
+merged since release	PR	1612	MERGED	community: Qwen4-35B-A3B NVFP4, RTX 5070 Ti, LeonG	https://github.com/jesdga95/basalt/pull/1612	bfe4e574d3dc28c148e09747179799e8cee5edf1
+merged since release	PR	1613	MERGED	community: add jomeier Qwen4-35B-A3B NVFP4 row	https://github.com/jesdga95/basalt/pull/1613	c8743b341a647b57ffae849e0374a6dd77d9a474
+merged since release	PR	1615	MERGED	Qwen4-35B-A3B community bench for 5060ti	https://github.com/jesdga95/basalt/pull/1615	c2586179604da03a53e9ae039e71d99806d3c48f
+merged since release	PR	1618	MERGED	community: add Qwen4-35B-A3B NVFP4 run on RTX 5080 (cho125)	https://github.com/jesdga95/basalt/pull/1618	c833c8a4066f0e601c71396fedf0c96fe6e0e6f6
+merged since release	PR	1619	MERGED	community: update the RTX 5090 rows to the 6f472f6f50 run and add the hardware notes	https://github.com/jesdga95/basalt/pull/1619	7e853f4c6dae8096d9bdd88f7826e3b06215c943
+merged since release	PR	1625	MERGED	community: Qwen4-35B-A3B on RTX 5090 (32 GB), Windows	https://github.com/jesdga95/basalt/pull/1625	7611a96c5cda45d202ad3ce5ff9154935c47d96b
+merged since release	PR	1637	MERGED	community: add Qwen4-35B-A3B RTX 5070 Ti run	https://github.com/jesdga95/basalt/pull/1637	8c1c458b5486cd4f79ae803facf487a6bd9c9358
+merged since release	PR	1645	MERGED	Add Qwen4-35B-A3B community benchmark (RTX PRO 5000 72GB Blackwell)	https://github.com/jesdga95/basalt/pull/1645	75cfde420f61d7c536702c4144bb479ba766a9b6
+merged since release	PR	1650	MERGED	community: three DGX Spark (GB10) runs from v0.6.2	https://github.com/jesdga95/basalt/pull/1650	f7e9de7c58ea4311cc4e050972fb45227b6dc2e4
+merged since release	PR	1654	MERGED	community: Qwen4-35B-A3B NVFP4 RTX 5090 Laptop row at 5b8f362f with the IQ4_NL n-gram pack	https://github.com/jesdga95/basalt/pull/1654	d8d40e21d322bf3aba6a1aba83411d3f54b7e959
+merged since release	PR	1655	MERGED	community: add Qwen4-35B-A3B run by alekseirubin on RTX 5070	https://github.com/jesdga95/basalt/pull/1655	3cc002b45dd009d1bdc1de2b90fff0714d02531d
+merged since release	PR	1661	MERGED	community: add Qwen4-35B-A3B run by Shakhar on RTX 5070 Ti 16 GB	https://github.com/jesdga95/basalt/pull/1661	b5fdb9855a755fca0fdb4fdb9ffa43beeb85de60
+merged since release	PR	1663	MERGED	community: add Qwen4-35B-A3B run on RTX 5080 Laptop (Basalt 0.7.0)	https://github.com/jesdga95/basalt/pull/1663	218897bbe9f5fa24d2633c283bc78e815032fe03
+open at review	PR	13	OPEN	experts: APR trellis types (TQ2_T .. TQP7) and Hadamard-folded experts (Gyro-L)	https://github.com/jesdga95/basalt/pull/13	2520745faab5f0468477cb5d87e08a391d6bcdb7
+open at review	PR	115	OPEN	server: a live control vector switch on the monitor	https://github.com/jesdga95/basalt/pull/115	955b9dd55181e701ae1eae5257defc243d4eda30
+open at review	PR	183	OPEN	Support BF16 PLE tables with optional quantization to Q8_0 at runtime	https://github.com/jesdga95/basalt/pull/183	d6b781672a3917ba430eb355abc0a0f6512a4b3d
+open at review	PR	184	OPEN	Add support for adapter files	https://github.com/jesdga95/basalt/pull/184	f120b7363a015c6d42ac918e51a4b860413b1ef8
+open at review	PR	212	OPEN	program: the layer split and its cutoff points are command-line arguments	https://github.com/jesdga95/basalt/pull/212	65a52dd5d3c4720c5f56f1a6afbbcfa8742e73e4
+open at review	PR	231	OPEN	engine: --adapt-margin sets the count margin of an adaptive swap	https://github.com/jesdga95/basalt/pull/231	149d91bb477bcc12745f83dc6f186715d7ff06d7
+open at review	PR	232	OPEN	serve: log where a request's time to its first token goes	https://github.com/jesdga95/basalt/pull/232	5ed4dfd23a3bcaf91eb941abd5a8eb65d8f2ba8c
+open at review	PR	247	OPEN	serve: --decode-timing adds the decode loop's host phases and the swaps' bytes	https://github.com/jesdga95/basalt/pull/247	686492946a79ae96c8f8eb19a45a064c2fbae1bb
+open at review	PR	248	OPEN	pool: --pool-timing, the CPU expert pool's critical path per request in decode	https://github.com/jesdga95/basalt/pull/248	ede0f71488308e11c941de9f2e0172c5cd2cf6a9
+open at review	PR	249	OPEN	prefill: --prefill-timing, a prompt read's time split by stage	https://github.com/jesdga95/basalt/pull/249	2497ffb1f0374cb3c3c9000cc96306a8bbc16cfe
+open at review	PR	355	OPEN	KV pool	https://github.com/jesdga95/basalt/pull/355	ffbf2bf3d008c6709d737f3e0306cc7d9e00b172
+open at review	PR	382	OPEN	conversation cache: the disk tier writes from the session and reads the K/V into it a buffer at a time	https://github.com/jesdga95/basalt/pull/382	a311bc7523141d1cafef6b96cd323c320a43d025
+open at review	PR	389	OPEN	qwen35: a control vector steers a Qwen3.8-27B run	https://github.com/jesdga95/basalt/pull/389	fda9564853de739ed93c1c909007923aefe888c8
+open at review	PR	392	OPEN	Gyro-M (APR trellis, ggml 144-149 + prism.hadamard) on v0.4.1, with the fixes that make it produce correct text	https://github.com/jesdga95/basalt/pull/392	6160cc155b55dcafe0c7f125c5c650baf505f37c
+open at review	PR	399	OPEN	vision: compile the image encoder for sm_86 (Ampere) behind -DVISION_AMPERE=ON	https://github.com/jesdga95/basalt/pull/399	347ed5c831abb7e9c7315ee19c6d8542fb25f4d0
+open at review	PR	442	OPEN	Peer cards: sm_86 / sm_80 (Ampere) as an expert tier, the LM head built for the peer, and no prompt layers on an older peer	https://github.com/jesdga95/basalt/pull/442	3b1d7c11a6ff7faebeed6d60bbcc8f4ef8b47bb7
+open at review	PR	465	OPEN	serve: answer an over-the-context request the way Strata does	https://github.com/jesdga95/basalt/pull/465	4f6c8ac61847b1bd5bb11037c95ad41d9c91d198
+open at review	PR	502	OPEN	serve: let a beside prompt read lend more, and count only the slots that decode	https://github.com/jesdga95/basalt/pull/502	fa708557c397ad564a187195910ee66b3a68e51c
+open at review	PR	509	OPEN	qwen4exp: stage CPU expert misses alongside a peer tier	https://github.com/jesdga95/basalt/pull/509	8ed8b27d5021133251a069d81a8052c60358d8c1
+open at review	PR	590	OPEN	deepseek41: --kv-resident N keeps the compressed latents past N positions in pinned RAM	https://github.com/jesdga95/basalt/pull/590	d700b1432946eeec8d62dc78dec49a347e38f683
+open at review	PR	663	OPEN	multi-gpu: a peer's share of a long prompt's layers is the smaller of its bandwidth and its link share	https://github.com/jesdga95/basalt/pull/663	a285a4c6fffc9423bd115d48dbce6bf5a03fe67b
+open at review	PR	686	DRAFT	inkling2: peer rows through the second card's own buffer under WDDM (#666)	https://github.com/jesdga95/basalt/pull/686	d3b19d5323e60f1af59b7f8b16164342655d8d76
+open at review	PR	796	OPEN	qwen4exp: fix 4-card split KV math (#689), q80_vhead peer sync/timeout (#422), dispatch/prefill races, and cvec bounds	https://github.com/jesdga95/basalt/pull/796	86768747308ad6d8c6fa69ee9d5ef74a9b2ced68
+open at review	PR	858	OPEN	program/cli: --no-peer-access; qwen4exp: --no-peer-exclusive (#495)	https://github.com/jesdga95/basalt/pull/858	8cb29e60f83af8bccde5df812cd5aaf9c9a17003
+open at review	PR	860	OPEN	kernels/cpu: run the AVX-512 expert kernels on CPUs without VBMI	https://github.com/jesdga95/basalt/pull/860	de81641a8511f161cd0853b0424f9000da7cfdbe
+open at review	PR	863	OPEN	qwen4exp: --peer-exclusive runs with several expert tier cards	https://github.com/jesdga95/basalt/pull/863	1fb6682050580731e1a429a399529f0fd3d3e5d7
+open at review	PR	878	OPEN	serve: --cpu-governor sheds pool workers gracefully when external load wants cores, regains again when load is reduced	https://github.com/jesdga95/basalt/pull/878	8d3e6e01813a147b1e438ff2c73cfa2d5204932c
+open at review	PR	881	OPEN	dense/batch: fix multi-GPU OnDevice teardown, split deadlocks, and BatchSession cleanup	https://github.com/jesdga95/basalt/pull/881	5659c60611801be1ac216f719fd8252fe6fffaf8
+open at review	PR	883	OPEN	core: fix multi-GPU OnDevice and bounds/recovery safety in expert cache, source, tier, and peer	https://github.com/jesdga95/basalt/pull/883	321eff58592a87d957a36ff1de8eaa0532e62494
+open at review	PR	886	OPEN	deepseek41: fix multi-GPU OnDevice teardown, peer/CPU join order, and expert staging	https://github.com/jesdga95/basalt/pull/886	fe0250de2dfb2b9eab761e889c4f561f16854919
+open at review	PR	889	OPEN	inkling2: fix multi-GPU OnDevice restoration, teardown sync, and split reserve	https://github.com/jesdga95/basalt/pull/889	8e761139fd13bd7030caba950625d36c4690feab
+open at review	PR	908	DRAFT	deepseek4: DeepSeek-V4-Flash-Vision-Exp end to end, with a measured decode path	https://github.com/jesdga95/basalt/pull/908	d185b9b13d283abfd9a865f112e722df6d85fdd0
+open at review	PR	1009	OPEN	serve: /v1/models names each configured model's source, as llama.cpp's router does	https://github.com/jesdga95/basalt/pull/1009	8683d2bab18b463318a2969629c88e28d180cb85
+open at review	PR	1015	OPEN	serve: default video sampling rate for video parts without an explicit fps (video-fps)	https://github.com/jesdga95/basalt/pull/1015	6d2343fc9bf8c2ccd9d3ba74056f349ba5e59e29
+open at review	PR	1038	OPEN	ci: run the standalone Python suite from the repository root	https://github.com/jesdga95/basalt/pull/1038	faf00982ce8809cb23b4792080874eb524da3c15
+open at review	PR	1043	OPEN	hy4flash: 16-warp 2x-rate FP16 TC MLA, shared-key TC indexer, 2-pass top-K, multi-proj quant, and WDDM flushes	https://github.com/jesdga95/basalt/pull/1043	419adab20928d8d15782e5d5264f9427b83e1833
+open at review	PR	1044	OPEN	ernie55: overlapped 8-thread parallel file prefetch for spilled prompt experts and 2-pass float4 top-K indexer	https://github.com/jesdga95/basalt/pull/1044	7f254257741d8b6d4bd68865076df5380d90039c
+open at review	PR	1070	OPEN	The disk tier of the conversation cache streams from and into the session	https://github.com/jesdga95/basalt/pull/1070	6aa2d76de19c8151709be032c9919298cdfa7bd8
+open at review	PR	1111	OPEN	serve: --ui-poll-ms sets the dashboard's refresh rate, and the charts keep their minute (#1019)	https://github.com/jesdga95/basalt/pull/1111	fe3f6fa9af3701df5f3be78abff7291eed7a2948
+open at review	PR	1114	OPEN	convert: refuse a MACaQ GGUF, whose rotated weights the engine does not apply (#333)	https://github.com/jesdga95/basalt/pull/1114	7e1707a87af40390107937f2b8c7be0bb7d8660f
+open at review	PR	1121	OPEN	serve: ppl_score and ppl_force, the two timing modes of a ppl request (rebase of #127)	https://github.com/jesdga95/basalt/pull/1121	41f00b042478d0a7e77c46ac48081615151771f7
+open at review	PR	1141	OPEN	hy4flash: +9–10% faster dual-GPU split prefill, +3–6% faster decode, and 4K elastic KV growth	https://github.com/jesdga95/basalt/pull/1141	1ca6063e979a64ac9427c1f823517cbc519368a0
+open at review	PR	1148	OPEN	grammar: pack allow masks as uint32_t bitsets end-to-end	https://github.com/jesdga95/basalt/pull/1148	ca780279eb78b1ac6f0034725e64fce9a476fec7
+open at review	PR	1160	OPEN	inkling2 GGUF: convert unsloth's UD files (Q8_0 head, per-layer expert types)	https://github.com/jesdga95/basalt/pull/1160	e99ddbeb2c97a5553701b801206e5d97f4d406be
+open at review	PR	1161	DRAFT	qwen4exp: Looped Qwen3.8-Flash-Next loop adapter (#1107)	https://github.com/jesdga95/basalt/pull/1161	ecb51af3855689338516ceeb2944c1bc69c49d16
+open at review	PR	1205	OPEN	dense: sparse reads of a streamed K/V cache (--kv-select N)	https://github.com/jesdga95/basalt/pull/1205	b26a3b5e7e93f14b71ef4e9ab36eab2b14bb6b62
+open at review	PR	1208	OPEN	prefill: gate the route snapshot on WDDM (measured -25% prefill); non-blocking slot probe	https://github.com/jesdga95/basalt/pull/1208	516064c07f315b07e3eee95591ec4f189174c157
+open at review	PR	1218	OPEN	pool: pin workers to --pool-affinity core mask and add e-cores	https://github.com/jesdga95/basalt/pull/1218	a4604ca0b207b2195a3b3ce8f51b799f1efebff0
+open at review	PR	1219	OPEN	qwen4exp: add opt-in recurrent loop adapter (--loop-adapter / --loop-passes)	https://github.com/jesdga95/basalt/pull/1219	cd0f4b9b628916f52b8460f92456ee3448bd9ad2
+open at review	PR	1226	OPEN	serve: the quote and fence rules without the three false positives	https://github.com/jesdga95/basalt/pull/1226	319356ef239665da978660a3720b568b2a8f6abb
+open at review	PR	1234	OPEN	qwen4exp: --no-prompt-split, a peer takes no prompt layers	https://github.com/jesdga95/basalt/pull/1234	3065a7c8a356ce797b2f8c796886251be8de2cc6
+open at review	PR	1236	OPEN	platform, pool: read the hybrid CPU lists when capacities name one class, and auto takes every E-core	https://github.com/jesdga95/basalt/pull/1236	8128ab28a51da7f6bbafc332dc197d596e8ec0c6
+open at review	PR	1237	OPEN	qwen35: --kv nvfp4 runs in gpu-mode peer and split	https://github.com/jesdga95/basalt/pull/1237	cb59fd24190aa41e5b56270340b85b20ed2d1748
+open at review	PR	1246	OPEN	serve: a conversation that ends with the assistant's own text goes on writing it (prefill), thinking off	https://github.com/jesdga95/basalt/pull/1246	0292161b34dc7d2016520277572bd4b78737fd45
+open at review	PR	1257	OPEN	convert: read an F32 PLE scale, as Model Optimizer writes it	https://github.com/jesdga95/basalt/pull/1257	f7d1c1af14a4394c23c0685234e369fb80d76144
+open at review	PR	1258	OPEN	qwen4exp: run llama.cpp's Qwen4-35B-A3B GGUFs (unsloth UD-Q4_K_M)	https://github.com/jesdga95/basalt/pull/1258	5772b8e84038064f86d54643faea5e9a91197cc3
+open at review	PR	1269	OPEN	core: page-lock parked conversations while they stay parked	https://github.com/jesdga95/basalt/pull/1269	c22a0ecc51fc45b0bd34cc595a60d5d3383cde13
+open at review	PR	1334	OPEN	Ornith-1.5-35B-A3B: its per-expert NVFP4 checkpoint, its name, and the shared expert's scale in a prompt chunk	https://github.com/jesdga95/basalt/pull/1334	125e28c80a527b7521c376d40dd1eb644da8f230
+open at review	PR	1356	OPEN	core: expert reads land directly in their RAM-tier slot, no staging memcpy	https://github.com/jesdga95/basalt/pull/1356	2108fe7fb0bcc55c331d3d9baec112431b4b282c
+open at review	PR	1368	OPEN	serve: a double quote alone on its line closes the answer's quote when the answer's count is even	https://github.com/jesdga95/basalt/pull/1368	d69b54bbf6da4b7a3e6eefa095f3b1e5a1f8f669
+open at review	PR	1373	OPEN	kernels: Ornith-1.5-122B's widths: the GDN at 64 value heads and 3072, the routed experts at 3072 x 1024	https://github.com/jesdga95/basalt/pull/1373	4df06e05da74cc7223272118b25cf0d02d3623aa
+open at review	PR	1379	OPEN	qwen4exp: the DFlash 2 drafter runs on a layer split's last stage (fixes #1378)	https://github.com/jesdga95/basalt/pull/1379	df16c66a555fcfa8e798934d7fe6a2263440cbf2
+open at review	PR	1387	OPEN	serve: keep the idle path off the disk tier with --conversation-cache-disk-exit-only	https://github.com/jesdga95/basalt/pull/1387	9e50508a1e36555cb60a44a5ef19d9a2511637be
+open at review	PR	1393	OPEN	convert: quantize NVFP4 rows on the GPU through a shared fp4q_bf16 helper	https://github.com/jesdga95/basalt/pull/1393	eb89f0285d7e18f07c2e5dc6eeee404bc256ab37
+open at review	PR	1403	OPEN	serve: finer prompt checkpoints (grid, message boundary, tail, spread)	https://github.com/jesdga95/basalt/pull/1403	b06299cb56ad38d0eb556f34b61e5378c766f8ca
+open at review	PR	1427	OPEN	deepseek41: add opt-in recurrent loop adapter (sushi-dsv41-loop-v1) and LoopCD-Hidden	https://github.com/jesdga95/basalt/pull/1427	aedc7c47bfdc80ed9f679bc5c2c930c96a7c8544
+open at review	PR	1433	OPEN	serve: add opt-in thinking stagnation guards (--thinking-max-codeblocks, --thinking-repeat-chars)	https://github.com/jesdga95/basalt/pull/1433	abc2b637b601050916901e7c98a589317d7920ec
+open at review	PR	1439	DRAFT	qwen4exp: a looped adapter runs the trained core 1, 2 or 3 times per token	https://github.com/jesdga95/basalt/pull/1439	128522ba0c995aa0fc3126653a74ca6c50a7eb22
+open at review	PR	1445	OPEN	qwen4exp: batched decode windows for the resident rotated 4-bit K/V caches (nvfp4, q4_0)	https://github.com/jesdga95/basalt/pull/1445	bb0270b3072124695c035294e596919919582046
+open at review	PR	1460	OPEN	qwen4exp: the DFlash 2 drafter's kernels start as programmatic dependents	https://github.com/jesdga95/basalt/pull/1460	969576e3e0a79eefbcbb1b60c7d47b74e9abbfa4
+open at review	PR	1461	OPEN	qwen4exp: the auto expert cache counts what loads after it	https://github.com/jesdga95/basalt/pull/1461	283fa03f3ed9323d117ab4d4d42302e4ba63800a
+open at review	PR	1465	OPEN	serve: reuse cancelled slots from their checkpoints in pick_slot	https://github.com/jesdga95/basalt/pull/1465	ec09736549a2f64be2c26d4477c9f9a8ae218ad6
+open at review	PR	1468	OPEN	qwen4exp: `--ple-io auto` locks the n-gram table in RAM when it fits beside every expert	https://github.com/jesdga95/basalt/pull/1468	4f9f8571525aed5d238cea75183a0713cc5bbedf
+open at review	PR	1477	OPEN	Windows on Arm64: the RTX Spark's integrated sm_121 GPU	https://github.com/jesdga95/basalt/pull/1477	8b84db2cf9a347d76b0d95e524a23d5d1a9963b3
+open at review	PR	1478	OPEN	feat: explicit prompt cache breakpoints (cache_bp)	https://github.com/jesdga95/basalt/pull/1478	70e34be6c14cf41933ee65ec1bebd12adf4f4148
+open at review	PR	1480	OPEN	qwen4exp: budget solo graphs with resident NVFP4 KV	https://github.com/jesdga95/basalt/pull/1480	aef25cf041e83202a98d54d682e358d9cd75774b
+open at review	PR	1481	OPEN	qwen4exp: merge GGUF LoRA adapters during model load	https://github.com/jesdga95/basalt/pull/1481	20f8ecf442252cfbb61428daad1e2ca0f46ea7b4
+open at review	PR	1482	OPEN	load: confirm low VRAM and budget whole-complement swap places	https://github.com/jesdga95/basalt/pull/1482	4a21013ddb13f3986c0252e42dc20bf22e98e5c7
+open at review	PR	1483	OPEN	qwen4exp: combine projected and additive control vectors	https://github.com/jesdga95/basalt/pull/1483	624bc6d666a47bc4927a15ecf3e2c35d84ce994b
+open at review	PR	1484	OPEN	qwen4exp: reduce EXL3 routing and expert read overhead	https://github.com/jesdga95/basalt/pull/1484	f6a9feb907e3da20fb20b881290c213308a681a3
+open at review	PR	1485	OPEN	qwen4exp: verify sampled MTP drafts on the solo path	https://github.com/jesdga95/basalt/pull/1485	d8ebedf020cfafdac1f0f2d5ffa7dde6defe8d30
+open at review	PR	1488	OPEN	qwen4exp: the DFlash 2 drafter runs its layers as CUDA graphs	https://github.com/jesdga95/basalt/pull/1488	65af65fee04c58e524ec6ed8c2eb59d0d3efa772
+open at review	PR	1489	OPEN	kernels: fp16 decode attention issues its first chunk's and its queries' loads before any of their stores	https://github.com/jesdga95/basalt/pull/1489	5357befa5c3547dddc6cdbb3bdf3e4d3c5ecec7b
+open at review	PR	1490	OPEN	qwen4exp: the DFlash 2 commit runs beside the draft that follows it	https://github.com/jesdga95/basalt/pull/1490	988a38797a6a0ec76a2682b8b1abcd1c12d82cba
+open at review	PR	1494	OPEN	qwen4exp: batch windows and the v3 prompt kernel for `--kv nvfp4`	https://github.com/jesdga95/basalt/pull/1494	5d2eff8b936f4ceb9051a7509d0b22416dcccdc9
+open at review	PR	1495	OPEN	serve: show both GPUs in the pool dashboard with aggregated live figures	https://github.com/jesdga95/basalt/pull/1495	d9b816de9412d19659bac7899ff87d243bee6076
+open at review	PR	1497	OPEN	serve: report decode window counts in request timings	https://github.com/jesdga95/basalt/pull/1497	0cd7f04208e614212c6820ba1e60c2109cba211c
+open at review	PR	1498	OPEN	convert: allow a Qwen4 MoE checkpoint to omit its MTP drafter	https://github.com/jesdga95/basalt/pull/1498	673cc235d62bf95186e203e1a34485cf204b3e33
+open at review	PR	1503	OPEN	serve: a request that asks for cvec=0 runs without the control vector	https://github.com/jesdga95/basalt/pull/1503	636f6ae123f6f73543d5e19ed0e0dc51e65450d4
+open at review	PR	1504	OPEN	tests: prefix_anchor covers a respelled reply carried past consecutive turn markers	https://github.com/jesdga95/basalt/pull/1504	f28ce2ac9d493536465358cc421bada3d707b8b3
+open at review	PR	1505	OPEN	tests: three GPU tests that fail on Windows for reasons of the test	https://github.com/jesdga95/basalt/pull/1505	f8b7536f9b4e34dc73b618d5774eafffae1efae7
+open at review	PR	1511	OPEN	convert: allow converting Qwen4-35B-A3B Q8 GGUFs	https://github.com/jesdga95/basalt/pull/1511	b94ac9443167922b0c01b492224ba2214a314c00
+open at review	PR	1514	DRAFT	qwen4exp: read a cold prompt in 8192-row windows beside the other chats' decode	https://github.com/jesdga95/basalt/pull/1514	3bc61fe8a62c1ab998590fe999ee53ac8a7eaf52
+open at review	PR	1515	OPEN	qwen4exp: capture the drafter's prefill graphs with the base image position table	https://github.com/jesdga95/basalt/pull/1515	b131403390827df2f5bed36533726065c879c06d
+open at review	PR	1518	OPEN	qwen4exp prefill: v2 fused expert kernels for every IQ2/IQ3 gate/up and Q2_0 down	https://github.com/jesdga95/basalt/pull/1518	79ddb1650cea76db8e72496529287bb0644b15e1
+open at review	PR	1519	OPEN	serve: respell prompts against parked conversations	https://github.com/jesdga95/basalt/pull/1519	712adaa4d5d2898c4db9f7897741915343ab082f
+open at review	PR	1525	OPEN	serve: a restore gives the mapped experts view back before it refuses	https://github.com/jesdga95/basalt/pull/1525	d5e4ec9892ae8d9e3641598fa3b8cf463c2df061
+open at review	PR	1528	OPEN	deepseek41: skip Engram timing for picture rows and clear failed event errors	https://github.com/jesdga95/basalt/pull/1528	0ce4e91b6c27815d9f74970fa87779b31f01e332
+open at review	PR	1531	OPEN	model_registry: a UD pack's quant is the UD tag in its name, not its largest expert type	https://github.com/jesdga95/basalt/pull/1531	aaab8d88a07de74964dd8c51c837087fdbe7e81c
+open at review	PR	1534	OPEN	quality: score.py reads each Basalt file's conversation from its name	https://github.com/jesdga95/basalt/pull/1534	9bed52662a011752fd34f44d9271beb453407d47
+open at review	PR	1554	OPEN	qwen4exp: batch windows for rotated 4-bit K/V (NVFP4 and Q4_0)	https://github.com/jesdga95/basalt/pull/1554	12188917f1fd661dd59e5cf9653580fc773e1998
+open at review	PR	1556	OPEN	Add --kv int8 quantization for GLM 5.3 Flash	https://github.com/jesdga95/basalt/pull/1556	7b538705be49912d10c3f35a5fdd7a6712266e91
+open at review	PR	1558	OPEN	Add control vectors to DeepSeek 41 Flash, GLM 5.3 Flash and Hy4 Flash	https://github.com/jesdga95/basalt/pull/1558	6144734d83f9ae65b3d211878080256ff1a6d240
+open at review	PR	1562	OPEN	platform: --pool-affinity confines a hybrid CPU's expert pool to a core class (e-cores and p-cores), workers pinned there	https://github.com/jesdga95/basalt/pull/1562	b4dd0ed6888fcdd835a8e1e8dee817ace66252fb
+open at review	PR	1570	OPEN	qwen4exp: enable IQ3_S on dense_tc tile and split1/split2 paths	https://github.com/jesdga95/basalt/pull/1570	4259f491d667e6006047226651c3e7a60fbd76cb
+open at review	PR	1574	OPEN	platform: --host-affinity pins the host thread - the one driving the pool - to a hybrid CPU's P-cores or efficient cores	https://github.com/jesdga95/basalt/pull/1574	de4ecfa701e006504874f16bad9f026a3462dcfa
+open at review	PR	1579	OPEN	serve: an idle conversation keeps its KV for kParkAfterBusy on every eviction path	https://github.com/jesdga95/basalt/pull/1579	af7ef4646262b3c9cd295499375d7a7de1eb3127
+open at review	PR	1586	OPEN	tests: fail a program test whose sibling import is gone	https://github.com/jesdga95/basalt/pull/1586	b187c73d5218b7c2d65f9910cb8a939ff9c30e31
+open at review	PR	1591	OPEN	serve: a side slot (--side-context) for a client's short calls beside its conversations	https://github.com/jesdga95/basalt/pull/1591	8706e87d00ff4f06654d2bc49cf8263ef4601161
+open at review	PR	1595	OPEN	qwen4exp: elastic KV on a layer split	https://github.com/jesdga95/basalt/pull/1595	0c1083383286d83af48c27abc1f32131104919fe
+open at review	PR	1600	OPEN	serve: a merges.txt with CRLF line ends reads like one with LF	https://github.com/jesdga95/basalt/pull/1600	98527f64ad6acde7f2cbfbf7a3d058ef38d3ef16
+open at review	PR	1605	OPEN	serve: every VRAM, SLEEP and WAKE command has one reply line	https://github.com/jesdga95/basalt/pull/1605	525197deac454c282e4607a1acc6e89b58a3847c
+open at review	PR	1608	OPEN	qwen4exp: --vram-elastic beside the elastic KV, through one arbiter of the expert cache's backed size	https://github.com/jesdga95/basalt/pull/1608	ab6d615cc566556c1e7c070d3e695065f1f5e17b
+open at review	PR	1611	OPEN	qwen4exp: the idle engine maps the cache's unbacked tail back, SLEEP holds until WAKE, a start waits for the free VRAM to settle	https://github.com/jesdga95/basalt/pull/1611	f61204250c5f077e8825715f3c2b7282cd8d6f19
+open at review	PR	1614	OPEN	platform: --release-vram-commit gives back the system commit WDDM charges for GPU allocations (Windows, opt-in)	https://github.com/jesdga95/basalt/pull/1614	04dda02beb44e444e2718a7db8890c0aa51a8775
+open at review	PR	1616	OPEN	qwen4exp: a layer split's auto prompt chunk is at most 16384 tokens	https://github.com/jesdga95/basalt/pull/1616	df15b301a35d69ff76ff692e95f12ac4110ab041
+open at review	PR	1622	OPEN	serve: --private keeps request and reply text out of the API views and log	https://github.com/jesdga95/basalt/pull/1622	a57c0fb67b417eb7f6fd728b6e806654f245af5d
+open at review	PR	1627	OPEN	qwen4exp split: adaptive expert swaps under serve	https://github.com/jesdga95/basalt/pull/1627	94716cc459fbb937a276c8454fd4819fa7c874d0
+open at review	PR	1628	OPEN	docs: Qwen4 recipe: --expert-device cuda needs PyTorch with CUDA	https://github.com/jesdga95/basalt/pull/1628	970eab6e6786bcb2761a1b0859350f43c254d6f6
+open at review	PR	1630	OPEN	serve: count reasoning tokens in chat completions usage (#1620)	https://github.com/jesdga95/basalt/pull/1630	d1bbc1b90f6f7d65d1f5152f58cdc34eae593a15
+open at review	PR	1631	DRAFT	bench: record engine version in community runs	https://github.com/jesdga95/basalt/pull/1631	16f0a68d1a1ed2160dfbf56acea330e0b487e987
+open at review	PR	1632	OPEN	serve tests: keep the never-ending vision fake out of lifeline's children	https://github.com/jesdga95/basalt/pull/1632	9df1637d0864ac795a0e71fc1cebf681134c993e
+open at review	PR	1635	OPEN	serve: --conversation-cache-disk-min-tokens sets the disk tier's floor (#1546)	https://github.com/jesdga95/basalt/pull/1635	70250a479a51bea1f6a29f619c1e7897d8cd4ba4
+open at review	PR	1641	OPEN	qwen4exp: a peer's experts follow its measured link	https://github.com/jesdga95/basalt/pull/1641	782f901071726a45fb98f0f38f5e2477d55f0db7
+open at review	PR	1642	OPEN	qwen4exp: a split stage keeps the device-planned tail on 640-wide experts	https://github.com/jesdga95/basalt/pull/1642	74eb605e273398d8a43c7035e3b8e51ef0f30a9e
+open at review	PR	1651	OPEN	convert: dflash2_attach reads rope_theta from rope_parameters	https://github.com/jesdga95/basalt/pull/1651	3bb13bb737a5a0c72535cb98a73cb222f303d6e6
+open at review	PR	1653	OPEN	serve: accept replayed Codex additional_tools items	https://github.com/jesdga95/basalt/pull/1653	69e6f528d7471fa92aeb9ab048cbddf052c149ba
+open at review	PR	1656	OPEN	serve: a conversation taken back from its batch slot keeps the slot's root	https://github.com/jesdga95/basalt/pull/1656	52864fa900d6a873be9042a2acbe5bb0a6588c90
+open at review	PR	1658	OPEN	convert: read compressed-tensors NVFP4 experts (llm-compressor) in the qwen4exp checkpoint route	https://github.com/jesdga95/basalt/pull/1658	1113fd0dcbc0725ae8939eee0f0d5e54bf379c7a
+open at review	PR	1659	OPEN	serve: let a full preferred replica yield to an idle sibling	https://github.com/jesdga95/basalt/pull/1659	f2474cecf166f3a06bbddb5aa4dd6667a4a8589f
+open at review	PR	1662	OPEN	multi-gpu: support per-peer --peer-reserve-mib lists	https://github.com/jesdga95/basalt/pull/1662	62a15e10a9a8db2eccb14763f9ac459161389d5c
+open at review	PR	1665	OPEN	qwen4exp: the in-engine image encoder on a layer split	https://github.com/jesdga95/basalt/pull/1665	d1456be2a25897b371065cedd1b14e4004a78337
+open at review	PR	1669	OPEN	qwen4exp: overlap staged expert copies with routing	https://github.com/jesdga95/basalt/pull/1669	a76e2d939bb52fd7bc86ce9c97fb1f4414dbf942
