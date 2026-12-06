@@ -31,14 +31,13 @@ void set_last_error_msg(const char* msg) {
 }
 
 int ensure_device(int device_index) {
-    static thread_local int current_dev = -1;
-    if (device_index >= 0 && device_index != current_dev) {
-        cudaError_t e = cudaSetDevice(device_index);
-        if (e != cudaSuccess) {
-            set_last_error("cudaSetDevice", e);
-            return (int) e;
+    if (device_index >= 0) {
+        // PyTorch and other CUDA callers can switch the thread's device between launches.
+        cudaError_t err = cudaSetDevice(device_index);
+        if (err != cudaSuccess) {
+            set_last_error("cudaSetDevice", err);
+            return static_cast<int>(err);
         }
-        current_dev = device_index;
     }
     return 0;
 }

@@ -53,3 +53,9 @@
 - **Tests run & result** — Randy passed CTest, independent GGML head row comparisons and the production-shape loss gate. Maximum selected log-probability and aggregate KL errors against the streamed FP64 reference were 1.50e-6 and 7.47e-7. Relative hidden-gradient errors were 0.00204 deterministic and 0.00244 fast. Masked gradients were zero and deterministic reruns matched bitwise.
 - **Peak VRAM (GPU 0 / GPU 1)** — 1,084,626,944 bytes allocated and 1,105,199,104 reserved on the 5060 Ti, including the independent reference. GPU 1 unused.
 - **Next step / Blockers** — Check deterministic packed causality and the remaining dense and four-stream weight encodings.
+
+- **Commit / Step** — Preserve the caller’s CUDA device across K1–K4 bindings.
+- **What changed** — Added scoped device guards and removed a stale device cache from the C ABI so launches follow the input tensor and its stream even when the caller switches GPUs.
+- **Tests run & result** — Randy passed the two-device nondefault-stream regression. Its 5070 also passed the fused K1 forward/backward, K2 router and K3 full-vocabulary loss suites. The Qwen4 service returned to ready.
+- **Peak VRAM (GPU 0 / GPU 1)** — The two-device gate peaked at 36,351,488 bytes allocated per card. The largest standalone 5070 gate allocated 1,084,626,944 bytes for K3 and its oracle.
+- **Next step / Blockers** — Repeat the hardware gates on the symmetric rig and check the real packed sequence mixers.

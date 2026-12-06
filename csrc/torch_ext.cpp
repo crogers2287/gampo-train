@@ -78,6 +78,7 @@ op_route_fwd(
     int64_t topk_group,
     double route_scale,
     int64_t tile_bm) {
+    c10::cuda::CUDAGuard guard(logits.device());
 
     TORCH_CHECK(logits.is_cuda() && logits.dtype() == at::kFloat && logits.dim() == 2 && logits.is_contiguous(),
                 "logits must be contiguous CUDA float32 [N, E]");
@@ -132,6 +133,7 @@ at::Tensor op_route_bwd(
     const at::Tensor& scores_sel,
     int64_t n_exp,
     double route_scale) {
+    c10::cuda::CUDAGuard guard(dw.device());
 
     auto dw_c = dw.contiguous();
     auto idx_c = idx.contiguous();
@@ -192,6 +194,7 @@ std::tuple<at::Tensor, at::Tensor> op_moe_fwd(
     int64_t top_k,
     bool save_ab,
     bool deterministic) {
+    c10::cuda::CUDAGuard guard(x.device());
 
     check_nvfp4_experts(x, w_gate, w_up, w_dn, s_gate, s_up, s_dn, gate_fmt, up_fmt, dn_fmt, H, I, E);
     auto x_c = x.contiguous();
@@ -272,6 +275,7 @@ std::tuple<at::Tensor, at::Tensor> op_moe_bwd(
     int64_t E,
     int64_t top_k,
     bool deterministic) {
+    c10::cuda::CUDAGuard guard(dy.device());
 
     check_nvfp4_experts(dy, w_gate, w_up, w_dn, s_gate, s_up, s_dn, gate_fmt, up_fmt, dn_fmt, H, I, E);
     auto dy_c = dy.contiguous();
@@ -358,6 +362,7 @@ at::Tensor op_moe_mmq_gemm(
     int64_t w_rows,
     int64_t w_cols,
     int64_t E) {
+    c10::cuda::CUDAGuard guard(x.device());
 
     auto x_c = x.contiguous();
     auto off_c = offsets.contiguous();
@@ -397,6 +402,7 @@ void op_loss_online_lse_tile(
     const at::Tensor& sparse_ids,
     at::Tensor& sparse_logits,
     int64_t v0) {
+    c10::cuda::CUDAGuard guard(logits_tile.device());
 
     const int64_t C = logits_tile.size(0);
     const int64_t V_tile = logits_tile.size(1);
@@ -422,6 +428,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> op_loss_sparse_fwd(
     const c10::optional<at::Tensor>& anc_lps,
     const c10::optional<at::Tensor>& has_anc,
     const at::Tensor& sparse_logits) {
+    c10::cuda::CUDAGuard guard(row_max.device());
 
     const int64_t C = row_max.size(0);
     auto f32 = row_max.options();
@@ -467,6 +474,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> op_loss_sparse_bwd_co
     double kd_scale,
     double anc_scale,
     const c10::optional<at::Tensor>& ce_rows) {
+    c10::cuda::CUDAGuard guard(row_max.device());
 
     const int64_t C = row_max.size(0);
     auto dev = row_max.device();
@@ -515,6 +523,7 @@ void op_loss_bwd_probs_tile(
     const at::Tensor& n_uniq,
     at::Tensor& dz_tile_bf16,
     int64_t v0) {
+    c10::cuda::CUDAGuard guard(logits_tile.device());
 
     const int64_t C = logits_tile.size(0);
     const int64_t V_tile = logits_tile.size(1);
@@ -537,6 +546,7 @@ void op_bf16_gemm_det(
     at::Tensor& c,
     bool trans_b,
     bool accumulate) {
+    c10::cuda::CUDAGuard guard(a.device());
 
     auto a_c = a.contiguous();
     auto b_c = b.contiguous();
