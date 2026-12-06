@@ -227,3 +227,9 @@
 - **Tests run & result** — On two 5060 Ti GPUs, T=1 bypass and T=2 zero-gate scores matched stock exactly. Active T=2 and T=3 each matched independent document sweeps within 9.54e-7 nats. On both devices the rank-16/32 FP32 and BF16 operator cases had relative L2 below 4.39e-8. All 12 local tests, three subtests and CPU CTest passed. [Eight-token runtime comparison](tests/fixtures/qwen4_native_loop_symmetric_cuda.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — The symmetric monitoring window through completion of the runtime test reached 12,947 / 13,569 MiB.
 - **Next step / Blockers** — Complete the symmetric speculative decoding and integrated backward checks.
+
+- **Commit / Step** — Verify both speculative drafters on the symmetric rig and a BF16 checkpoint on Randy.
+- **What changed** — Archived the two prompts' token IDs, acceptance counts and all eight teacher-forced targets for each BF16 loop mode.
+- **Tests run & result** — At an active T=2 exit gate the symmetric verifier emitted 24 and 20 tokens. MTP reproduced both continuations with 13/18 and 10/11 accepted. DFlash2 reproduced both with 16/29 and 5/17 accepted. Randy loaded a BF16 safetensors overlay and matched the independent trainer within 9.54e-7 nats at T=2 and 1.91e-6 at T=3. Its zero-gate and bypass comparisons were exact. [Symmetric drafter results](tests/fixtures/qwen4_drafters_symmetric_t2.json) · [BF16 storage results](tests/fixtures/qwen4_native_loop_asymmetric_bf16.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The full symmetric operator, runtime and speculative series reached 12,947 / 13,569 MiB. Randy's storage run shares its monitoring window with the legacy-pack comparison.
+- **Next step / Blockers** — Verify the final combined forward and backward on the symmetric rig.
