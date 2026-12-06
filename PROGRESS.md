@@ -325,3 +325,9 @@
 - **Tests run & result** — 29 Python tests and 3 subtests passed. Verified all six dataset hashes on both rigs and decoded every published case. Holdout contains 379 public and 4,323 private cases across 150 tasks.
 - **Peak VRAM (GPU 0 / GPU 1)** — The first registered looped warm-up update completed on Randy with 171 supervised tokens and gradient norm 0.03822. The live sampler had reached 14,852 / 10,393 MiB at this checkpoint.
 - **Next step / Blockers** — Both registered jobs are running. The stock job stores sealed answers, and the trained arms require complete warm-up and reward receipts before locked scoring.
+
+- **Commit / Step** — Phase 5 verifier qualification with real positive and negative controls.
+- **What changed** — Fixed the contest helper namespace after a valid modular-exponentiation solution was rejected. The same filtered Python worker now preserves builtins and future imports.
+- **Tests run & result** — Positive controls passed all 30 public/private cases across two real training tasks, one functional and one stdio. The deliberately incorrect answer failed both. 30 Python tests and 3 subtests passed. No locked answers were scored or inspected to make this change.
+- **Peak VRAM (GPU 0 / GPU 1)** — Judge checks used the CPU. The registered training and stock generation jobs continued independently.
+- **Next step / Blockers** — The full SFT budget consumes 8,087,941 causal input positions over 12,676 updates per arm. The first seven looped updates consumed 718 supervised targets. Timing on the current native training path is measured in weeks per arm.

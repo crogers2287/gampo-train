@@ -42,6 +42,7 @@ _ALLOWED = (
     "exit_group",
 )
 _MODULES = (
+    "__future__",
     "bisect",
     "collections",
     "copy",
@@ -87,8 +88,15 @@ def _restrict():
         lib.seccomp_release(ctx)
 
 
+# LiveCodeBench provides contest helpers. Its final builtins import restores
+# three-argument pow and other Python builtins shadowed by module star imports.
+_LCB_IMPORT_ORDER = ("string", "re", "datetime", "collections", "heapq", "bisect", "copy",
+                     "math", "random", "statistics", "itertools", "functools", "operator",
+                     "io", "sys", "json", "builtins", "typing")
+
+
 def _worker(ready_fd):
-    code, stdin, output_cap = json.load(sys.stdin)
+    code, stdin, output_cap, contest = json.load(sys.stdin)
     for name in _MODULES:
         importlib.import_module(name)
     sys.stdin = io.TextIOWrapper(io.BytesIO(stdin.encode("utf-8")), encoding="utf-8")
@@ -97,10 +105,18 @@ def _worker(ready_fd):
     resource.setrlimit(resource.RLIMIT_FSIZE, (output_cap, output_cap))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_NOFILE, (8, 8))
+    namespace = {"__name__": "__main__"}
+    if contest:
+        for name in _LCB_IMPORT_ORDER:
+            module = importlib.import_module(name)
+            exports = getattr(module, "__all__", [k for k in vars(module) if not k.startswith("_")])
+            namespace.update((k, getattr(module, k)) for k in exports)
+            namespace[name] = module
+        sys.setrecursionlimit(50000)
     _restrict()
     os.write(ready_fd, b"1")
     os.close(ready_fd)
-    exec(compile(code, "<solution>", "exec"), {"__name__": "__main__"})
+    exec(compile(code, "<solution>", "exec"), namespace)
 
 
 def output_matches(actual, expected, comparison):
@@ -156,7 +172,7 @@ def run_cases(code, cases, *, comparison="lines"):
                     os.close(write_fd)
                     write_fd = -1
                     try:
-                        proc.communicate(json.dumps([code, case["stdin"], output_cap]).encode(), timeout=5)
+                        proc.communicate(json.dumps([code, case["stdin"], output_cap, comparison in ("json","lcb")]).encode(), timeout=5)
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait()

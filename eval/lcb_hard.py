@@ -146,10 +146,6 @@ def judge(record, answer):
     if func:
         if not func.isidentifier():
             raise ValueError("invalid published function name")
-        code = (
-            "from typing import *\nfrom collections import *\nfrom functools import *\nfrom itertools import *\nfrom math import *\nfrom heapq import *\nfrom bisect import *\n"
-            + code
-        )
         code += (
             "\nimport json, sys\nprint(json.dumps(getattr(Solution(), "
             + repr(func)

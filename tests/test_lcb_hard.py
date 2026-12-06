@@ -199,3 +199,8 @@ def test_score_native_journal_with_paired_seeds(tmp_path):
     file.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="provenance"):
         scored_arm(m, manifest, tmp_path, "stock", 1)
+
+
+def test_contest_prelude_preserves_builtins_and_future_imports():
+    code = 'from __future__ import annotations\nprint(pow(2, 10, 19) + Counter(["a"])["a"])'
+    assert run_cases(code, [dict(stdin="", stdout="18")], comparison="lcb")
