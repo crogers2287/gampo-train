@@ -87,13 +87,24 @@ class FrozenBlock(nn.Module):
             load(f"ffn_{name}_shexp") for name in ("gate", "up", "down", "gate_inp")
         )
 
-    def forward(self, streams, lengths):
+    def forward(self, streams, lengths, trace=None):
+        def match(value, offset, size):
+            if trace is None:
+                return value
+            native = trace[:, offset:offset+size].reshape_as(value).to(value.dtype)
+            return NativeState.apply(native, value)
+        streams = match(streams, 0, 8192)
         x, inject = self.attn_gate(streams)
+        x = match(x, 8192, 2048)
         streams = streams + inject[..., None] * self.mixer(x, lengths)[:, None]
+        streams = match(streams, 10240, 8192)
         x, inject = self.ffn_gate(streams)
+        x = match(x, 18432, 2048)
+        route = None if trace is None else (trace[:, 20480:20488].view(torch.int32).contiguous(),
+                                            trace[:, 20488:20496].contiguous())
         shared = F.linear(F.silu(F.linear(x, self.gate)) * F.linear(x, self.up), self.down)
         shared = shared * F.linear(x, self.shared_gate).sigmoid()
-        routed = fused_moe_forward(x[None], self.router, None, self.experts, deterministic=True)[0]
+        routed = fused_moe_forward(x[None], self.router, None, self.experts, deterministic=True, native_route=route)[0]
         return streams + inject[..., None] * (shared + routed)[:, None]
 
 
@@ -147,13 +158,13 @@ class Qwen4Model(nn.Module):
             for key, dtype in (("norm", torch.float32), ("down", torch.bfloat16), ("up", torch.bfloat16))
         ]
 
-    def _layer(self, index, x, lengths):
+    def _layer(self, index, x, lengths, trace=None):
         dev = self.layers[index]
         x = x.to(dev)
 
         def apply(streams):
             with torch.cuda.device(dev):
-                return FrozenBlock(self.pack, index, dev)(streams, lengths)
+                return FrozenBlock(self.pack, index, dev)(streams, lengths, None if trace is None else trace.to(dev))
 
         if torch.is_grad_enabled() and x.requires_grad:
             return checkpoint(apply, x, use_reentrant=False, preserve_rng_state=False)
@@ -198,34 +209,35 @@ class Qwen4Model(nn.Module):
         return self._output_mix(streams)
 
     def _native_document(self, ids, passes):
-        def sweep(injection=None, at=None):
+        def sweep(injection=None, at=None, record=False):
             return native_sweep(self.pack, self.native_engine, self.expert_profile, self.profile,
-                                ids, injection=injection, at=at)
+                                ids, injection=injection, at=at, record_replay=record)
+
+        def visit(input_, start, end):
+            record = torch.is_grad_enabled() and input_.requires_grad
+            result = sweep(input_, start, record)
+            native = result[0 if start == 12 else 1]
+            if not record:
+                return native
+            layers, final = result[2]
+            replay = input_.bfloat16()
+            for layer in range(start, end):
+                replay = self._layer(layer, replay, [len(ids)], layers[:, layer-start])
+            replay = NativeState.apply(final.to(replay.device, replay.dtype), replay)
+            if start == 28:
+                replay = self._output_mix(replay)
+            return NativeState.apply(native.to(replay.device), replay.float())
 
         residual, head = sweep()
         if passes == 1:
             return head.to(self.head_device)
         residual = residual.to(self.layers[27])
-        lengths = [len(ids)]
         for step in range(2, passes + 1):
-            candidate, _ = sweep(residual, 12)
-            candidate = candidate.to(residual.device)
-            if torch.is_grad_enabled() and residual.requires_grad:
-                replay = residual.bfloat16()
-                for layer in range(12, 28):
-                    replay = self._layer(layer, replay, lengths)
-                candidate = NativeState.apply(candidate, replay.float())
+            candidate = visit(residual, 12, 28).to(residual.device)
             slot = step - 2
             residual = refine_native(residual, candidate, self.overlay.down[slot], self.overlay.up[slot],
                                      self.overlay.step[slot], self.overlay.exit_gate[slot])
-        _, head = sweep(residual, 28)
-        head = head.to(self.head_device)
-        if torch.is_grad_enabled() and residual.requires_grad:
-            replay = residual.bfloat16()
-            for layer in range(28, 40):
-                replay = self._layer(layer, replay, lengths)
-            head = NativeState.apply(head, self._output_mix(replay).float())
-        return head
+        return visit(residual, 28, 40).to(self.head_device)
 
     def _output_mix(self, streams):
         norm, down, up = self.output_weights

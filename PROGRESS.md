@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack Randy passed all four T=2 updates at both fixed Adam rates. The symmetric rig had one increasing step at each rate. On Randy the shared CUDA overlay now matches the trainer for active T=2 and T=3 passes. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack the original BF16 replay failed monotonicity on the symmetric rig. Replaying the native activations and routes passed all four updates on both rigs with the original overlay arithmetic. The shared CUDA forward is being tested end-to-end with that backward pass. On Randy the shared CUDA overlay now matches the trainer for active T=2 and T=3 passes. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -203,3 +203,15 @@
 - **Tests run & result** — Both Linux sm_120 builds succeeded. Across both Randy GPUs the eight operator cases for rank and dtype agreed with the Torch expression within 4.39e-8 relative L2, with identical adjoints and bit-identical single-token versus five-token execution. Against independent full-document sweeps, maximum target error was 9.54e-7 at both nonzero T=2 and T=3. Zero-gate and T=1 bypass had zero error. The 10 local unit tests, three subtests and CPU CTest passed. [Randy runtime comparison](tests/fixtures/qwen4_native_loop_asymmetric_cuda.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Sampled at 500 ms intervals through the runtime comparisons, the devices reached 14,872 / 10,225 MiB.
 - **Next step / Blockers** — Verify active-overlay speculative acceptance and rejection and the updated end-to-end backward path on both hardware profiles.
+
+- **Commit / Step** — Replay the BF16 backward path on the native block inputs and selected experts.
+- **What changed** — Added an experimental capture from the headless engine and a memory-mapped backward replay for gradients through the coda and repeated middle layers. Every active block receives the actual native residuals, mixed inputs, expert IDs and probabilities.
+- **Tests run & result** — Both Linux sm_120 builds completed. The selected-softmax Jacobian matched PyTorch FP64 autograd on an independent routing tensor within 1e-14 absolute error. On Randy the deployed pack produced initial gate gradients of 0.02410, −0.05048, −0.05577 and −0.02943. Matching the native states changed the gradient magnitudes and preserved all four signs. [First native-matched gradient](tests/fixtures/qwen4_native_replay_first_gradient_deployed.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The directional diagnostic did not separately measure device peaks.
+- **Next step / Blockers** — Evaluate four fixed Adam updates on both hardware profiles using the official pack and the existing monotonicity assertion.
+
+- **Commit / Step** — Integrate the native-activation BF16 backward and verify active-gate speculative decoding on Randy.
+- **What changed** — The trainer evaluates its surrogate Jacobians at the block inputs and expert choices actually selected by the quantized forward. The serving verifier and trainer use the shared CUDA overlay forward.
+- **Tests run & result** — On the native-activation-replay branch's original overlay arithmetic, the same four Adam 0.010 updates decreased the actual official-pack loss on both profiles. Randy reached 6.430606 and the symmetric rig reached 6.409062 from 7.715464. All active gradients were finite and the inactive T=3 slot stayed zero. In the separate shared-CUDA serving test, Randy's MTP and DFlash2 reproduced the verifier's 24-token and 20-token continuations. MTP accepted 13/18 and 10/11, DFlash2 16/29 and 5/17. [Both overfit traces](tests/fixtures/qwen4_overfit_native_replay.json) · [Active-gate drafter comparison](tests/fixtures/qwen4_drafters_asymmetric_t2.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The symmetric matched-backward test reached 12,949 / 13,615 MiB. Randy's operator, runtime and drafter series reached 14,913 / 10,225 MiB. Its matched-backward-only run recorded PyTorch reservations of 1,776,287,744 / 69,206,016 bytes.
+- **Next step / Blockers** — Repeat the end-to-end backward test with both changes active on each rig. Verify the symmetric incremental and speculative checks.

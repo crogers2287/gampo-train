@@ -36,6 +36,8 @@ def check(device, dtype, rank):
 
 
 if __name__ == "__main__":
+    if torch.cuda.device_count() == 0:
+        raise SystemExit("this check requires a CUDA device")
     torch.manual_seed(1442)
     for device_id in range(torch.cuda.device_count()):
         for dtype in (torch.float32, torch.bfloat16):

@@ -94,6 +94,7 @@ Build the headless training path from Basalt commit `bf55f01d0fcaa512f683524e24e
 ```bash
 git switch --detach bf55f01d0fcaa512f683524e24eaae744f4209d8
 git apply "$TRAINER/native/basalt-qwen4-training.patch"
+git apply "$TRAINER/native/basalt-qwen4-replay.patch"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CUDA_ARCHITECTURES=120 -DBASALT_MODELS=qwen4exp
 cmake --build build --target basalt
@@ -153,3 +154,9 @@ python tests/check_qwen4_runtime.py --pack "$PACK" --stock "$STOCK" \
 ```
 
 The first build passed zero-gate identity on Randy and failed the active-gate comparison. Its rolled score rows and the independent trainer targets are recorded in the [initial comparison](../tests/fixtures/qwen4_native_loop_asymmetric_initial.json).
+
+### Native activations for BF16 backward replay
+
+Apply `native/basalt-qwen4-replay.patch` after the training patch and rebuild the headless Basalt engine. The same stock and overfit commands above exercise this version. A gradient-enabled visit captures the two mixed inputs, two four-stream residuals and the selected expert IDs and weights per layer. Each replayed Jacobian uses those forward values. K2 differentiates the normalized probabilities within the native top-eight set. K3 continues to score the real quantized head.
+
+For eight tokens the coda tape occupies about 7.76 MiB of temporary storage. It is memory-mapped on the host and released with the autograd graph. The plain T=1 path and inference-only sweeps omit the tape. The rowwise native replay and original Torch-overlay overfit traces are recorded for both hardware profiles in [the fixed-minibatch comparison](../tests/fixtures/qwen4_overfit_native_replay.json).
