@@ -1,0 +1,30 @@
+# Two-stage Qwen4 overlay training
+
+Both modes use the immutable pack's own tokenizer, the native T=2 forward and K3 over 248,320 vocabulary entries. The stock T=1 model supplies the top-16 anchor probabilities. K3 retains the remaining probability mass as its other bucket. The asymmetric profile keeps optimizer state and loss on GPU 0. FP32 Adam master weights preserve small updates when the live overlay is BF16.
+
+## Stage 1
+
+Set the same `GAMPO_BASALT_ENGINE`, `GAMPO_EXPERT_PROFILE`, CUDA device order and extension paths used for the Phase 2 gate. Set `GAMPO_LOOP_ENGINE` to the native executable with `--loop-overlay` support. `--basalt-source` can locate the matching Basalt tokenizer tools explicitly.
+
+```bash
+python train.py --mode sft --config basalt_strata_rsi_handoff/configs/rsi_config.yaml \
+  --hw-profile "$HW_PROFILE" --pack "$PACK" --sft-data reasoning.txt \
+  --out-overlay overlay_warm.safetensors --run-dir runs/warm
+```
+
+A blank line separates UTF-8 documents. JSONL also accepts a `text` field or a `prompt` and `response` pair. Paired records train on response tokens. The warm-up makes one pass over the supplied corpus up to the configured labeled-token budget. Each optimizer step weights examples by their active target counts. The run journal records the actual number consumed.
+
+## Stage 2
+
+```bash
+python train.py --mode rlvr --config basalt_strata_rsi_handoff/configs/rsi_config.yaml \
+  --hw-profile "$HW_PROFILE" --pack "$PACK" --init-overlay overlay_warm.safetensors \
+  --rlvr-data tasks.jsonl --sft-data replay.jsonl \
+  --out-overlay overlay_candidate.safetensors --run-dir runs/night
+```
+
+Each task generates four independent continuations from one saved behavior overlay. Unit-temperature sampling over the full vocabulary makes the native raw log probabilities the behavior-policy log probabilities. The clipped GRPO objective averages over response tokens within each trajectory, then over trajectories. Verified responses may receive the configured length adjustment. Equal rewards give zero relative advantages. The trainer records every trajectory, verdict, reward, advantage, KL, gradient norm and replay contribution. Checkpoint saving and exact reload verification finish each run.
+
+The integer-expression verifier checks a generated Python expression against integer input/output cases using a bounded interpreter. The JSON verifier checks the complete parsed value against a supplied reference. Each task carries a unique `task_id`, `prompt`, `verifier_type` and its cases or expected value. The optional `stop` string ends a response at the first matching delimiter. Its sampled token remains in the policy objective. [Coding smoke tasks](../tests/fixtures/qwen4_rlvr_smoke.jsonl)
+
+For a short hardware check, use `tests/fixtures/qwen4_sft_smoke.txt` for warm-up and replay, and the two fixture coding tasks for RLVR. Add `--accum 1 --max-steps 1` to SFT and `--max-new-tokens 8` to RLVR. The short run tests training mechanics. The full warm-up token budget and held-out improvement require separate runs.

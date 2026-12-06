@@ -1,0 +1,188 @@
+"""Text generation and deterministic verifiers for Qwen4 GRPO trajectories."""
+
+import ast
+from contextlib import contextmanager
+import importlib.util
+import json
+import math
+import operator
+import os
+from pathlib import Path
+import subprocess
+
+
+def pack_tokenizer(pack, basalt_source):
+    path = Path(basalt_source) / "tools/tokenizer.py"
+    spec = importlib.util.spec_from_file_location("gampo_basalt_tokenizer", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.Tokenizer.from_metadata(pack.metadata)
+
+
+@contextmanager
+def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2):
+    env = os.environ.copy()
+    env.pop("GAMPO_TRAIN_IO", None)
+    env.pop("GAMPO_REPLAY_TAPE", None)
+    env.pop("GAMPO_MIDDLE_ON_GPU1", None)
+    env["GAMPO_GROUPED_NVFP4"] = "1"
+    if profile == "5060ti_16gb_plus_5070_12gb":
+        env["GAMPO_MIDDLE_ON_GPU1"] = "1"
+    flags = [
+        str(engine),
+        "--serve",
+        "--model",
+        str(pack),
+        "--gpu",
+        "0,1",
+        "--gpu-mode",
+        "split",
+        "--diag-gpu-cut",
+        "20",
+        "--max-context",
+        str(context),
+        "--prompt-cache",
+        "0",
+        "--short-read",
+        str(context),
+        "--prefill",
+        str(context),
+        "--spec",
+        "0",
+        "--expert-profile",
+        str(expert_profile),
+    ]
+    if overlay is not None:
+        flags.extend(["--loop-overlay", str(overlay), "--loop-passes", str(passes)])
+    elif passes != 1:
+        raise ValueError("extra passes require a saved overlay")
+    with open(log, "a") as err:
+        proc = subprocess.Popen(
+            flags, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=env, text=True, bufsize=1
+        )
+        try:
+            for line in proc.stdout:
+                if line.startswith("READY "):
+                    break
+            else:
+                raise RuntimeError(f"Basalt failed to start; see {log}")
+            yield proc
+            proc.stdin.write("QUIT\n")
+            proc.stdin.flush()
+            if proc.wait(timeout=60):
+                raise RuntimeError(f"Basalt failed at shutdown; see {log}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            proc.stdin.close()
+            proc.stdout.close()
+
+
+def sample(proc, prompt_ids, count, seed, temperature=1.0):
+    if not prompt_ids or count < 1 or not 0 <= temperature <= 2:
+        raise ValueError("invalid prompt, generation length or temperature")
+    ids = ",".join(map(str, prompt_ids))
+    proc.stdin.write(
+        f"GEN {count} temperature={temperature} top_p=1 top_k=0 seed={seed} logprobs=0 {ids}\n"
+    )
+    proc.stdin.flush()
+    tokens, logprobs = [], []
+    pending = None
+    for line in proc.stdout:
+        fields = line.split()
+        if not fields:
+            continue
+        if fields[0] == "P":
+            if pending is not None:
+                raise RuntimeError("missing token for Basalt log probability")
+            pending = int(fields[1]), float(fields[2])
+        elif fields[0] == "T":
+            token = int(fields[1])
+            if pending is None or pending[0] != token or not math.isfinite(pending[1]) or pending[1] > 1e-5:
+                raise RuntimeError(f"inconsistent sampled log probability for token {token}")
+            tokens.append(token)
+            logprobs.append(pending[1])
+            pending = None
+        elif fields[0] == "DONE":
+            if pending or not 0 < len(tokens) <= count:
+                raise RuntimeError("incomplete Basalt trajectory")
+            return tokens, logprobs
+        elif fields[0] == "ERR":
+            raise RuntimeError(line.rstrip())
+    raise RuntimeError("Basalt exited during generation")
+
+
+# This small coding verifier interprets integer expressions. Model text never enters
+# a host shell or Python eval. Every case tests the generated expression on a new x.
+_BINARY = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.BitAnd: operator.and_,
+    ast.BitOr: operator.or_,
+    ast.BitXor: operator.xor,
+}
+_UNARY = {ast.USub: operator.neg, ast.UAdd: operator.pos, ast.Invert: operator.invert}
+
+
+def _integer(node, x):
+    if isinstance(node, ast.Name) and node.id == "x":
+        value = x
+    elif isinstance(node, ast.Constant) and type(node.value) is int:
+        value = node.value
+    elif isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
+        value = _BINARY[type(node.op)](_integer(node.left, x), _integer(node.right, x))
+    elif isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+        value = _UNARY[type(node.op)](_integer(node.operand, x))
+    else:
+        raise ValueError("unsupported integer expression")
+    if value.bit_length() > 128:
+        raise ValueError("integer exceeds verifier bound")
+    return value
+
+
+def verify(task, text):
+    kind = task["verifier_type"]
+    if kind == "json_value":
+        if "expected" not in task:
+            raise ValueError("JSON task needs an expected value")
+        try:
+            value = json.loads(text)
+        except (ValueError, RecursionError):
+            return False
+        return json.dumps(value, sort_keys=True) == json.dumps(task["expected"], sort_keys=True)
+    if kind != "python_integer_expression":
+        raise ValueError(f"unknown verifier {kind!r}")
+    cases = task["cases"]
+    if not cases or any(
+        len(pair) != 2 or any(type(n) is not int or n.bit_length() > 128 for n in pair) for pair in cases
+    ):
+        raise ValueError("expected integer input/output cases")
+    expression = text.strip()
+    if not expression or len(expression) > 512:
+        return False
+    try:
+        node = ast.parse(expression, mode="eval")
+        if sum(1 for _ in ast.walk(node)) > 64:
+            return False
+        return all(_integer(node.body, x) == y for x, y in cases)
+    except (ArithmeticError, SyntaxError, ValueError, RecursionError):
+        return False
+
+
+def completion(tokenizer, tokens, logprobs, *, eos, stop):
+    # Include the token that emitted the delimiter in the policy action. Text
+    # after that delimiter is outside this task's response, even for a merged token.
+    if stop is not None and (not isinstance(stop, str) or not stop):
+        raise ValueError("expected a nonempty stop string")
+    for end, token in enumerate(tokens, 1):
+        if token == eos:
+            return tokens[:end], logprobs[:end], tokenizer.decode(tokens[: end - 1])
+        if stop:
+            text = tokenizer.decode(tokens[:end])
+            if stop in text:
+                return tokens[:end], logprobs[:end], text.partition(stop)[0]
+    return tokens, logprobs, tokenizer.decode(tokens)

@@ -245,3 +245,11 @@
 - **Tests run & result** — Worst T=1 error on either rig was 4.77e-7 nats. Symmetric CE was 7.715464 → 7.686017 → 7.580349 → 7.232467 → 6.395014. Exit-gate gradient norms were 0.1672, 0.1582, 3.2328 and 10.6869. All active gradients were finite and nonzero after the gate opened, and the unused T=3 slot stayed zero. Randy finished at 6.522272 with the same checks. [Symmetric run](tests/fixtures/qwen4_overfit_symmetric_cuda_replay.json) · [Randy run](tests/fixtures/qwen4_overfit_asymmetric_cuda_replay.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Symmetric 12,949 / 13,615 MiB. Randy 14,870 / 10,339 MiB. Device-wide peaks sampled every 500 ms during stock and overfit tests.
 - **Next step / Blockers** — Begin Phase 3 with plain-text SFT and verifier-scored, four-rollout GRPO over tiled K3 and stock Anchor KL. Generalization and reasoning gains require held-out evaluation.
+
+## Phase 3 checkpoints
+
+- **Commit / Step** — Add plain-text SFT and verifier-scored GRPO through the public training entry point.
+- **What changed** — Added native four-rollout sampling with recorded behavior log probabilities, deterministic integer-code and JSON verifiers, response masking, K3 stock top-16 Anchor KL, clipped policy gradients, SFT replay and atomic overlay save/reload. BF16 overlays keep FP32 Adam state.
+- **Tests run & result** — All 17 local unit tests and three subtests passed, including exact signed PPO clipping derivatives, zero advantages for tied rewards, document boundaries, native token/probability alignment and BF16 master updates. The CLI loaded in a CPU-only environment. [Commands and scope](docs/PHASE-3.md)
+- **Peak VRAM (GPU 0 / GPU 1)** — These checks ran on CPU.
+- **Next step / Blockers** — Test against the independently built latest Basalt stock reference, then run the SFT and four-rollout update on both hosts.

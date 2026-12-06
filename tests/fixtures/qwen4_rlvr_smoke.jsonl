@@ -1,0 +1,2 @@
+{"task_id":"double-int","prompt":"def double(x):\n    return","verifier_type":"python_integer_expression","cases":[[-3,-6],[0,0],[5,10]],"stop":"\n"}
+{"task_id":"round-down-even","prompt":"def round_down_to_even(x):\n    return","verifier_type":"python_integer_expression","cases":[[-3,-4],[0,0],[4,4],[7,6]],"stop":"\n"}

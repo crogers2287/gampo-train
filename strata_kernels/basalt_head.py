@@ -59,3 +59,34 @@ def native_head_logprobs(pack, hidden, labels, v_tile=2048, c_tile=128):
             ops.loss_online_lse_tile(tile, maxima, sums, ids, selected, col)
         result[start : start + len(h)] = selected[:, 0] - (maxima + sums.log())
     return result
+
+
+@torch.no_grad()
+def native_anchor(pack, hidden, positions, *, v_tile=2048, c_tile=64):
+    """Return stock top-16 IDs and normalized log probabilities in K3 anchor format."""
+    from .loss import MAX_ANC, MAX_SPARSE
+
+    view = pack.weight("output.weight")
+    if not MAX_ANC <= v_tile < len(view.data) or c_tile < 1:
+        raise ValueError("invalid anchor tile size")
+    selected = hidden.index_select(0, positions)
+    ids_out = positions.new_empty((len(selected), MAX_ANC), dtype=torch.int32)
+    lp_out = hidden.new_empty(ids_out.shape, dtype=torch.float32)
+    for start in range(0, len(selected), c_tile):
+        h = selected[start:start+c_tile]
+        maxima = h.new_full((len(h),), -torch.inf)
+        sums = h.new_zeros(len(h))
+        unused = ids_out.new_full((len(h), MAX_SPARSE), -1)
+        scratch = h.new_zeros(unused.shape)
+        best = h.new_empty((len(h), 0))
+        best_ids = ids_out.new_empty((len(h), 0))
+        for col, tile in native_logit_tiles(view, h, v_tile):
+            _ext.ops().loss_online_lse_tile(tile, maxima, sums, unused, scratch, col)
+            values, indices = tile.topk(min(MAX_ANC, tile.shape[1]), dim=1)
+            pooled = torch.cat((best, values), dim=1)
+            pooled_ids = torch.cat((best_ids, (indices + col).int()), dim=1)
+            best, order = pooled.topk(min(MAX_ANC, pooled.shape[1]), dim=1)
+            best_ids = pooled_ids.gather(1, order)
+        ids_out[start:start+len(h)] = best_ids
+        lp_out[start:start+len(h)] = best - (maxima + sums.log())[:, None]
+    return positions, ids_out, lp_out

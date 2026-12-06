@@ -20,6 +20,11 @@ from torch.utils.checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+if __name__ == "__main__" and any(a == "--mode" or a.startswith("--mode=") for a in sys.argv[1:]):
+    from strata_kernels.qwen4_training import main as qwen4_main
+    qwen4_main()
+    raise SystemExit(0)
+
 import model as M  # noqa: E402
 from data import packs, collate  # noqa: E402
 
