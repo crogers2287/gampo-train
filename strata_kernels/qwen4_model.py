@@ -193,4 +193,5 @@ class Qwen4Model(nn.Module):
             anchor=anchor,
             deterministic=True,
             return_token_logprobs=token_logprobs,
+            native_head=self.pack.weight("output.weight"),
         )

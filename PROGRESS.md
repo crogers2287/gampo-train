@@ -131,3 +131,9 @@
 - **Tests run & result** — Instrumented and stock executables matched every target and top-16 score on both packs. All 40 matched mixers had cosine above 0.9995. E4M3 encoding reduced the first official HC error from 0.011711 to 0.000598 relative L2. Stock router inputs reproduced 312/312 expert sets per pack. Rounding within a BF16 block changed 18 official and 12 deployed expert sets. Restoring stock routing at official layer 1 reduced block error from 0.216422 to 0.024144. CPU dequant CTest passed.
 - **Peak VRAM (GPU 0 / GPU 1)** — The layer replay reserved 698,351,616 / 0 PyTorch bytes on Randy. Native engine peaks were not instrumented.
 - **Next step / Blockers** — The checked layers support precision changes amplified by top-eight routing. The strict T=1 stock gate and the T=2 backward guardrail on both rigs remain open. [Layer comparison and reports](docs/PHASE-2.md#matched-input-guardrail-on-randy)
+
+- **Commit / Step** — Integrate quantized K3 target scoring and Anchor KL with a BF16 head Jacobian.
+- **What changed** — Qwen4 forward uses the frozen pack's activation/weight encoding for each vocabulary tile. Backward recomputes those probabilities and multiplies the logit derivatives by the frozen BF16 projection. The stock gate now calls the trainer's public forward.
+- **Tests run & result** — On eight native head inputs, deployed/official target errors were 0.00000239/0.00000048 nats. Against an independent weighted CE and top-16-plus-other KL gradient calculation, the worst relative L2 was 0.002072/0.001915. Ignored rows had exactly zero gradient. Both tests ran on Randy.
+- **Peak VRAM (GPU 0 / GPU 1)** — Each head test reserved 1,254,096,896 / 0 bytes on Randy.
+- **Next step / Blockers** — Connect native hidden states on the required layer placements. The head-only Jacobian check covers a component of the backward path. The real T=2 overfit guardrail remains pending.

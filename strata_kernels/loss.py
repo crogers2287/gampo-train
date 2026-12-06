@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 import torch
 
 from . import _ext
+from .basalt_head import native_logit_tiles
 
 MAX_KD = 20
 MAX_ANC = 16
@@ -76,6 +77,7 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
         v_tile: int,
         c_tile: int,
         deterministic: bool,
+        native_head,
     ):
         C_tot, H = h_act.shape
         V = lm_head.shape[0]
@@ -89,8 +91,9 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
 
         # Single reusable L2-resident tile buffer (e.g. [512, 4096] fp32 = 8 MB + 4 MB bf16).
         # Flatten-slice via .view(-1)[:nc*nv].view(nc, nv) so tail chunks/tiles are ALWAYS contiguous!
-        lg_buf_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.float32, device=dev)
-        lg_bf16_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.bfloat16, device=dev)
+        if native_head is None:
+            lg_buf_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.float32, device=dev)
+            lg_bf16_flat = torch.empty_like(lg_buf_flat, dtype=torch.bfloat16)
 
         ops = _ext.ops()
         for c0 in range(0, C_tot, c_tile):
@@ -101,6 +104,10 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
             rs_c = row_sum[c0:c1]
             si_c = sparse_ids[c0:c1]
             sl_c = sparse_logits[c0:c1]
+            if native_head is not None:
+                for v0, logits in native_logit_tiles(native_head, hc, v_tile):
+                    ops.loss_online_lse_tile(logits, rm_c, rs_c, si_c, sl_c, v0)
+                continue
             for v0 in range(0, V, v_tile):
                 v1 = min(V, v0 + v_tile)
                 nv = v1 - v0
@@ -118,7 +125,7 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
                 h_c, lm_head, row_max, row_sum, lse, labels_act,
                 kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc, sparse_logits,
             )
-            ctx.cfg = (v_tile, c_tile, deterministic)
+            ctx.cfg = (v_tile, c_tile, deterministic, native_head)
         return ce_vec, kd_vec.sum(), anc_vec.sum()
 
     @staticmethod
@@ -127,7 +134,7 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
             h_c, lm_head, row_max, row_sum, lse, labels_act,
             kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc, sparse_logits,
         ) = ctx.saved_tensors
-        v_tile, c_tile, deterministic = ctx.cfg
+        v_tile, c_tile, deterministic, native_head = ctx.cfg
 
         kd_scale = float(grad_kd.item()) if grad_kd is not None else 0.0
         anc_scale = float(grad_anc.item()) if grad_anc is not None else 0.0
@@ -143,7 +150,8 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
         )
 
         dh_f32 = torch.zeros((C_tot, H), dtype=torch.float32, device=dev)
-        lg_buf_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.float32, device=dev)
+        if native_head is None:
+            lg_buf_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.float32, device=dev)
         dz_buf_flat = torch.empty((min(C_tot, c_tile) * v_tile,), dtype=torch.bfloat16, device=dev)
         dh_tmp_buf = None if deterministic else torch.empty((min(C_tot, c_tile), H), dtype=torch.bfloat16, device=dev)
 
@@ -156,19 +164,25 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
             ui_c = uniq_ids[c0:c1]
             ud_c = uniq_deltas[c0:c1]
             nu_c = n_uniq[c0:c1]
+            # STE through activation rounding. Use native probabilities for dL/dlogits
+            # and the frozen BF16 projection for the hidden-state Jacobian.
+            native_tiles = native_logit_tiles(native_head, hc, v_tile) if native_head is not None else None
             dh_c = dh_f32[c0:c1]
             dh_tmp_v = None if deterministic else dh_tmp_buf[:nc]
             for v0 in range(0, V, v_tile):
                 v1 = min(V, v0 + v_tile)
                 nv = v1 - v0
-                lg_view = lg_buf_flat[: nc * nv].view(nc, nv)
                 dz_view = dz_buf_flat[: nc * nv].view(nc, nv)
                 # Reuse dz_view as temporary bf16 buffer during logits GEMM before overwriting with probs!
-                _gemm_logits_tile(hc, lm_head[v0:v1], lg_view, dz_view, deterministic)
+                if native_tiles is None:
+                    lg_view = lg_buf_flat[: nc * nv].view(nc, nv)
+                    _gemm_logits_tile(hc, lm_head[v0:v1], lg_view, dz_view, deterministic)
+                else:
+                    _, lg_view = next(native_tiles)
                 ops.loss_bwd_probs_tile(lg_view, lse_c, cq_c, ui_c, ud_c, nu_c, dz_view, v0)
                 _gemm_dh_accum(dz_view, lm_head[v0:v1], dh_c, dh_tmp_v, deterministic)
 
-        return (dh_f32.to(h_c.dtype),) + (None,) * 11
+        return (dh_f32.to(h_c.dtype),) + (None,) * 12
 
 
 def fused_lm_head_loss(
@@ -181,11 +195,13 @@ def fused_lm_head_loss(
     v_tile: int = 4096,
     c_tile: int = 512,
     return_token_logprobs: bool = False,
+    native_head=None,
 ):
     """Fused K3 output-layer + loss skipping all inactive positions.
 
     Args:
-      h:        [T, H] bf16 hidden states
+      h:        [T, H] BF16 hidden states, or FP32/BF16 with native_head
+      native_head: encoded Basalt output weight for a quantized forward and BF16 STE backward
       lm_head:  [V, H] bf16 frozen output projection
       labels:   [T] int64/int32 (-100 = ignored)
       kd:       optional (pos [K], ids [K, 20], lps [K, 20])
@@ -202,6 +218,8 @@ def fused_lm_head_loss(
         raise ValueError("tile dimensions must be positive")
     if lm_head.shape[0] == 248320 and v_tile >= 248320:
         raise ValueError("Qwen4 loss requires vocabulary tiling")
+    if native_head is not None and (lm_head.dtype != torch.bfloat16 or len(native_head.data) != lm_head.shape[0]):
+        raise ValueError("native scoring requires a matching frozen BF16 projection")
     active = labels != -100
 
     kd_mask_full = None
@@ -254,7 +272,7 @@ def fused_lm_head_loss(
 
     ce, kl_val, anc_val = _FusedLmHeadLossFn.apply(
         h_act, lm_head, labels_act, kd_ids_c, kd_lps_c, has_kd_c,
-        anc_ids_c, anc_lps_c, has_anc_c, v_tile, c_tile, deterministic
+        anc_ids_c, anc_lps_c, has_anc_c, v_tile, c_tile, deterministic, native_head
     )
     if return_token_logprobs:
         result = ce.new_zeros(T).index_copy(0, active_idx, -ce)

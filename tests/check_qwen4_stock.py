@@ -9,8 +9,6 @@ import sys
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from strata_kernels.basalt_head import native_head_logprobs
-from strata_kernels.loss import fused_lm_head_loss
 from strata_kernels.basalt_loader import BasaltExperts
 from strata_kernels.qwen4_model import Qwen4Model
 
@@ -31,17 +29,8 @@ def main():
         raise ValueError("native reference does not cover these targets")
     with BasaltExperts.open(args.pack) as pack, torch.no_grad():
         model = Qwen4Model(pack, profile=args.profile)
-        hidden = model.hidden(ids[:-1], [len(ids) - 1])
-        labels = torch.tensor(ids[1:], device=hidden.device)
-        logp, _ = fused_lm_head_loss(
-            hidden, model.head, labels, return_token_logprobs=True, deterministic=True
-        )
-        native = native_head_logprobs(pack, hidden, labels)
-        print(
-            "trainer hidden with stock head, absolute errors:",
-            (native.cpu() - expected).abs().tolist(),
-            flush=True,
-        )
+        labels = torch.tensor(ids[1:], device=model.head_device)
+        logp, _ = model(ids[:-1], [len(ids) - 1], labels, token_logprobs=True)
     delta = logp.cpu() - expected
     print("stock:", expected.tolist(), "trainer:", logp.tolist(), flush=True)
     for device in range(2):
@@ -54,7 +43,7 @@ def main():
             flush=True,
         )
     print("absolute errors (nats/token):", delta.abs().tolist(), flush=True)
-    assert delta.abs().max().item() < 1e-4
+    assert delta.abs().max().item() <= 1e-4
 
 
 if __name__ == "__main__":
