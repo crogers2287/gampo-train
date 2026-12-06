@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 1 passed on both profiles. The quantized trainer passed the strict T=1 stock gate on Randy on both packs. Phase 2 is still open.** Maximum errors on eight forced targets were 0.00000048 nats on the official pack and 0.00000239 on the deployed pack, under the 0.0001 limit. The matched-input trace, overlay overfit and native serving gates are tracked below. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 is open. Both hardware profiles pass strict T=1 parity on the deployed pack. Randy also passes on the official pack.** The official pack passed the four-update T=2 overfit check on Randy. With the deployed pack on the symmetric rig, the first update increased loss despite finite gradients. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -155,3 +155,9 @@
 - **Tests run & result** — On Randy's official pack, all three modes produced identical 24-token and 20-token continuations. DFlash2 accepted 16/27 and 5/13 drafts. MTP accepted 14/18 and 10/13. An initial no-draft run exhausted scratch with auto prefill; explicitly setting a 256-token prefill chunk and 256-token context allowed all three runs to finish.
 - **Peak VRAM (GPU 0 / GPU 1)** — No peak sampler ran for this comparison.
 - **Next step / Blockers** — Validate the same acceptance and rollback paths with an active T=2 overlay and independent middle-layer state.
+
+- **Commit / Step** — Record the symmetric deployed-pack T=1 pass and T=2 monotonicity failure.
+- **What changed** — Ran the same seed, eight labels, public native forward, BF16 backward and four Adam updates on two 16 GB 5060 Ti cards. The optimizer and overlay stayed on GPU 0, with K3 on GPU 1 per the symmetric profile.
+- **Tests run & result** — Worst T=1 error was 0.0000023842 nats. T=2 mean losses were 7.822020, 7.825118, 7.729299, 7.283616 and 6.514674. The original assertion failed at the first update. All expected gradients were finite and the unused third-pass slot stayed zero. [Unfiltered run](tests/fixtures/qwen4_overfit_symmetric_deployed.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — PyTorch reserved 4,194,304 / 1,776,287,744 bytes. Device-wide peak readings at 500 ms intervals during the two gates were 13,153 / 13,869 MiB.
+- **Next step / Blockers** — Compare both profiles on the identical official pack and measure the deployed pack’s native objective on both sides of the proposed first update.
