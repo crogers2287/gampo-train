@@ -71,3 +71,9 @@
 - **Tests run & result** — Loaded the Strata CUDA op, Hugging Face Device, Qwen4ExpTextAttention and FLA’s gated-delta operator together on Randy. Four loader checks and all CPU math tests passed. The release ledger build passed on fred.
 - **Peak VRAM (GPU 0 / GPU 1)** — No tensor workload measured in this import and CPU regression check.
 - **Next step / Blockers** — Exercise the imported mixers on real packed Qwen4 weights.
+
+- **Commit / Step** — Check packed Qwen4 GDN, QSA, four-stream mixing and the loop-exit derivative.
+- **What changed** — Added FLA Gated DeltaNet in Basalt’s value-head order, Qwen4’s block indexer and per-document positions, frozen four-stream gates and the extra-pass exit equation.
+- **Tests run & result** — On Randy’s 5060 Ti, both pack formats passed deterministic forward/backward repeats and zero cross-document and future-token gradients. Against an FP64 recurrence, GDN output/input-gradient errors were 0.00486/0.00675 on the official pack and 0.00495/0.00563 on the deployed pack. Four-stream and all six loop-exit directional derivatives passed. The K2 route also passed CUDA Graph capture and replay.
+- **Peak VRAM (GPU 0 / GPU 1)** — Final packed-sequence run allocated 195,420,160 bytes and reserved 236,978,176 on the 5060 Ti. GPU 1 unused for this run.
+- **Next step / Blockers** — Run the packed geometry tests on the 5070 and symmetric host before closing Phase 1.
