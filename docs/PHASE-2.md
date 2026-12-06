@@ -14,7 +14,7 @@ python tests/check_qwen4_stock.py --pack "$PACK" --stock stock.json \
   --profile 5060ti_16gb_plus_5070_12gb
 ```
 
-The scorer waits for all eight forced targets and records per-token log probabilities, the top 16 and the pack and engine digests. The gate checks the pack digest and every target before comparing the maximum absolute log-probability difference to 0.0001 nats. It exits with an error on a parity failure. The deployed-pack reference is in [tests/fixtures/qwen4_stock_4dbca9ce.json](../tests/fixtures/qwen4_stock_4dbca9ce.json).
+The scorer waits for all eight forced targets and records per-token log probabilities, the top 16 and the pack and engine digests. The gate checks the pack digest and every target before comparing the maximum absolute log-probability difference to 0.0001 nats. It exits with an error on a parity failure. The repository includes both sets of independently generated score rows. [Deployed-pack reference](../tests/fixtures/qwen4_stock_4dbca9ce.json) · [Official one-copy reference](../tests/fixtures/qwen4_stock_bf55f01d.json)
 
 ## Isolate the head
 
@@ -34,6 +34,19 @@ python tests/check_qwen4_precision.py --pack "$PACK"
 The native-head diagnostic uses bounded vocabulary tiles and the K3 log-sum-exp reduction. The deployed Q8_0 projection consumes activations with one Q8_1 scale per 32 elements. The one-copy head uses one int8 scale per activation row. Both paths accumulate scores in FP32. The Phase 1 training head consumes BF16 hidden rows and weights and rounds the logit dot product to BF16. [Deployed native head](https://github.com/jesdga95/basalt/blob/4dbca9ce/src/models/qwen4exp/decode/verify/record_head.cpp) · [One-copy native head](https://github.com/jesdga95/basalt/blob/bf55f01d/src/models/qwen4exp/decode/verify/record_head.cpp)
 
 The precision probe constructs two distinct BF16 rows that encode to exactly the same native int8 codes and scales. Stock must assign them identical scores. For target 11 the training head separates them by 0.002159 nats on the deployed pack and 0.004112 nats on the official pack. A single score cannot match both training outputs within 0.0001 nats. This counterexample concerns the current training and serving arithmetic. The real-token gate measures the additional effect of the upstream layers.
+
+## Measured stock parity
+
+All entries are maximum absolute target log-probability differences in nats over the same eight tokens on Randy. Each pack used its corresponding unmodified native executable and was compared with the instrumented binary at the same revision.
+
+| Head input and scoring arithmetic | Deployed NVFP4 + Q8_0 | Official NVFP4 + head_i8 |
+| --- | ---: | ---: |
+| Stock input, native tiled head | 0.00000144 | 0.00000144 |
+| Stock input, BF16 training head | 0.052413 | 0.101200 |
+| Trainer input, native tiled head | 0.330958 | 0.491889 |
+| Trainer input, BF16 training head (Phase 2 gate) | 0.298083 | 0.443366 |
+
+The limit for the last row is 0.0001. The two input comparisons expose discrepancies upstream of the output projection as well as at the head.
 
 ## Exercise the trainer loop
 

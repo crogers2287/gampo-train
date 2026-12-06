@@ -1,4 +1,8 @@
-# Phase 1 checkpoints
+# Blackwell port progress
+
+**Phase 1 passed on both hardware profiles. Phase 2 is blocked at the T=1 stock parity gate.** The eight-token maximum absolute drift on Randy was 0.298083 nats on the deployed pack and 0.443366 nats on the official one-copy pack. The acceptance limit is 0.0001. Both rigs passed the four-token trainer loop test at T=1, 2 and 3. [Phase 2 evidence and reproduction commands](docs/PHASE-2.md)
+
+## Phase 1 checkpoints
 
 - **Commit / Step** — Adopt the supplied STEER.md for gampo-train.
 - **What changed** — Recorded the phase boundary, immutable pack requirement, hardware limits and checkpoint protocol.
@@ -96,6 +100,8 @@
 - **Peak VRAM (GPU 0 / GPU 1)** — Sequential symmetric full-block tests allocated 1,636,743,168 bytes on each device, with 1,652,555,776 bytes reserved. The long QSA test on Randy allocated 400,958,976 bytes and reserved 507,510,784 bytes on one 5060 Ti.
 - **Next step / Blockers** — Begin Phase 2 with runtime and overlay parity against stock Basalt. Full-model placement and training memory remain separate gates.
 
+## Phase 2 checkpoints
+
 - **Commit / Step** — Add standalone middle-slice loop checkpoints.
 - **What changed** — Two rank-16/32 adapters have independent step embeddings and four zero-initialized residual exit gates for passes 2 and 3. Safetensors metadata binds weights to the base SHA-256 and slice boundaries. Atomic replacement preserves the previous checkpoint on failure.
 - **Tests run & result** — CPU unit test on Randy passed BF16 and FP32 initial identity, first-step gate gradients, save/reload equivalence for each pass, wrong-base rejection and nonfinite-save recovery. The symmetric host's inference service returned to ready after Phase 1.
@@ -113,3 +119,9 @@
 - **Tests run & result** — All eight deployed-pack stock probability rows matched the instrumented executable verbatim. On the captured stock states the Q8 head reproduced stock within 0.00000144 nats per target. BF16 K3 differed by up to 0.052413 on those same states. Full-model maximum drift was 0.298084 with the training head and 0.330958 with the stock head on trainer states. A two-input counterexample exceeds 0.0001 on both published heads. Randy also passed trainer T=1/2/3 identity and nonzero-gate checks.
 - **Peak VRAM (GPU 0 / GPU 1)** — Randy's four-token loop test allocated 1,607,077,376 / 580,930,048 bytes and reserved 1,621,098,496 / 599,785,472 bytes. The isolated head check allocated 1,017,456,640 bytes on GPU 0.
 - **Next step / Blockers** — Phase 2 stock parity is red. Repeat the independent capture on the official one-copy engine. The verified BF16 head and native int8 forward have measurably different outputs even for the same hidden rows.
+
+- **Commit / Step** — Record the independent official-pack baseline and the Phase 2 numerical hard stop.
+- **What changed** — Added the unmodified Basalt v0.7.0 score fixture, the two-pack result table and a summary at the top of this log.
+- **Tests run & result** — Stock and instrumented v0.7.0 produced identical top-16 and target rows for all eight positions. On captured native hidden rows the tiled int8 head differed by at most 0.00000144 nats and BF16 K3 by 0.101200. The full trainer differed by up to 0.443366. Applying the native head to trainer hidden rows still differed by up to 0.491889. The real-pack overlay binding rejected a mismatched base and accepted the matching SHA-256.
+- **Peak VRAM (GPU 0 / GPU 1)** — The official full-model T=1 test allocated 1,607,029,760 / 581,325,824 bytes and reserved 1,621,098,496 / 599,785,472 bytes. These are eight-token PyTorch allocator measurements.
+- **Next step / Blockers** — Resolve the forward and gradient contract before changing training arithmetic or the scope of the stock gate. Native per-pass caches and the speculative bridge are pending. Phases 3–5 have not started.
