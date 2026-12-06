@@ -191,6 +191,61 @@ def generate(a):
     print("generation finished", a.arm, flush=True)
 
 
+def scored_arm(m, manifest_file, folder, role, passes, training_root=None):
+    stamp = json.loads((folder / "generation.json").read_text())
+    if (
+        stamp["manifest_sha256"] != file_sha256(manifest_file)
+        or stamp["role"] != role
+        or stamp["passes"] != passes
+        or stamp["hw"] != "dual_5060ti_16gb"
+    ):
+        raise ValueError("generation does not match locked protocol")
+    arm = dict(
+        base_sha256=BASE,
+        overlay_sha256=stamp["overlay_sha256"],
+        passes=passes,
+        decoding=DECODE,
+        results=[],
+        vram=json.loads((folder / "peak.json").read_text()),
+    )
+    if training_root is not None:
+        training = json.loads((training_root / (role + ".json")).read_text())
+        if (
+            training["overlay_sha256"] != arm["overlay_sha256"]
+            or training["recipe"]["train_split_sha256"] != m["train_split_sha256"]
+        ):
+            raise ValueError("unmatched training receipt")
+        protocol_path = ROOT / "eval/protocol.json"
+        recipe = training["recipe"]
+        expected = json.loads(protocol_path.read_text())
+        if (
+            recipe["sft_tokens"],
+            recipe["trainable_params"],
+            recipe["protocol_sha256"],
+        ) != (expected["sft_targets_per_arm"], 65556, file_sha256(protocol_path)):
+            raise ValueError(
+                "training receipt differs from the preregistered budget or recipe"
+            )
+        arm["training"] = recipe
+    for suite, task in m["tasks"]:
+        for seed in SEEDS:
+            row = json.loads(
+                (
+                    folder / (digest([suite, task["task_id"], seed]) + ".json")
+                ).read_text()
+            )
+            if (row["suite"], row["task_id"], row["task_sha256"], row["seed"]) != (
+                suite,
+                task["task_id"],
+                digest(task),
+                seed,
+            ):
+                raise ValueError("incorrect generation provenance")
+            row["passed"] = verify(task, row.pop("answer"))
+            arm["results"].append(row)
+    return arm
+
+
 def score(a):
     m = reference(a.manifest)
     os.environ["GAMPO_REPO_REGISTRY"] = str(a.registry.resolve(strict=True))
@@ -206,47 +261,14 @@ def score(a):
         ],
     )
     for role, (_, passes) in ROLES.items():
-        folder = a.out / role
-        stamp = json.loads((folder / "generation.json").read_text())
-        if (
-            stamp["manifest_sha256"] != file_sha256(a.manifest)
-            or stamp["role"] != role
-            or stamp["passes"] != passes
-        ):
-            raise ValueError("generation does not match locked protocol")
-        arm = dict(
-            base_sha256=BASE,
-            overlay_sha256=stamp["overlay_sha256"],
-            passes=passes,
-            decoding=DECODE,
-            results=[],
-            vram=json.loads((folder / "peak.json").read_text()),
+        comparison["arms"][role] = scored_arm(
+            m,
+            a.manifest,
+            a.out / role,
+            role,
+            passes,
+            a.training if role != "stock" else None,
         )
-        if role != "stock":
-            training = json.loads((a.training / (role + ".json")).read_text())
-            if (
-                training["overlay_sha256"] != arm["overlay_sha256"]
-                or training["recipe"]["train_split_sha256"] != m["train_split_sha256"]
-            ):
-                raise ValueError("unmatched training receipt")
-            arm["training"] = training["recipe"]
-        for suite, task in m["tasks"]:
-            for seed in SEEDS:
-                row = json.loads(
-                    (
-                        folder / (digest([suite, task["task_id"], seed]) + ".json")
-                    ).read_text()
-                )
-                if (row["suite"], row["task_id"], row["task_sha256"], row["seed"]) != (
-                    suite,
-                    task["task_id"],
-                    digest(task),
-                    seed,
-                ):
-                    raise ValueError("incorrect generation provenance")
-                row["passed"] = verify(task, row.pop("answer"))
-                arm["results"].append(row)
-        comparison["arms"][role] = arm
     file = a.out / "comparison.json"
     atomic(file, comparison)
     cmd = [ROOT / "sidecars/ledger/target/release/ledger", "coding", file]
@@ -254,6 +276,29 @@ def score(a):
     verdict["peak_mib"] = {
         r: arm["vram"]["peak_mib"] for r, arm in comparison["arms"].items()
     }
+    if a.previous:
+        prior = scored_arm(m, a.manifest, a.previous / "looped", "looped", 2)
+        if (
+            prior["overlay_sha256"]
+            != "9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469"
+        ):
+            raise ValueError("incorrect previous two-pass checkpoint")
+        auxiliary = dict(
+            comparison,
+            mode="nightly",
+            arms=dict(
+                stock=comparison["arms"]["stock"],
+                current=prior,
+                candidate=comparison["arms"]["looped"],
+            ),
+        )
+        extra_file = a.out / "previous-comparison.json"
+        atomic(extra_file, auxiliary)
+        prior_verdict = json.loads(
+            subprocess.check_output([cmd[0], "coding", extra_file])
+        )
+        atomic(a.out / "previous-verdict.json", prior_verdict)
+        verdict["delta_vs_previous_t2"] = prior_verdict["delta_vs_control"]
     atomic(a.out / "verdict.json", verdict)
     print(json.dumps(verdict, indent=2))
 
@@ -272,6 +317,11 @@ if __name__ == "__main__":
     judge = sub.add_parser("score")
     for key in ("manifest", "out", "training", "registry"):
         judge.add_argument("--" + key, type=Path, required=True)
+    judge.add_argument(
+        "--previous",
+        type=Path,
+        help="supplementary generations from the prior qualified T=2 overlay",
+    )
     args = p.parse_args()
     if args.command == "freeze":
         manifest(args.manifest)

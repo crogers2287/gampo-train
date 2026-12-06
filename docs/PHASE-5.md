@@ -59,3 +59,7 @@ cargo build --release --locked --manifest-path sidecars/ledger/Cargo.toml
 python3 eval/run_3arm_eval.py score --manifest "$OUT/manifest.json" --out "$OUT/three-armed" \
   --training "$OUT/paired" --registry "$OUT/canary_repos/registry.json"
 ```
+
+All published tests in the six pinned files decoded successfully. The training split has 521 public and 5,298 private cases. The holdout has 379 public and 4,323 private cases. Each rig independently reproduced all six source SHA-256 digests. The largest expected output is 10,924,038 characters, so the judge bounds each worker's output relative to the trusted case's expected size.
+
+A supplementary comparison scores the last qualified Phase 3 T=2 candidate under the same protocol. For that comparison, generate with `--arm looped --overlay "$PRIOR" --out "$OUT/prior"` on the evaluation rig, using the ordinary loop binary. Pass `--previous "$OUT/prior"` to the score command. The previous overlay SHA is `9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469`. The main three-arm decision uses only the registered stock, matched and looped arms.

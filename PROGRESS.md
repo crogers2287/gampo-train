@@ -319,3 +319,9 @@
 - **Tests run & result** — 28 Python tests and 3 subtests passed, including bit-identical next Adam update after a CPU checkpoint round trip. The real single-pass control on Randy saved/reloaded and produced one correct answer in its four-sample second group. Worst behavior/trainer drift 1.61e-6 nats. [Hardware receipt](tests/fixtures/qwen4_matched_training_asymmetric.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Matched control smoke 14,848 / 10,349 MiB. Randy's two deployed models returned to ready after the check. Neither rig has the RSI timer installed.
 - **Next step / Blockers** — Collect the two training receipts and all three sets of locked generations. A hardware smoke verdict or partial sample count cannot establish the held-out result.
+
+- **Commit / Step** — Phase 5 published-case audit and independent prior-overlay comparison.
+- **What changed** — The scorer requires the registered manifest, training recipe, 65,556 active parameters, two million SFT targets, and the same evaluation hardware. It can produce a separate comparison against the Phase 3 T=2 checkpoint.
+- **Tests run & result** — 29 Python tests and 3 subtests passed. Verified all six dataset hashes on both rigs and decoded every published case. Holdout contains 379 public and 4,323 private cases across 150 tasks.
+- **Peak VRAM (GPU 0 / GPU 1)** — The first registered looped warm-up update completed on Randy with 171 supervised tokens and gradient norm 0.03822. The live sampler had reached 14,852 / 10,393 MiB at this checkpoint.
+- **Next step / Blockers** — Both registered jobs are running. The stock job stores sealed answers, and the trained arms require complete warm-up and reward receipts before locked scoring.

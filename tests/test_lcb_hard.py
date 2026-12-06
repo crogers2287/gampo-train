@@ -154,3 +154,48 @@ def test_warm_adam_checkpoint_continuation(tmp_path):
             p.grad = torch.full_like(p, 0.5)
         optimizer.step()
     assert all(torch.equal(x, y) for x, y in zip(opt.master, reset.master))
+
+
+def test_score_native_journal_with_paired_seeds(tmp_path):
+    from eval.run_3arm_eval import SEEDS, scored_arm
+    from strata_kernels.basalt_pin import file_sha256
+    from strata_kernels.rsi_tasks import digest
+
+    manifest = tmp_path / "manifest.json"
+    entry = {
+        "task_id": "hold",
+        "prompt": "Double x",
+        "verifier_type": "python_integer_expression",
+        "cases": [[2, 4], [-2, -4]],
+    }
+    m = {"tasks": [["holdout", entry]]}
+    manifest.write_text(json.dumps(m))
+    (tmp_path / "generation.json").write_text(
+        json.dumps(
+            dict(
+                manifest_sha256=file_sha256(manifest),
+                role="stock",
+                passes=1,
+                overlay_sha256=None,
+                hw="dual_5060ti_16gb",
+            )
+        )
+    )
+    (tmp_path / "peak.json").write_text(json.dumps({"peak_mib": [10, 11]}))
+    for seed in SEEDS:
+        record = dict(
+            suite="holdout",
+            task_id="hold",
+            task_sha256=digest(entry),
+            seed=seed,
+            tokens=3,
+            answer="2*x" if seed == SEEDS[0] else "x",
+        )
+        file = tmp_path / (digest(["holdout", "hold", seed]) + ".json")
+        file.write_text(json.dumps(record))
+    rows = scored_arm(m, manifest, tmp_path, "stock", 1)["results"]
+    assert [x["passed"] for x in rows] == [True, False, False, False]
+    record["seed"] += 1
+    file.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="provenance"):
+        scored_arm(m, manifest, tmp_path, "stock", 1)
