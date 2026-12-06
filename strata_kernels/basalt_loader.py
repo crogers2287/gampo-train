@@ -1,6 +1,7 @@
 """Read-only views of the routed NVFP4 experts in a qwen4exp Basalt v2 pack."""
 from contextlib import contextmanager
 from dataclasses import dataclass
+import hashlib
 import json
 import math
 import mmap
@@ -73,6 +74,7 @@ class BasaltExperts:
 
     def __init__(self, data):
         self._data = data
+        self._sha256 = None
         sections = _sections(data)
         self._start, length = sections["experts"]
         pos, size = sections["meta"]
@@ -80,7 +82,7 @@ class BasaltExperts:
         self._dense = DenseIndex(data, sections, meta)
         self._gguf = sections.get("gguf")
         self._tensors = meta.get("tensors", {})
-        kv = meta["gguf_kv"]
+        self.metadata = kv = meta["gguf_kv"]
         if kv["general.architecture"] != "qwen4exp":
             raise ValueError("expected qwen4exp pack")
         layers, self.experts, self.hidden, self.intermediate = (
@@ -114,6 +116,14 @@ class BasaltExperts:
         offsets = sorted(self._layers.values())
         if any(left + span > right for left, right in zip(offsets, offsets[1:])):
             raise ValueError("overlapping expert layers")
+
+    def sha256(self):
+        """Compute the immutable checkpoint identity once for this mapping."""
+        if self._data is None:
+            raise ValueError("pack is closed")
+        if self._sha256 is None:
+            self._sha256 = hashlib.sha256(self._data).hexdigest()
+        return self._sha256
 
     def weight(self, name):
         """Choose the same stored copy as the runtime for a frozen dense tensor."""
@@ -187,9 +197,10 @@ def load_basalt_head(pack, device, rows_per_copy=512):
     return head
 
 
-def gather_ple(pack, row_ids, device):
+def gather_ple(pack, row_ids, device, *, dtype=None):
     """Stage 16 host-indexed Engram rows per token without uploading the table."""
     import torch
+    dtype = torch.bfloat16 if dtype is None else dtype
     ids = np.asarray(row_ids)
     if ids.ndim != 2 or ids.shape[1] != 16 or ids.dtype.kind not in "iu":
         raise ValueError("expected integer PLE row indices [tokens, 16] on the host")
@@ -197,8 +208,8 @@ def gather_ple(pack, row_ids, device):
     if ids.size and (ids.min() < 0 or ids.max() >= len(view.data)):
         raise IndexError("PLE row index outside the table")
     if not ids.size:
-        return torch.empty((0,16,128), device=device, dtype=torch.bfloat16)
-    rows = view.decode(ids, dtype=torch.bfloat16)
+        return torch.empty((0,16,128), device=device, dtype=dtype)
+    rows = view.decode(ids, dtype=dtype)
     if torch.device(device).type == "cuda":
         return rows.pin_memory().to(device, non_blocking=True)
     return rows.to(device)

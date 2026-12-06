@@ -101,3 +101,9 @@
 - **Tests run & result** — CPU unit test on Randy passed BF16 and FP32 initial identity, first-step gate gradients, save/reload equivalence for each pass, wrong-base rejection and nonfinite-save recovery. The symmetric host's inference service returned to ready after Phase 1.
 - **Peak VRAM (GPU 0 / GPU 1)** — Zero on both devices for this CPU checkpoint test.
 - **Next step / Blockers** — Integrate all 40 packed layers and compare teacher-forced predictions with native Basalt.
+
+- **Commit / Step** — Connect the full frozen Qwen4 text stack, middle passes and hardware-profile placement.
+- **What changed** — Model execution now reads real token embeddings, hashes and gathers document-local Engram rows, runs all 40 blocks with K1/K2 and feeds tiled K3. Additional visits reuse the middle weights. Frozen layer weights are staged on demand and checkpoint replay can reload them. The overlay digest is checked against the mapped pack.
+- **Tests run & result** — On both 5060 Ti cards of the symmetric host, the full trainer passed exact zero-gate identity for T=2 and T=3, distinct outputs with nonzero gates, and T=1 bypass after modifying both gates. CPU loader, checkpoint and n-gram boundary tests passed. On the mixed host, the deployed-pack T=1 stock comparison still fails after preserving FP32 Engram rows.
+- **Peak VRAM (GPU 0 / GPU 1)** — Symmetric, four input tokens, all three pass counts: 581,471,744 / 1,606,519,296 bytes allocated and 599,785,472 / 1,621,098,496 reserved. The asymmetric eight-token stock comparison allocated 1,607,029,760 / 581,325,824 bytes.
+- **Next step / Blockers** — Isolate the stock score discrepancy. These trainer results cover full-sequence execution only. Native incremental KV, convolution, recurrent state and speculative decoding are open.

@@ -17,7 +17,7 @@ class LoopOverlay(nn.Module):
         super().__init__()
         if not re.fullmatch(r"[a-f0-9]{64}", base_sha256):
             raise ValueError("expected the immutable base SHA-256")
-        if not (0 < first <= last < 39) or rank not in (16, 32):
+        if not (1 < first <= last < 39) or rank not in (16, 32):
             raise ValueError("invalid middle slice or adapter rank")
         if dtype not in (torch.bfloat16, torch.float32):
             raise ValueError("overlay tensors must be BF16 or FP32")
