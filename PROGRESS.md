@@ -173,3 +173,9 @@
 - **Tests run & result** — The largest official T=1 error was 0.0000004768 nats on both hosts. Symmetric T=2 losses were 7.715464, 7.655250, 7.683999, 7.276568 and 6.320886. The monotonicity assertion correctly rejected the second update. All active gradient norms remained finite. [Symmetric official run](tests/fixtures/qwen4_overfit_symmetric_official.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Symmetric PyTorch reservations were 4,194,304 / 1,776,287,744 bytes. Device-wide sampled peaks for the two gates were 12,949 / 13,613 MiB.
 - **Next step / Blockers** — Finish the fixed-rate 0.001 tests and compare the native serving path with the teacher-forced trainer at an active exit gate.
+
+- **Commit / Step** — Build and test the first incremental native middle-pass implementation on Randy.
+- **What changed** — The optional loop patch adds standalone overlay loading, extra verifier stages sharing immutable weights, independent KV/GDN sessions per slot and pass, and text decode-window prefill. It supports the 12–28 and 12–20–28 stage boundaries. The regression compares native serving with independent document sweeps.
+- **Tests run & result** — The Linux sm_120 binary built. The T=2 zero gate matched all eight stock targets exactly. With a nonzero exit gate the largest trainer/serving difference was 0.183392 nats. This fails the comparison; Phase 2 remains open. [First run](tests/fixtures/qwen4_native_loop_asymmetric_initial.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Peak device-wide readings over the comparison were 14,826 / 10,299 MiB at 500 ms sampling intervals.
+- **Next step / Blockers** — Compare the two L27 residuals and the merged overlay output on the same inputs to locate the first discrepancy. Defer rollouts until the active-overlay verifier passes.

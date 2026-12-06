@@ -130,3 +130,15 @@ python tests/check_qwen4_direction.py --pack "$PACK" --profile "$HW_PROFILE" \
 ```
 
 The direction probe changes only the four exit gates along the direction of the first Adam proposal. For each point it runs the native coda and scores the selected tokens. Its seven measurements distinguish losses on opposite sides of the initialization and expose sensitivity to update size. The observed changes include activation rounding and discrete routing.
+
+### Incremental middle-pass comparison
+
+The experimental `native/basalt-qwen4-loop.patch` applies after the training and split-DFlash2 patches. Its Linux build uses the OpenSSL Crypto development headers for the base SHA-256 check. Set `GAMPO_BASALT_ENGINE` to the independently built training engine and pass the loop-enabled binary as `--engine`. The diagnostic writes each standalone test overlay and the measured score rows to the result directory.
+
+```bash
+mkdir -p runtime-check
+python tests/check_qwen4_runtime.py --pack "$PACK" --stock "$STOCK" \
+  --profile "$HW_PROFILE" --engine "$LOOP_ENGINE" --output runtime-check/result.json
+```
+
+The first build passed zero-gate identity on Randy and failed the active-gate comparison. Its rolled score rows and the independent trainer targets are recorded in the [initial comparison](../tests/fixtures/qwen4_native_loop_asymmetric_initial.json).

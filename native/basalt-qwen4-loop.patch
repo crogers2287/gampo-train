@@ -1,0 +1,496 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f5e5513..4b822c2 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,6 +210,9 @@ add_library(model_qwen4exp STATIC src/models/qwen4exp/adapter.cpp src/models/qwe
+   src/models/qwen4exp/cli/control_vectors.cpp
+   src/models/qwen4exp/cli/report.cpp
+   src/models/qwen4exp/load/qfn_run.cpp)
++find_package(OpenSSL REQUIRED COMPONENTS Crypto)
++target_sources(model_qwen4exp PRIVATE src/models/qwen4exp/serve/loop_overlay.cpp src/models/qwen4exp/serve/loop_verify.cpp)
++target_link_libraries(model_qwen4exp PRIVATE OpenSSL::Crypto)
+ target_include_directories(model_qwen4exp PRIVATE ${_gpu_include_directories})
+ target_include_directories(model_qwen4exp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/program/tokenizer)
+ target_link_libraries(model_qwen4exp PUBLIC model tokenizer serve_shared model_qwen4exp_engine engine_session grammar model_qwen4exp_prefill spec ${_gpu_runtime_target})
+diff --git a/include/basalt/models/qwen4exp/decode/verify.hpp b/include/basalt/models/qwen4exp/decode/verify.hpp
+index 4039fad..c82fdd3 100644
+--- a/include/basalt/models/qwen4exp/decode/verify.hpp
++++ b/include/basalt/models/qwen4exp/decode/verify.hpp
+@@ -114,6 +114,8 @@ public:
+     /// Called before a batch window's graphs are captured (they take device memory): the engine makes `bytes` of room above
+     /// its reserve, as the elastic KV does, or says why not. Null: no room is made.
+     std::function<bool(uint64_t bytes, std::string& err)> graph_room;
++    // The split handoff is host-visible after run_slot_segs synchronizes its stage.
++    std::function<void(int)> after_window;
+     Verifier() = default;
+     ~Verifier();
+     Verifier(const Verifier&) = delete;
+diff --git a/include/basalt/models/qwen4exp/options.hpp b/include/basalt/models/qwen4exp/options.hpp
+index 478ed34..bb680b0 100644
+--- a/include/basalt/models/qwen4exp/options.hpp
++++ b/include/basalt/models/qwen4exp/options.hpp
+@@ -8,6 +8,8 @@
+ namespace basalt::models::qwen4exp {
+ 
+ struct Options : CommonOptions {
++    std::string loop_overlay;
++    int loop_passes = 0;
+     /// The forms the pack's weights are in, from its sections (qfn_run): the prompt path's readers and buffers follow them.
+     bool native_dense = false;   ///< the dense projections are native GGUF blocks (no int8 copy)
+     bool hc_bf16 = false;        ///< the hyper-connection matrices are BF16 (no int8 or FP8 copy)
+diff --git a/src/models/qwen4exp/decode/verify/batch_execution.cpp b/src/models/qwen4exp/decode/verify/batch_execution.cpp
+index f3faa9d..5e441d4 100644
+--- a/src/models/qwen4exp/decode/verify/batch_execution.cpp
++++ b/src/models/qwen4exp/decode/verify/batch_execution.cpp
+@@ -265,6 +265,7 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
+     if (!ar_plan_intact(err)) return false;
+     if (prof_on_) collect_profile();
+     ++windows;
++    if (after_window) after_window(R);
+     if (le_ < g.n_layers) return next_ == nullptr || next_->run_slot_segs(rows, lens, S, tokens, pos, pool, next_user_, out, err);
+     for (int t = 0; t < R; ++t) out[t] = gampo_train::active() ? 0 : ((volatile int32_t*) h_out_)[t];
+     progress_at("decode");
+diff --git a/src/models/qwen4exp/flags.cpp b/src/models/qwen4exp/flags.cpp
+index 611760e..9bcf623 100644
+--- a/src/models/qwen4exp/flags.cpp
++++ b/src/models/qwen4exp/flags.cpp
+@@ -25,6 +25,14 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
+     if (model::parse_rope_flag(a, args, o.rope)) {}
+     else if (model::parse_route_flag(a, args, o.route, code)) {}
+     else if (a == "--prompt-cache-every") o.prompt_cache_every = std::max(0LL, std::atoll(args.next("--prompt-cache-every")));
++    else if (a == "--loop-overlay") o.loop_overlay = args.next("--loop-overlay");
++    else if (a == "--loop-passes") {
++        std::string value = args.next("--loop-passes");
++        if (value != "1" && value != "2" && value != "3") {
++            basalt::log::error("basalt", "--loop-passes must be 1, 2 or 3");
++            code = 2;
++        } else o.loop_passes = value[0] - '0';
++    }
+     else if (a == "--dump-residual") o.dump_residual = args.next("--dump-residual");
+     else if (a == "--dump-mixed") o.dump_mixed = args.next("--dump-mixed");
+     else if (a == "--dump-routing") o.dump_routing = args.next("--dump-routing");
+diff --git a/src/models/qwen4exp/load/layer_plan.cpp b/src/models/qwen4exp/load/layer_plan.cpp
+index 92778e2..5fd427e 100644
+--- a/src/models/qwen4exp/load/layer_plan.cpp
++++ b/src/models/qwen4exp/load/layer_plan.cpp
+@@ -57,6 +57,7 @@ int layer_plan(Context& context) {
+         const size_t ns = o.gpus.cards.size();
+         LayerSplit& split = *context.split;
+         LayerSplit::Open in;
++        in.loop = o.loop_passes > 1;
+         in.pack = &pack_files;
+         in.native_shards = &o.native_shards;
+         in.skip = &skip;
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index b41353e..d6b2ca4 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -22,6 +22,16 @@ namespace basalt::models::qwen4exp {
+ 
+ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+     using namespace basalt::models::qwen4exp::generate;
++    if (!o.loop_passes) o.loop_passes = o.loop_overlay.empty() ? 1 : 2;
++    if (o.loop_passes > 1) {
++        if (o.loop_overlay.empty() || !o.serve || o.gpus.mode != basalt::program::GpuMode::Split ||
++            o.gpus.cards.size() != 2 || o.batch < 1 || o.vision)
++            return fatal_start_error("looping requires a text overlay and --serve on a two-GPU split with slots");
++        o.short_read = o.max_context;
++        // Upstream persistent snapshots omit later stages. Replay prompts from their token IDs.
++        o.prompt_cache = 0;
++        o.conversation_cache_mib = 0;
++    }
+     Context context;
+     std::string& ppl_base = o.ppl_base;
+     std::string& ppl_out = o.ppl_out;
+diff --git a/src/models/qwen4exp/load/split.cpp b/src/models/qwen4exp/load/split.cpp
+index 86a1990..111fed5 100644
+--- a/src/models/qwen4exp/load/split.cpp
++++ b/src/models/qwen4exp/load/split.cpp
+@@ -52,6 +52,11 @@ bool LayerSplit::split_place(const basalt::model::SplitCut& cut, const std::vect
+         *in_.split_devs = {devices[1], devices[0]};
+         return true;
+     }
++    if (in_.loop) {
++        *in_.split_at = {12, 20, 28};
++        *in_.split_devs = {devices[0], devices[1], devices[1]};
++        return true;
++    }
+     in_.split_at->assign(cut.first.begin() + 1, cut.first.end());
+     in_.split_devs->assign(devices.begin() + 1, devices.end());
+     return true;
+diff --git a/src/models/qwen4exp/load/split.hpp b/src/models/qwen4exp/load/split.hpp
+index 3919380..ff20fd4 100644
+--- a/src/models/qwen4exp/load/split.hpp
++++ b/src/models/qwen4exp/load/split.hpp
+@@ -21,6 +21,7 @@ class LayerSplit final : public basalt::model::SplitHooks {
+ public:
+     /// What the bytes are counted over, once the geometry is known.
+     struct Open {
++        bool loop = false;
+         const basalt::core::PackFiles* pack = nullptr;
+         const std::vector<std::string>* native_shards = nullptr;
+         const std::set<std::string>* skip = nullptr;    ///< tensors no card loads
+diff --git a/src/models/qwen4exp/serve/loop_overlay.cpp b/src/models/qwen4exp/serve/loop_overlay.cpp
+new file mode 100644
+index 0000000..f8247b5
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_overlay.cpp
+@@ -0,0 +1,160 @@
++#include "loop_overlay.hpp"
++#include "basalt/core/model_file.hpp"
++#include <openssl/evp.h>
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstring>
++#include <fstream>
++#include <iomanip>
++#include <memory>
++#include <sstream>
++#include <stdexcept>
++
++namespace basalt::models::qwen4exp::serve {
++namespace {
++constexpr int width = 2048, streams = 4;
++std::string digest(const std::string& path) {
++    std::ifstream in(path, std::ios::binary);
++    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
++    if (!in || !ctx || !EVP_DigestInit_ex(ctx.get(), EVP_sha256(), nullptr)) return {};
++    std::vector<char> block(4 << 20);
++    do {
++        in.read(block.data(), block.size());
++        if (!EVP_DigestUpdate(ctx.get(), block.data(), in.gcount())) return {};
++    } while (in);
++    unsigned char value[EVP_MAX_MD_SIZE];
++    unsigned size = 0;
++    if (!in.eof() || in.bad() || !EVP_DigestFinal_ex(ctx.get(), value, &size)) return {};
++    std::ostringstream result;
++    for (unsigned i = 0; i < size; ++i)
++        result << std::hex << std::setw(2) << std::setfill('0') << unsigned(value[i]);
++    return result.str();
++}
++}
++
++bool LoopOverlay::load(const std::string& path, const std::string& base, std::string& err) {
++    using basalt::core::Json;
++    auto fail = [&](const char* why) { err = std::string("loop overlay: ") + why; return false; };
++    std::ifstream f(path, std::ios::binary | std::ios::ate);
++    auto size = f.tellg();
++    if (!f || size < 8 || size > (2 << 20)) return fail("unexpected safetensors size");
++    uint64_t n = 0;
++    if (!f.seekg(0).read(reinterpret_cast<char*>(&n), 8) || n > 65536 || n + 8 > uint64_t(size))
++        return fail("invalid safetensors header");
++    std::string header(n, ' ');
++    Json j;
++    if (!f.read(header.data(), n) || !basalt::core::parse_json(header.data(), n, j, err)) return false;
++    const auto* meta = j.get("__metadata__");
++    auto field = [&](const char* key) {
++        const auto* value = meta ? meta->get(key) : nullptr;
++        return value && value->is_string() ? value->s : std::string{};
++    };
++    if (field("format") != "gampo.qwen4.loop.v1" || field("first") != "12" || field("last") != "27")
++        return fail("incompatible format or layer range");
++    if (field("base_sha256").size() != 64 || digest(base) != field("base_sha256"))
++        return fail("base SHA-256 differs");
++    rank_ = field("rank") == "16" ? 16 : field("rank") == "32" ? 32 : 0;
++    if (!rank_ || j.members.size() != 5) return fail("invalid parameter set");
++    std::vector<std::pair<uint64_t,uint64_t>> ranges;
++    auto read = [&](const char* name, std::initializer_list<int> wanted, std::vector<float>& out) {
++        const Json* t = j.get(name);
++        if (!t) return false;
++        const auto* shape = t->get("shape");
++        const auto* off = t->get("data_offsets");
++        const auto* type = t->get("dtype");
++        if (!shape || !shape->is_array() || shape->count != wanted.size() || !off || !off->is_array() ||
++            off->count != 2 || !type || (type->s != "BF16" && type->s != "F32")) return false;
++        bool bf = type->s == "BF16";
++        if (ranges.empty()) bf16_ = bf;
++        if (bf != bf16_) return false;
++        size_t i = 0, count = 1;
++        for (int d : wanted) {
++            const Json& x = shape->items[i++];
++            if (x.type != Json::Type::Int || x.neg || x.u != unsigned(d)) return false;
++            count *= d;
++        }
++        for (const auto& x : off->items) if (x.type != Json::Type::Int || x.neg) return false;
++        auto a = off->items[0].u, b = off->items[1].u;
++        if (b > uint64_t(size) - 8 - n || a > b || b - a != count * (bf ? 2 : 4)) return false;
++        ranges.emplace_back(a,b);
++        out.resize(count);
++        if (!f.seekg(8 + n + a)) return false;
++        if (bf) {
++            std::vector<uint16_t> raw(count);
++            if (!f.read(reinterpret_cast<char*>(raw.data()), 2 * count)) return false;
++            for (i = 0; i < count; ++i) {
++                uint32_t bits = uint32_t(raw[i]) << 16;
++                std::memcpy(&out[i], &bits, 4);
++            }
++        } else if (!f.read(reinterpret_cast<char*>(out.data()), 4 * count)) return false;
++        return std::all_of(out.begin(), out.end(), [](float x) { return std::isfinite(x); });
++    };
++    if (!read("down",{2,rank_,width},down_) || !read("up",{2,width,rank_},up_) ||
++        !read("step",{2,rank_},step_) || !read("exit_gate",{2,streams,1},gate_))
++        return fail("invalid parameter shapes, dtype, offsets or values");
++    std::sort(ranges.begin(), ranges.end());
++    uint64_t end = 0;
++    for (auto [a,b] : ranges) {
++        if (a != end) return fail("overlapping or noncontiguous parameters");
++        end = b;
++    }
++    return end == uint64_t(size) - 8 - n || fail("trailing tensor data");
++}
++
++float LoopOverlay::cast(float value) const {
++    if (!bf16_) return value;
++    uint32_t bits;
++    std::memcpy(&bits, &value, 4);
++    bits = (bits + 0x7fff + ((bits >> 16) & 1)) & 0xffff0000;
++    std::memcpy(&value, &bits, 4);
++    return value;
++}
++
++void LoopOverlay::finish_visit(float* hand, int rows, int pass) {
++    const int values = rows * streams * width;
++    const int tail = rows * (width + streams);
++    const float* block = hand + values;
++    const float* inj = block + rows * width;
++    if (pass == 1) {
++        previous_.resize(values);
++        raw_.assign(hand, hand + values + tail);
++    }
++    const int slot = pass - 2;
++    bool identity = pass > 1 && std::all_of(gate_.begin() + slot * streams, gate_.begin() + (slot+1)*streams,
++                                            [](float x) { return x == 0; });
++    if (identity) {
++        std::copy(raw_.begin(), raw_.end(), hand);
++        return;
++    }
++    for (int row = 0; row < rows; ++row) for (int s = 0; s < streams; ++s) {
++        const int offset = (row*streams + s)*width;
++        float* prev = previous_.data() + offset;
++        float* h = hand + offset;
++        const float scale = 2.f / (1.f + std::exp(-inj[row*streams + s] * .25f));
++        for (int d = 0; d < width; ++d) h[d] = std::fma(block[row*width + d], scale, h[d]);
++        if (pass == 1) {
++            std::copy(h, h+width, prev);
++            continue;
++        }
++        float z[32] = {};
++        for (int k = 0; k < rank_; ++k) {
++            const float* w = down_.data() + (slot*rank_ + k)*width;
++            float dot = 0;
++            for (int d = 0; d < width; ++d) dot = std::fma(w[d], cast(prev[d]), dot);
++            const float t = cast(cast(dot) + step_[slot*rank_ + k]);
++            z[k] = cast(t / (1.f + std::exp(-t)));
++        }
++        const float gate = cast(std::tanh(gate_[slot*streams+s]));
++        for (int d = 0; d < width; ++d) {
++            const float* w = up_.data() + (slot*width+d)*rank_;
++            float adapter = 0;
++            for (int k = 0; k < rank_; ++k) adapter = std::fma(w[k], z[k], adapter);
++            h[d] = prev[d] + gate * ((h[d] - prev[d]) + cast(adapter));
++        }
++        std::copy(h, h+width, prev);
++    }
++    std::fill(hand+values, hand+values+tail, 0.f);
++    if (pass > 1) raw_.assign(hand, hand+values+tail);
++}
++}
+diff --git a/src/models/qwen4exp/serve/loop_overlay.hpp b/src/models/qwen4exp/serve/loop_overlay.hpp
+new file mode 100644
+index 0000000..134bd26
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_overlay.hpp
+@@ -0,0 +1,19 @@
++#pragma once
++
++#include <string>
++#include <vector>
++
++namespace basalt::models::qwen4exp::serve {
++class LoopOverlay {
++public:
++    bool load(const std::string& overlay, const std::string& base, std::string& err);
++    // At a stage boundary Basalt packs all residual rows, then all pending FFN
++    // rows and injection logits. Commit only accepted rows in the verifier.
++    void finish_visit(float* hand, int rows, int pass);
++private:
++    int rank_ = 0;
++    bool bf16_ = false;
++    std::vector<float> down_, up_, step_, gate_, previous_, raw_;
++    float cast(float value) const;
++};
++}
+diff --git a/src/models/qwen4exp/serve/loop_verify.cpp b/src/models/qwen4exp/serve/loop_verify.cpp
+new file mode 100644
+index 0000000..f1f9148
+--- /dev/null
++++ b/src/models/qwen4exp/serve/loop_verify.cpp
+@@ -0,0 +1,89 @@
++#include "qfn_engine.hpp"
++#include "basalt/core/on_device.hpp"
++#include "basalt/models/qwen4exp/decode/session.hpp"
++
++namespace basalt::models::qwen4exp::serve {
++bool QfnEngine::init_loop() {
++    if (g.n_layers != 40 || g.n_embd != 2048 || g.hc != 4 || split_at.front() != 12 ||
++        split_at.back() != 28 || turns || bslot_ss.empty()) {
++        err = "the overlay requires Qwen4-35B layers [12,28) and batchable KV";
++        return false;
++    }
++    if (!loop.load(o.loop_overlay, model_file.path(), err)) return false;
++    const int last_middle = n_stages - 2;
++    // The current stage completed and synchronized before its successor reads this mapped row.
++    auto finish = [this,last_middle](int pass, int rows) {
++        loop.finish_visit(hand_hosts.at(last_middle), rows, pass);
++    };
++    basalt::core::Verifier* tail = &stage_ver(last_middle);
++    tail->after_window = [finish](int rows) { finish(1, rows); };
++    for (int pass = 2; pass <= o.loop_passes; ++pass) {
++        for (int st = 1; st <= last_middle; ++st) {
++            auto visit = std::make_unique<MiddleVisit>();
++            visit->owner = st;
++            auto& owner = *stages.at(st-1);
++            const basalt::core::OnDevice device(owner.dev);
++            auto& v = visit->verifier;
++            // The entry for another visit is the completed previous L27 handoff. Only
++            // one stage writes a handoff at a time, so all visits reuse these buffers.
++            const size_t input = st == 1 ? size_t(last_middle) : size_t(st-1);
++            float *hin = nullptr, *hout = nullptr;
++            if (cudaHostGetDevicePointer(&hin, hand_hosts.at(input), 0) != cudaSuccess ||
++                cudaHostGetDevicePointer(&hout, hand_hosts.at(st), 0) != cudaSuccess) {
++                err = "mapping middle pass handoffs";
++                return false;
++            }
++            v.set_stage(owner.lb, owner.le, hin, hout);
++            v.set_route_tail_skip(o.route.tail_skip);
++            v.set_route_prior(o.route.prior);
++            basalt::core::VerifyHits hits;
++            hits.d_res = owner.d_res;
++            hits.h_res = host_res.empty() ? nullptr : host_res.data();
++            hits.cache_base = owner.cache.device_slot(0);
++            hits.blob = thits.blob;
++            hits.slot_off = owner.cache.slot_offsets();
++            hits.n_slots = owner.cache.slots();
++            if (!fixed_experts(hits, owner.dev) ||
++                !v.init(owner.wt, g, owner.ss, hits, nullptr, qwen4exp::window_rows(o), err)) return false;
++            std::vector<basalt::core::SessionState*> ptrs;
++            for (size_t slot = 0; slot < bslot_ss[st].size(); ++slot) {
++                engine_local::SlotSession state(new basalt::core::SessionState(), engine_local::SlotDelete{true,owner.dev});
++                const auto bytes = basalt::core::slot_state_bytes(g, slot_cap[slot], owner.lb, owner.le);
++                void*& buffer = state.get_deleter().buf;
++                if (cudaMalloc(&buffer, bytes) != cudaSuccess ||
++                    !basalt::core::slot_state_init(g, slot_cap[slot], K, buffer, *state, owner.ss, owner.lb, owner.le)) {
++                    err = "allocating independent KV/GDN for middle visit " + std::to_string(pass);
++                    return false;
++                }
++                ptrs.push_back(state.get());
++                visit->slots.push_back(std::move(state));
++            }
++            if (!v.init_slots(ptrs, err)) return false;
++            if (df_on) v.set_dflash2_taps(split_dflash_taps, dflash2.tap_ld(), dflash2.config().targets);
++            visit->routing = split_drive;
++            visit->routing.plan[st] = v.plan_sink();
++            tail->set_next(&v, &visit->routing);
++            tail = &v;
++            if (st == last_middle) v.after_window = [finish,pass](int rows) { finish(pass, rows); };
++            visits.push_back(std::move(visit));
++        }
++    }
++    tail->set_next(&stage_ver(n_stages-1), &split_drive);
++    basalt::log::info("basalt loop", "%d passes, %zu independent middle verifier stages", o.loop_passes, visits.size());
++    return true;
++}
++
++bool QfnEngine::zero_loop(int slot, std::string& error) {
++    if (!ver.wait_commit(error)) return false;
++    for (auto& visit : visits) {
++        auto& owner = *stages[visit->owner-1];
++        const basalt::core::OnDevice on(owner.dev);
++        basalt::core::slot_state_zero(*visit->slots.at(slot), g, owner.stream);
++        if (cudaStreamSynchronize(owner.stream) != cudaSuccess) {
++            error = "resetting the middle pass KV/GDN state";
++            return false;
++        }
++    }
++    return true;
++}
++}
+diff --git a/src/models/qwen4exp/serve/qfn_engine.hpp b/src/models/qwen4exp/serve/qfn_engine.hpp
+index 5364e42..77d03f8 100644
+--- a/src/models/qwen4exp/serve/qfn_engine.hpp
++++ b/src/models/qwen4exp/serve/qfn_engine.hpp
+@@ -4,6 +4,7 @@
+ #include "basalt/models/qwen4exp/shared_names.hpp"
+ #include "../../../program/serve/state.hpp"
+ #include "qfn_runtime.hpp"
++#include "loop_overlay.hpp"
+ #include "basalt/model/adapter.hpp"
+ #include "../../../program/cli/tokens.hpp"
+ #include "loans.hpp"
+@@ -250,6 +251,17 @@ private:
+     basalt::core::Verifier ver_b{};   // pipelined windows: the second chain over the same sessions (stage 0)
+     void* pair_snap{};
+     std::vector<float*> hand_hosts{};
++    float* split_dflash_taps = nullptr;
++    LoopOverlay loop;
++    struct MiddleVisit {
++        int owner;
++        engine_local::SplitDrive routing;
++        std::vector<engine_local::SlotSession> slots;
++        basalt::core::Verifier verifier;
++    };
++    std::vector<std::unique_ptr<MiddleVisit>> visits;
++    bool init_loop();
++    bool zero_loop(int slot, std::string& error);
+     float* hb_host{};
+     int n_stages{};
+     bool pipe_on{};
+diff --git a/src/models/qwen4exp/serve/qfn_session.cpp b/src/models/qwen4exp/serve/qfn_session.cpp
+index 0ca9f66..e01e69b 100644
+--- a/src/models/qwen4exp/serve/qfn_session.cpp
++++ b/src/models/qwen4exp/serve/qfn_session.cpp
+@@ -137,7 +137,7 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
+         if (rt.multi_gpu) {
+             int rows = 0;
+             for (int i = 0; i < n; ++i) rows = std::max(rows, r0[i] + nn[i]);
+-            if (cudaMemcpyAsync(rt.dflash2.taps(0), rt.hand_hosts.back(), rows * rt.dflash2.tap_ld() * sizeof(float),
++            if (cudaMemcpyAsync(rt.dflash2.taps(0), rt.split_dflash_taps, rows * rt.dflash2.tap_ld() * sizeof(float),
+                                 cudaMemcpyHostToDevice, rt.ver.stream()) != cudaSuccess)
+                 return {Status::Error, "split DFlash2 tap transfer failed"};
+         }
+diff --git a/src/models/qwen4exp/serve/qfn_slots.cpp b/src/models/qwen4exp/serve/qfn_slots.cpp
+index cbf61ee..64b093b 100644
+--- a/src/models/qwen4exp/serve/qfn_slots.cpp
++++ b/src/models/qwen4exp/serve/qfn_slots.cpp
+@@ -39,6 +39,7 @@ void QfnEngine::make_view(basalt::core::SessionState& v, int b, size_t stage) {
+ // a request that starts at position 0 finds the slot's state as a new sequence's: zeroed, on every stage
+ bool QfnEngine::zero_slot(int b, std::string& e) {
+     if (solo_b_ == b && !ver.wait_commit(e)) return false;
++    if (!visits.empty() && !zero_loop(b, e)) return false;
+     if (!mrope_host.empty() && !vis_set(b, {}, false, e)) return false;
+     const size_t n_stage = bslot_ss.empty() ? stages.size() + 1 : bslot_ss.size();
+     for (size_t k = 0; k < n_stage; ++k) {
+diff --git a/src/models/qwen4exp/serve/verify.cpp b/src/models/qwen4exp/serve/verify.cpp
+index 1a32c3e..64f47a5 100644
+--- a/src/models/qwen4exp/serve/verify.cpp
++++ b/src/models/qwen4exp/serve/verify.cpp
+@@ -174,6 +174,7 @@ int QfnEngine::init_verify() {
+             float* tap_host = nullptr;
+             const size_t bytes = basalt::kernels::kVerifyMaxT * dflash2.tap_ld() * sizeof(float);
+             if (cudaHostAlloc(&tap_host, bytes, cudaHostAllocPortable) != cudaSuccess) return 1;
++            split_dflash_taps = tap_host;
+             hand_hosts.push_back(tap_host);
+             for (int st = 0; st < n_stages; ++st)
+                 stage_ver(st).set_dflash2_taps(tap_host, dflash2.tap_ld(), dflash2.config().targets);
+@@ -205,6 +206,10 @@ int QfnEngine::init_verify() {
+         if (pipe_on) split_drive_b.plan[st] = stage_verb(st).plan_sink();
+     }
+     // the pool the verify windows call: with a layer split, the wrapper that routes each layer to its stage
++    if (o.loop_passes > 1 && !init_loop()) {
++        basalt::log::error("basalt loop", "%s", err.c_str());
++        return 1;
++    }
+     win_pool_fn = n_stages > 1 ? &drive_pool_split : &drive_pool_multi;
+     win_pool_user = n_stages > 1 ? (void*) &split_drive : (void*) &drive;
+     return 0;
