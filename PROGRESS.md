@@ -95,3 +95,9 @@
 - **Tests run & result** — Both symmetric-host 5060 Ti cards passed packed GDN/QSA and four-stream derivatives. Layer 0 and layer 3 packed CE drift and relative input-gradient differences were exactly zero on each card. On Randy, the sparse indexer selected 512 complete blocks plus the live tail. All eight excluded tokens had zero gradient.
 - **Peak VRAM (GPU 0 / GPU 1)** — Sequential symmetric full-block tests allocated 1,636,743,168 bytes on each device, with 1,652,555,776 bytes reserved. The long QSA test on Randy allocated 400,958,976 bytes and reserved 507,510,784 bytes on one 5060 Ti.
 - **Next step / Blockers** — Begin Phase 2 with runtime and overlay parity against stock Basalt. Full-model placement and training memory remain separate gates.
+
+- **Commit / Step** — Add standalone middle-slice loop checkpoints.
+- **What changed** — Two rank-16/32 adapters have independent step embeddings and four zero-initialized residual exit gates for passes 2 and 3. Safetensors metadata binds weights to the base SHA-256 and slice boundaries. Atomic replacement preserves the previous checkpoint on failure.
+- **Tests run & result** — CPU unit test on Randy passed BF16 and FP32 initial identity, first-step gate gradients, save/reload equivalence for each pass, wrong-base rejection and nonfinite-save recovery. The symmetric host's inference service returned to ready after Phase 1.
+- **Peak VRAM (GPU 0 / GPU 1)** — Zero on both devices for this CPU checkpoint test.
+- **Next step / Blockers** — Integrate all 40 packed layers and compare teacher-forced predictions with native Basalt.
