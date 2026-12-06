@@ -176,12 +176,17 @@ def test_score_native_journal_with_paired_seeds(tmp_path):
                 manifest_sha256=file_sha256(manifest),
                 role="stock",
                 passes=1,
+                engine_sha256="f" * 64,
                 overlay_sha256=None,
                 hw="dual_5060ti_16gb",
             )
         )
     )
-    (tmp_path / "peak.json").write_text(json.dumps({"peak_mib": [10, 11]}))
+    devices = ["GPU-a", "GPU-b"]
+    (tmp_path / "peak.json").write_text(json.dumps({"devices": devices, "peak_mib": [10, 11]}))
+    (tmp_path / "memory.csv").write_text(
+        "GPU-a, 8, 16311\nGPU-b, 11, 16311\nGPU-a, 10, 16311\nGPU-b, 5, 16311\n"
+    )
     for seed in SEEDS:
         record = dict(
             suite="holdout",
@@ -193,11 +198,20 @@ def test_score_native_journal_with_paired_seeds(tmp_path):
         )
         file = tmp_path / (digest(["holdout", "hold", seed]) + ".json")
         file.write_text(json.dumps(record))
-    rows = scored_arm(m, manifest, tmp_path, "stock", 1)["results"]
+    result = scored_arm(m, manifest, tmp_path, "stock", 1, expected_devices=devices)
+    assert result["vram"]["peak_mib"] == [10, 11]
+    assert result["vram"]["total_mib"] == [16311, 16311]
+    assert result["engine_sha256"] == "f" * 64
+    with pytest.raises(ValueError, match="GPU pair"):
+        scored_arm(m, manifest, tmp_path, "stock", 1, expected_devices=devices[::-1])
+    rows = result["results"]
     assert [x["passed"] for x in rows] == [True, False, False, False]
     record["seed"] += 1
     file.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="provenance"):
+        scored_arm(m, manifest, tmp_path, "stock", 1)
+    (tmp_path / "peak.json").write_text(json.dumps({"devices": devices, "peak_mib": [10, 9]}))
+    with pytest.raises(ValueError, match="reported peak"):
         scored_arm(m, manifest, tmp_path, "stock", 1)
 
 

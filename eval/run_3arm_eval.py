@@ -81,11 +81,39 @@ def reference(file):
     return obj
 
 
+def check_device_pair(devices):
+    if (len(devices) != 2 or devices[0] == devices[1]
+            or not all(d.startswith("GPU-") for d in devices)):
+        raise ValueError("use physical CUDA GPU UUIDs for memory accounting")
+
+
+def measured_vram(csv, devices):
+    check_device_pair(devices)
+    peaks = {}
+    capacities = {}
+    with csv.open() as samples:
+        for line in samples:
+            fields = [v.strip() for v in line.split(",")]
+            if len(fields) != 3 or not all(v.isdigit() for v in fields[1:]):
+                continue
+            device, used, capacity = fields[0], int(fields[1]), int(fields[2])
+            if (device not in devices or used > capacity
+                    or capacities.setdefault(device, capacity) != capacity):
+                raise ValueError("inconsistent physical GPU memory samples")
+            peaks[device] = max(peaks.get(device, 0), used)
+    if set(peaks) != set(devices):
+        raise RuntimeError("incomplete device VRAM measurements")
+    return dict(
+        devices=devices,
+        peak_mib=[peaks[d] for d in devices],
+        total_mib=[capacities[d] for d in devices],
+    )
+
+
 @contextmanager
 def monitor(folder):
     devices = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
-    if len(devices) != 2 or not all(d.startswith("GPU-") for d in devices):
-        raise ValueError("use physical CUDA GPU UUIDs for memory accounting")
+    check_device_pair(devices)
     csv = folder / "memory.csv"
     with csv.open("a") as out:
         proc = subprocess.Popen(
@@ -105,17 +133,7 @@ def monitor(folder):
         finally:
             proc.terminate()
             proc.wait()
-    peaks = {}
-    for line in csv.read_text().splitlines():
-        fields = [v.strip() for v in line.split(",")]
-        if len(fields) == 3 and fields[0] in devices and fields[1].isdigit():
-            peaks[fields[0]] = max(peaks.get(fields[0], 0), int(fields[1]))
-    if set(peaks) != set(devices):
-        raise RuntimeError("incomplete device VRAM measurements")
-    atomic(
-        folder / "peak.json",
-        dict(devices=devices, peak_mib=[peaks[i] for i in devices]),
-    )
+    atomic(folder / "peak.json", measured_vram(csv, devices))
 
 
 def generate(a):
@@ -191,7 +209,7 @@ def generate(a):
     print("generation finished", a.arm, flush=True)
 
 
-def scored_arm(m, manifest_file, folder, role, passes, training_root=None):
+def scored_arm(m, manifest_file, folder, role, passes, training_root=None, *, expected_devices=None):
     stamp = json.loads((folder / "generation.json").read_text())
     if (
         stamp["manifest_sha256"] != file_sha256(manifest_file)
@@ -200,13 +218,22 @@ def scored_arm(m, manifest_file, folder, role, passes, training_root=None):
         or stamp["hw"] != "dual_5060ti_16gb"
     ):
         raise ValueError("generation does not match locked protocol")
+    peak = json.loads((folder / "peak.json").read_text())
+    vram = measured_vram(folder / "memory.csv", peak["devices"])
+    if (
+        peak["peak_mib"] != vram["peak_mib"]
+        or any(not 12 * 1024 < cap <= 16 * 1024 for cap in vram["total_mib"])
+        or (expected_devices is not None and vram["devices"] != expected_devices)
+    ):
+        raise ValueError("evaluation GPU pair or reported peak differs from physical measurements")
     arm = dict(
         base_sha256=BASE,
+        engine_sha256=stamp["engine_sha256"],
         overlay_sha256=stamp["overlay_sha256"],
         passes=passes,
         decoding=DECODE,
         results=[],
-        vram=json.loads((folder / "peak.json").read_text()),
+        vram=vram,
     )
     if training_root is not None:
         training = json.loads((training_root / (role + ".json")).read_text())
@@ -260,6 +287,7 @@ def score(a):
             for s, t in m["tasks"]
         ],
     )
+    devices = None
     for role, (_, passes) in ROLES.items():
         comparison["arms"][role] = scored_arm(
             m,
@@ -268,7 +296,9 @@ def score(a):
             role,
             passes,
             a.training if role != "stock" else None,
+            expected_devices=devices,
         )
+        devices = comparison["arms"][role]["vram"]["devices"]
     file = a.out / "comparison.json"
     atomic(file, comparison)
     cmd = [ROOT / "sidecars/ledger/target/release/ledger", "coding", file]
@@ -277,7 +307,7 @@ def score(a):
         r: arm["vram"]["peak_mib"] for r, arm in comparison["arms"].items()
     }
     if a.previous:
-        prior = scored_arm(m, a.manifest, a.previous / "looped", "looped", 2)
+        prior = scored_arm(m, a.manifest, a.previous / "looped", "looped", 2, expected_devices=devices)
         if (
             prior["overlay_sha256"]
             != "9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469"

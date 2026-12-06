@@ -331,3 +331,9 @@
 - **Tests run & result** — Positive controls passed all 30 public/private cases across two real training tasks, one functional and one stdio. The deliberately incorrect answer failed both. 30 Python tests and 3 subtests passed. No locked answers were scored or inspected to make this change.
 - **Peak VRAM (GPU 0 / GPU 1)** — Judge checks used the CPU. The registered training and stock generation jobs continued independently.
 - **Next step / Blockers** — The full SFT budget consumes 8,087,941 causal input positions over 12,676 updates per arm. The first seven looped updates consumed 718 supervised targets. Timing on the current native training path is measured in weeks per arm.
+
+- **Commit / Step** — Phase 5 device-level measurement and scoring provenance.
+- **What changed** — Scoring rechecks each reported peak against the raw memory samples and requires the same two physical GPUs in the same order across all four generation journals, including the previous T=2 control. Paired evidence includes each native engine digest.
+- **Tests run & result** — 30 Python tests and 3 subtests passed. The journal regression check rejects a swapped GPU pair and a peak that differs from the sampled data.
+- **Peak VRAM (GPU 0 / GPU 1)** — Tenspeed's stock arm had reached 11,246 / 11,786 MiB on two cards with 16,311 MiB each. These are interim device-wide measurements.
+- **Next step / Blockers** — At this checkpoint tenspeed had sealed 228 of 696 stock answers. Randy had completed 13 looped supervised updates and 1,379 targets. The locked scores stay sealed until the trained arms finish.
