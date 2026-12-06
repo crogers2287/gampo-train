@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack the original BF16 replay failed monotonicity on the symmetric rig. Replaying the native activations and routes passed all four updates on both rigs with the original overlay arithmetic. The shared CUDA forward is being tested end-to-end with that backward pass. On Randy the shared CUDA overlay now matches the trainer for active T=2 and T=3 passes. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 passed on the official NVFP4/dense_i8/hc_fp8 pack. Phase 3 is open.** Both hardware profiles met the strict T=1 stock threshold and reduced T=2 loss at each of four fixed-minibatch updates. The preceding 40-layer comparison found that activation rounding changed expert selection on this sequence. Active T=2/T=3 serving matched independent training sweeps, and both speculative drafters reproduced the verifier continuations. [Phase 2 measurements](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -239,3 +239,9 @@
 - **Tests run & result** — The eight-token maximum errors were 1.91e-6 nats for zero-gate T=2, 1.43e-6 for active T=2 and T=3, and 1.91e-6 for the T=1 bypass. The separate backward smoke uses the official dense_i8/hc_fp8 pack. [Legacy-pack runtime comparison](tests/fixtures/qwen4_native_loop_asymmetric_deployed.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — The monitoring window covering the official BF16 and deployed FP32 runs reached 15,068 / 10,411 MiB.
 - **Next step / Blockers** — The symmetric official-pack integrated overfit is running.
+
+- **Commit / Step** — Close Phase 2 on both hardware profiles for the official NVFP4/dense_i8/hc_fp8 pack.
+- **What changed** — Ran the symmetric stock and four-update backward tests with the final shared CUDA forward, native activations, native top-eight routes and BF16 surrogate Jacobians. The seed, labels, optimizer, LR and thresholds matched Randy's run.
+- **Tests run & result** — Worst T=1 error on either rig was 4.77e-7 nats. Symmetric CE was 7.715464 → 7.686017 → 7.580349 → 7.232467 → 6.395014. Exit-gate gradient norms were 0.1672, 0.1582, 3.2328 and 10.6869. All active gradients were finite and nonzero after the gate opened, and the unused T=3 slot stayed zero. Randy finished at 6.522272 with the same checks. [Symmetric run](tests/fixtures/qwen4_overfit_symmetric_cuda_replay.json) · [Randy run](tests/fixtures/qwen4_overfit_asymmetric_cuda_replay.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Symmetric 12,949 / 13,615 MiB. Randy 14,870 / 10,339 MiB. Device-wide peaks sampled every 500 ms during stock and overfit tests.
+- **Next step / Blockers** — Begin Phase 3 with plain-text SFT and verifier-scored, four-rollout GRPO over tiled K3 and stock Anchor KL. Generalization and reasoning gains require held-out evaluation.

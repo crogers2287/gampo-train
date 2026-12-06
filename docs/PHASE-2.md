@@ -162,3 +162,14 @@ The first build passed zero-gate identity on Randy and failed the active-gate co
 Apply `native/basalt-qwen4-replay.patch` after the training patch and rebuild the headless Basalt engine. The same stock and overfit commands above exercise this version. A gradient-enabled visit captures the two mixed inputs, two four-stream residuals and the selected expert IDs and weights per layer. Each replayed Jacobian uses those forward values. K2 differentiates the normalized probabilities within the native top-eight set. K3 continues to score the real quantized head.
 
 For eight tokens the coda tape occupies about 7.76 MiB of temporary storage. It is memory-mapped on the host and released with the autograd graph. The plain T=1 path and inference-only sweeps omit the tape. The rowwise native replay and original Torch-overlay overfit traces are recorded for both hardware profiles in [the fixed-minibatch comparison](../tests/fixtures/qwen4_overfit_native_replay.json).
+
+## Exit gate on the official pack
+
+Eight held-fixed next-token targets, seed 818, rank 16, FP32 master overlay and four Adam updates at 0.010 were identical across hosts. Each row uses the integrated CUDA overlay forward and BF16 backward replay evaluated at native block inputs and expert routes.
+
+| Hardware | Worst T=1 error, nats | T=2 mean CE before and after each update | Peak GPU 0 / GPU 1, MiB |
+| --- | ---: | --- | ---: |
+| 5060 Ti + 5070 | 4.77e-7 | 7.715464 → 7.686017 → 7.581128 → 7.319959 → 6.522272 | 14,870 / 10,339 |
+| Two 5060 Ti | 4.77e-7 | 7.715464 → 7.686017 → 7.580349 → 7.232467 → 6.395014 | 12,949 / 13,615 |
+
+The first update opened the gate. Each subsequent backward pass produced finite, nonzero gradients for the down projection, up projection, step embedding and exit gates. Every unused T=3 parameter had zero gradient. These fixed-minibatch results establish that the approximation can train the overlay on both profiles. Held-out performance needs a separate experiment. [Asymmetric trace](../tests/fixtures/qwen4_overfit_asymmetric_cuda_replay.json) · [Symmetric trace](../tests/fixtures/qwen4_overfit_symmetric_cuda_replay.json)
