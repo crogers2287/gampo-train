@@ -111,7 +111,7 @@ class PackedQSA(nn.Module):
         outputs = []
         for doc in _documents(x, lengths):
             n = len(doc)
-            pos = torch.arange(n, device=x.device)[None]
+            pos = torch.arange(n, device=x.device).expand(3, 1, n)
             mask = torch.ones(n,n,dtype=torch.bool,device=x.device).tril()[None,None]
             y, _ = self.attn(doc[None], self.rope(doc[None], pos), mask)
             outputs.append(y[0])

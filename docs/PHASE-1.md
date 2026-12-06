@@ -50,7 +50,7 @@ CUDA_VISIBLE_DEVICES=GPU-2400080e-509f-71da-cf64-eb3c690ce9c7 OMP_NUM_THREADS=2 
   --basalt-source ~/basalt-q4/source --whole-expert
 ```
 
-Remaining Phase 1 work includes integrating the tile decoder into fused MoE forward and input/routing backward, expanding the loader beyond routed experts, and passing the Qwen4 K2–K4 and hardware-profile gates. See [STEER.md](../STEER.md) for the phase boundary.
+The subsequent K1–K4 runs cover both Blackwell profiles. The complete layer 0 and 3 packed tests matched the isolated-document CE and input gradients exactly on Randy and on each 5060 Ti on tenspeed. The 2,057-token QSA test crossed the indexer budget and verified zero gradient for all eight excluded tokens. Per-test memory measurements and the two pack revisions are recorded in [PROGRESS.md](../PROGRESS.md).
 
 ## One-copy Basalt v2 fixture
 

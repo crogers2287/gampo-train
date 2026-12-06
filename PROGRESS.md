@@ -89,3 +89,9 @@
 - **Tests run & result** — Randy’s 5060 Ti passed `check_basalt_tile.py --whole-expert --last-expert` on both packs. Across the four experts all 12,582,912 BF16 values matched Basalt’s C decoder on both CPU and CUDA.
 - **Peak VRAM (GPU 0 / GPU 1)** — 2,686,976 bytes allocated and 23,068,672 reserved on GPU 0. GPU 1 unused.
 - **Next step / Blockers** — Complete the symmetric-host gradient run.
+
+- **Commit / Step** — Close Phase 1 on both Blackwell profiles.
+- **What changed** — Pass explicit three-axis text positions to QSA across both Transformers releases. Added a real-weight sparse-budget regression at 2,057 tokens.
+- **Tests run & result** — Both symmetric-host 5060 Ti cards passed packed GDN/QSA and four-stream derivatives. Layer 0 and layer 3 packed CE drift and relative input-gradient differences were exactly zero on each card. On Randy, the sparse indexer selected 512 complete blocks plus the live tail. All eight excluded tokens had zero gradient.
+- **Peak VRAM (GPU 0 / GPU 1)** — Sequential symmetric full-block tests allocated 1,636,743,168 bytes on each device, with 1,652,555,776 bytes reserved. The long QSA test on Randy allocated 400,958,976 bytes and reserved 507,510,784 bytes on one 5060 Ti.
+- **Next step / Blockers** — Begin Phase 2 with runtime and overlay parity against stock Basalt. Full-model placement and training memory remain separate gates.
