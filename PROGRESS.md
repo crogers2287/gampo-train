@@ -77,3 +77,9 @@
 - **Tests run & result** — On Randy’s 5060 Ti, both pack formats passed deterministic forward/backward repeats and zero cross-document and future-token gradients. Against an FP64 recurrence, GDN output/input-gradient errors were 0.00486/0.00675 on the official pack and 0.00495/0.00563 on the deployed pack. Four-stream and all six loop-exit directional derivatives passed. The K2 route also passed CUDA Graph capture and replay.
 - **Peak VRAM (GPU 0 / GPU 1)** — Final packed-sequence run allocated 195,420,160 bytes and reserved 236,978,176 on the 5060 Ti. GPU 1 unused for this run.
 - **Next step / Blockers** — Run the packed geometry tests on the 5070 and symmetric host before closing Phase 1.
+
+- **Commit / Step** — Connect packed attention, four-stream mixing, shared/routed experts and full-vocabulary loss in the K4 test.
+- **What changed** — Added a real-weight integration test for layer 0 (GDN) and layer 3 (QSA) comparing the same scored token alone and in a packed document batch.
+- **Tests run & result** — On Randy’s 5060 Ti and the official pack, both complete blocks produced exactly 0 nats/token difference and identical input gradients. Both deterministic repeats matched bitwise and all masked future/cross-document gradients were zero.
+- **Peak VRAM (GPU 0 / GPU 1)** — 1,636,743,168 bytes allocated and 1,652,555,776 reserved on GPU 0. GPU 1 unused for this run.
+- **Next step / Blockers** — Finish the symmetric-host geometry gate and record the profile verdict.
