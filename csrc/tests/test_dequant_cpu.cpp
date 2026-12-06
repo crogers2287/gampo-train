@@ -1,3 +1,4 @@
+#include "basalt_dense.h"
 // csrc/tests/test_dequant_cpu.cpp - Zero-GPU CPU verification of our 16-element dequantizers
 // (Q8_0, Q6_K, IQ3_XXS, IQ3_S) against llama.cpp's ggml-quants.c reference dequantizers.
 //
@@ -140,12 +141,36 @@ bool check_nvfp4() {
     return true;
 }
 
+// Independent polynomial expression of the E4M3FN significand, including both zeros.
+bool check_scaled_rows() {
+    uint8_t codes[256];
+    float actual[256];
+    for (int i = 0; i < 256; ++i) codes[i] = static_cast<uint8_t>(i);
+    for (const float scale : {0.f, .03125f, 1.f, 1.77539f}) {
+        for (bool fp8 : {false, true}) {
+            strata::train::decode_basalt_row(codes, actual, 256, scale, fp8);
+            for (int i = 0; i < 256; ++i) {
+                const int exp = (i / 8) % 16;
+                double mag = exp ? std::pow(2., exp - 7) * (1. + (i % 8) / 8.) : (i % 8) / 512.;
+                float expected = fp8 ? float(i >= 128 ? -mag : mag) : float(i < 128 ? i : i - 256);
+                expected *= scale;
+                if (fp8 && (i & 127) == 127) {
+                    if (!std::isnan(actual[i])) return false;
+                } else if (std::memcmp(&expected, actual+i, sizeof(float)) != 0) return false;
+            }
+        }
+    }
+    std::puts("[PASS] Basalt row-scaled int8 and E4M3FN: all codes and 4 scales");
+    return true;
+}
+
 }  // namespace
 
 int main() {
     init_fp16_table();
     std::mt19937 rng(20261206);
     bool ok = check_nvfp4();
+    ok &= check_scaled_rows();
     for (int K : {512, 1536}) {
         ok &= check_format<STRATA_FMT_Q8_0>("Q8_0", K, nullptr,
             [](const void* x, float* y, int64_t k) { dequantize_row_q8_0((const block_q8_0*) x, y, k); }, rng);

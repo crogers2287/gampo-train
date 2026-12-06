@@ -9,6 +9,8 @@ import struct
 
 import numpy as np
 
+from .basalt_dense import DenseIndex
+
 
 _HEADER = struct.Struct("<8sIIQ40x")
 _ENTRY = struct.Struct("<64sQQ32x16x")
@@ -75,6 +77,7 @@ class BasaltExperts:
         self._start, length = sections["experts"]
         pos, size = sections["meta"]
         meta = json.loads(data[pos:pos + size])
+        self._dense = DenseIndex(data, sections, meta)
         self._gguf = sections.get("gguf")
         self._tensors = meta.get("tensors", {})
         kv = meta["gguf_kv"]
@@ -111,6 +114,12 @@ class BasaltExperts:
         offsets = sorted(self._layers.values())
         if any(left + span > right for left, right in zip(offsets, offsets[1:])):
             raise ValueError("overlapping expert layers")
+
+    def weight(self, name):
+        """Choose the same stored copy as the runtime for a frozen dense tensor."""
+        if self._data is None:
+            raise ValueError("pack is closed")
+        return self._dense.view(self._data, name)
 
     def q8_blocks(self, name):
         """Borrow a read-only [rows, columns/32, 34] view of a dense Q8_0 matrix."""
@@ -161,3 +170,35 @@ def load_q8_head(pack, device, rows_per_copy=512):
         rows = blocks[start:start + rows_per_copy]
         head[start:start + len(rows)].copy_(torch.from_numpy(decode_q8_rows(rows)).to(torch.bfloat16))
     return head
+
+def load_basalt_head(pack, device, rows_per_copy=512):
+    """Read the runtime's selected output head and stage only bounded row ranges."""
+    import torch
+    if rows_per_copy <= 0:
+        raise ValueError("expected a positive number of rows per copy")
+    view = pack.weight("output.weight")
+    if view.storage == "Q8_0":
+        return load_q8_head(pack, device, rows_per_copy)
+    rows, cols = view.data.shape
+    head = torch.empty((rows, cols), dtype=torch.bfloat16, device=device)
+    for start in range(0, rows, rows_per_copy):
+        sl = slice(start, min(rows, start + rows_per_copy))
+        head[sl].copy_(view.decode(sl, dtype=torch.bfloat16))
+    return head
+
+
+def gather_ple(pack, row_ids, device):
+    """Stage 16 host-indexed Engram rows per token without uploading the table."""
+    import torch
+    ids = np.asarray(row_ids)
+    if ids.ndim != 2 or ids.shape[1] != 16 or ids.dtype.kind not in "iu":
+        raise ValueError("expected integer PLE row indices [tokens, 16] on the host")
+    view = pack.weight("per_layer_token_embd.weight")
+    if ids.size and (ids.min() < 0 or ids.max() >= len(view.data)):
+        raise IndexError("PLE row index outside the table")
+    if not ids.size:
+        return torch.empty((0,16,128), device=device, dtype=torch.bfloat16)
+    rows = view.decode(ids, dtype=torch.bfloat16)
+    if torch.device(device).type == "cuda":
+        return rows.pin_memory().to(device, non_blocking=True)
+    return rows.to(device)

@@ -51,3 +51,9 @@ CUDA_VISIBLE_DEVICES=GPU-2400080e-509f-71da-cf64-eb3c690ce9c7 OMP_NUM_THREADS=2 
 ```
 
 Remaining Phase 1 work includes integrating the tile decoder into fused MoE forward and input/routing backward, expanding the loader beyond routed experts, and passing the Qwen4 K2–K4 and hardware-profile gates. See [STEER.md](../STEER.md) for the phase boundary.
+
+## One-copy Basalt v2 fixture
+
+The official 34,384,266,479-byte pack at revision `6c7102b35b5ab96076652f771ad25fb6df8d5062` supplies the row-scaled matrices missing from Randy’s original pack. Its complete SHA-256 on Randy is `bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb`. The serving pack and this fixture occupy separate paths. [Pinned model](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/tree/6c7102b35b5ab96076652f771ad25fb6df8d5062) · [Basalt v0.7.0 layout](https://github.com/jesdga95/basalt/blob/bf55f01d0fcaa512f683524e24eaae744f4209d8/docs/model-file/qwen4-35b-a3b.md)
+
+`tests/check_basalt_dense.py --pack PATH --basalt-source SOURCE` compares four rows each of dense_i8, hc_fp8 and head_i8 to independent reads at fixed offsets. It also compares 32 scattered IQ4_NL Engram rows against the GGML C decoder and runs the full K3 reference comparison on the one-copy output head.

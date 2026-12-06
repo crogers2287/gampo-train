@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Strata contributors.
 #include "strata_train_api.h"
 #include "basalt_nvfp4.h"
+#include "basalt_dense.h"
+#include <ATen/Parallel.h>
 
 #include <ATen/ATen.h>
 #include <c10/cuda/CUDAStream.h>
@@ -24,6 +26,23 @@ void check_rc(int rc, const char* op) {
 
 void* cur_stream(const at::Tensor& t) {
     return static_cast<void*>(c10::cuda::getCurrentCUDAStream(t.device().index()).stream());
+}
+
+at::Tensor op_basalt_rows(const at::Tensor& codes, const at::Tensor& scales, bool fp8) {
+    TORCH_CHECK(codes.device().is_cpu() && scales.device().is_cpu() &&
+                codes.scalar_type() == at::kByte && scales.scalar_type() == at::kFloat &&
+                codes.dim() == 2 && scales.dim() == 1 && codes.size(0) == scales.numel() &&
+                codes.is_contiguous() && scales.is_contiguous(), "invalid Basalt row storage");
+    auto result = at::empty(codes.sizes(), scales.options());
+    const int64_t cols = codes.size(1);
+    const auto* src = codes.data_ptr<uint8_t>();
+    const auto* sc = scales.data_ptr<float>();
+    auto* dst = result.data_ptr<float>();
+    at::parallel_for(0, codes.size(0), 8, [&](int64_t begin, int64_t end) {
+        for (int64_t r = begin; r < end; ++r)
+            strata::train::decode_basalt_row(src + r * cols, dst + r * cols, cols, sc[r], fp8);
+    });
+    return result;
 }
 
 at::Tensor op_basalt_nvfp4_decode(const at::Tensor& blocks, double projection_scale) {
@@ -563,6 +582,7 @@ void op_bf16_gemm_det(
 }  // namespace
 
 TORCH_LIBRARY(strata_train, m) {
+    m.def("basalt_rows(Tensor codes, Tensor scales, bool fp8) -> Tensor");
     m.def("basalt_nvfp4_decode(Tensor blocks, float projection_scale) -> Tensor");
     m.def("qwen4_top8(Tensor logits) -> (Tensor, Tensor)");
     m.def("route_fwd(Tensor logits, Tensor expert_bias, int n_exp, int top_k, int n_group, int topk_group, "
@@ -591,6 +611,7 @@ TORCH_LIBRARY(strata_train, m) {
 }
 
 TORCH_LIBRARY_IMPL(strata_train, CPU, m) {
+    m.impl("basalt_rows", &op_basalt_rows);
     m.impl("basalt_nvfp4_decode", &op_basalt_nvfp4_decode);
 }
 

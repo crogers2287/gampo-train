@@ -59,3 +59,9 @@
 - **Tests run & result** — Randy passed the two-device nondefault-stream regression. Its 5070 also passed the fused K1 forward/backward, K2 router and K3 full-vocabulary loss suites. The Qwen4 service returned to ready.
 - **Peak VRAM (GPU 0 / GPU 1)** — The two-device gate peaked at 36,351,488 bytes allocated per card. The largest standalone 5070 gate allocated 1,084,626,944 bytes for K3 and its oracle.
 - **Next step / Blockers** — Repeat the hardware gates on the symmetric rig and check the real packed sequence mixers.
+
+- **Commit / Step** — Read both published Qwen4 layouts and check the official one-copy matrices.
+- **What changed** — Added row-scaled dense_i8, head_i8, E4M3FN hc_fp8, legacy hc8 and dense.index v3 views, GGUF row decoding and indexed 16-row-per-token Engram transfer. Pinned a separate official fixture in docs/PHASE-1.md.
+- **Tests run & result** — CPU CTest passed all int8 and E4M3FN codes at four scales. On Randy, sampled dense, HC, head and IQ4_NL Engram rows matched independent reads bit for bit. Full-head K3 selected log probabilities differed by at most 1.26e-6, Anchor KL by 1.99e-6 and hidden gradients by 0.00244 relative L2.
+- **Peak VRAM (GPU 0 / GPU 1)** — 1,084,626,944 bytes allocated and 1,105,199,104 reserved on Randy’s 5060 Ti. GPU 1 unused for this test.
+- **Next step / Blockers** — Verify the Qwen4 sequence mixers and gated residual derivatives with document boundaries.
