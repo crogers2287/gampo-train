@@ -271,3 +271,9 @@
 - **Tests run & result** — All 36 timed continuations matched. Release/main/PR #1468 produced medians of 95.21 / 94.47 / 94.45 tokens/s. The PR placed 10.7 GiB in system RAM and added about 1.7 seconds at startup. The trainer tests passed (18 tests, three subtests and CPU CTest). Unrestricted pytest also discovers vendored upstream test fixtures, six of which fail during collection.
 - **Peak VRAM (GPU 0 / GPU 1)** — 14,883 / 10,347 MiB across the stock, overfit, speculative and generation window.
 - **Next step / Blockers** — Compare the dual 5060 Ti results and run the SFT and verifier-reward training checks. PR #1468 stays outside the default build.
+
+- **Commit / Step** — Run Randy's first supervised and verifier-reward updates on newer Basalt.
+- **What changed** — Recorded stock-anchor agreement, the warm overlay hash, and all four sampled answers to the integer-doubling task. [Randy's training journal](tests/fixtures/qwen4_training_asymmetric.json)
+- **Tests run & result** — All eight stock top-16 sets matched; the largest log-probability error was 1.41e-6 nats. The nine-target supervised update produced a finite gradient (0.03914) and saved and reloaded its BF16 overlay. All four generated expressions passed their test cases. Three scored 0.995, and the longer expression scored 0.99375. The policy-plus-anchor gradient norm was 0.02621 before replay. This group exercised the configured length reward. Correctness discrimination and held-out reasoning gains require separate evidence.
+- **Peak VRAM (GPU 0 / GPU 1)** — Device-wide samples through the first reward update reached 14,844 / 10,349 MiB on Randy.
+- **Next step / Blockers** — Complete the second coding task, candidate checkpoint reload and the dual 5060 Ti hardware run before closing Phase 3.
