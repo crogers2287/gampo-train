@@ -45,6 +45,8 @@ class LoopOverlay(nn.Module):
     def save(self, path):
         from safetensors.torch import save_file
         path = Path(path)
+        if path.suffix != ".safetensors":
+            raise ValueError("loop checkpoint output must end in .safetensors")
         meta = dict(format="gampo.qwen4.loop.v1", base_sha256=self.base_sha256,
                     first=str(self.first), last=str(self.last), rank=str(self.rank))
         weights = {k:v.detach().cpu().contiguous() for k,v in self.state_dict().items()}

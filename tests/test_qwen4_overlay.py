@@ -8,6 +8,15 @@ from strata_kernels.qwen4_overlay import LoopOverlay
 
 
 class LoopCheckpoint(unittest.TestCase):
+    def test_base_pack_cannot_be_a_checkpoint_destination(self):
+        overlay = LoopOverlay("a" * 64)
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / "base.basalt"
+            pack.write_bytes(b"immutable pack")
+            with self.assertRaisesRegex(ValueError, "safetensors"):
+                overlay.save(pack)
+            self.assertEqual(pack.read_bytes(), b"immutable pack")
+
     def test_roundtrip_and_initial_identity(self):
         torch.manual_seed(48)
         for dtype in (torch.bfloat16, torch.float32):

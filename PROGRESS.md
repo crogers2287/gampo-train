@@ -221,3 +221,9 @@
 - **Tests run & result** — Worst stock error was 4.77e-7 nats. Four uninterrupted Adam updates at LR 0.010 reduced CE from 7.715464 to 7.686017, 7.581128, 7.319959 and 6.522272. Gate gradient norms were 0.1672, 0.1582, 3.2440 and 12.1870. All active tensors received finite gradients after the gate opened. [Full trace and stock errors](tests/fixtures/qwen4_overfit_asymmetric_cuda_replay.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Device-wide peaks across stock and overfit checks were 14,870 / 10,339 MiB at 500 ms sampling intervals.
 - **Next step / Blockers** — Repeat the integrated overfit and active-gate runtime checks on the symmetric profile.
+
+- **Commit / Step** — Verify all three pass counts on the symmetric verifier and protect base pack paths during checkpoint saves.
+- **What changed** — Overlay writes require a `.safetensors` destination. The regression passes a real file named `base.basalt` and verifies its contents after the rejected write.
+- **Tests run & result** — On two 5060 Ti GPUs, T=1 bypass and T=2 zero-gate scores matched stock exactly. Active T=2 and T=3 each matched independent document sweeps within 9.54e-7 nats. On both devices the rank-16/32 FP32 and BF16 operator cases had relative L2 below 4.39e-8. All 12 local tests, three subtests and CPU CTest passed. [Eight-token runtime comparison](tests/fixtures/qwen4_native_loop_symmetric_cuda.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The symmetric monitoring window through completion of the runtime test reached 12,947 / 13,569 MiB.
+- **Next step / Blockers** — Complete the symmetric speculative decoding and integrated backward checks.
