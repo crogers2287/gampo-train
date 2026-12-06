@@ -265,3 +265,9 @@
 - **Tests run & result** — Both rigs compiled stock and loop executables and repeated the eight-label stock comparison within 4.77e-7 nats. Randy repeated the four monotonic updates to 6.522272 loss and both drafters reproduced the verifier tokens. PR #1356 produced the exact same Qwen4 executable as main on each machine. PR #1468 passed the two CPU tests and the GPU reader test on Randy.
 - **Peak VRAM (GPU 0 / GPU 1)** — Device-wide samples through 21:05 UTC reached 14,883 / 10,347 MiB on Randy and 15,308 / 13,507 MiB on the dual 5060 Ti. The latter also includes memory used by other processes on the devices.
 - **Next step / Blockers** — Finish the fresh symmetric runtime and backward checks, then compare warm T=2 generation on the release, main and PR #1468 using identical prompts and output tokens. Phase 3 hardware training is pending.
+
+- **Commit / Step** — Compare v0.7.0, newer main and isolated PR #1468 on Randy's real T=2 rollout path.
+- **What changed** — Archived every warmed request's latency and throughput, both continuations, build and pack hashes, stock score errors, four-step gradient norms and drafter acceptance counts. [Measurements](tests/fixtures/qwen4_upstream_asymmetric_a8c99e07.json)
+- **Tests run & result** — All 36 timed continuations matched. Release/main/PR #1468 produced medians of 95.21 / 94.47 / 94.45 tokens/s. The PR placed 10.7 GiB in system RAM and added about 1.7 seconds at startup. The trainer tests passed (18 tests, three subtests and CPU CTest). Unrestricted pytest also discovers vendored upstream test fixtures, six of which fail during collection.
+- **Peak VRAM (GPU 0 / GPU 1)** — 14,883 / 10,347 MiB across the stock, overfit, speculative and generation window.
+- **Next step / Blockers** — Compare the dual 5060 Ti results and run the SFT and verifier-reward training checks. PR #1468 stays outside the default build.

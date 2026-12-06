@@ -51,3 +51,15 @@ cmake --build build --target basalt
 | [#1485](https://github.com/jesdga95/basalt/pull/1485), [#1641](https://github.com/jesdga95/basalt/pull/1641), [#1642](https://github.com/jesdga95/basalt/pull/1642) | Respectively target unseeded single-card sampled MTP, peer-mode expert placement, and 640-wide expert tails. These runs use seeded sampling, fixed layer splits and 512-wide experts. |
 
 For the speed check, `scripts/bench_qwen4_basalt.py` accepts repeated `--engine LABEL=PATH` arguments plus the pack, overlay, expert profile, hardware profile and output path. The three treatments are `release`, `main` and `pr1468`. It runs them in forward and reverse order, warms both prompts, records three repetitions per prompt per session, and fails if any greedy continuation differs. The output includes binary, pack and overlay hashes, load time, time to first token, warm decode throughput and all generated IDs. These timings measure T=2 generation with speculation off. End-to-end training also includes verification and backward updates.
+
+### Measured T=2 generation on Randy
+
+Measurements used the official NVFP4 pack, one active overlay, two short prompts, greedy sampling, and speculation off. Each build handled 12 timed requests across two independently warmed starts. The two prompts produced 48 and 20 tokens, respectively. All 36 continuations matched exactly. The table reports the median over the 12 requests for decode and time to first token, and both startup measurements. [Timing samples, token IDs, hashes and parity results](../tests/fixtures/qwen4_upstream_asymmetric_a8c99e07.json)
+
+| Build | Warm decode (tokens/s) | First token (ms) | Start to ready (s) |
+| --- | ---: | ---: | --- |
+| v0.7.0 with loop support | 95.21 | 26.83 | 37.6, 37.4 |
+| Newer main with loop support | 94.47 | 27.06 | 37.4, 37.0 |
+| Main with PR #1468 | 94.45 | 27.07 | 38.8, 39.0 |
+
+On this workload main was 0.8% slower than the release. PR #1468 selected RAM for the 10.7 GiB n-gram table on both starts. The engine reported that the allocation was pageable and took 1.7 seconds to stage on the first start. Warm decode differed from main by 0.02%. The trainer keeps the unmerged PR out of its default build. A longer prompt, a cold SSD or many concurrent conversations would be a separate measurement.
