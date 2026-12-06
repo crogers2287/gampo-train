@@ -191,3 +191,9 @@
 - **Tests run & result** — Official mean CE on Randy fell 7.715464 → 7.710784 → 7.703415 → 7.701391 → 7.676787. On the symmetric rig it went 7.715464 → 7.710784 → 7.669290 → 7.679340 → 7.655415, failing update three. Both deployed-pack trials failed update two. The expected gradients were finite throughout and the unused T=3 slot had zero gradient. [Per-update loss and gradient norms](tests/fixtures/qwen4_overfit_lr_0001.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Across the 500 ms monitoring windows, Randy reached 15,112 / 10,525 MiB and the symmetric rig reached 13,153 / 13,869 MiB. Randy’s window also covered the subsequent initial-gradient probe.
 - **Next step / Blockers** — Test the native-activation BF16 replay on the original minibatch and learning rate. Phase 3 remains gated on both-profile overfit and the serving checks.
+
+- **Commit / Step** — Identify the source of the active-overlay serving discrepancy using an identical coda input.
+- **What changed** — Injected the exact saved incremental residual into a fresh headless verifier and captured all twelve coda layers and the final head input. Repeated with the independent trainer's merged residual. All eight token positions used the same official pack.
+- **Tests run & result** — With the same FP32 input, all twelve layers and the head input matched bit-for-bit on every row. K3 reproduced native target scores within 5e-7 nats. The independent overlay merge differed by at most 9.54e-7 in FP32 at L28, growing to 0.094506 relative L2 at the head and 0.183392 nats at scoring. [Both controls, all layers and targets](tests/fixtures/qwen4_native_loop_coda_asymmetric.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — This per-layer capture did not sample device memory.
+- **Next step / Blockers** — Use identical, fixed-order CUDA arithmetic for the training and serving overlays. Retest stored FP32 and BF16 weights, decode-window grouping, nonzero gates and backward on both boards.
