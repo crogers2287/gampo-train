@@ -119,10 +119,22 @@ def test_ledger_requires_equal_real_budgets(tmp_path):
         report["arms"][role] = arm
     dest = tmp_path / "fixture.json"
     dest.write_text(json.dumps(report))
-    assert (
-        json.loads(subprocess.check_output([ledger, "coding", dest]))["verdict"]
-        == "improvement"
-    )
+    result = json.loads(subprocess.check_output([ledger, "coding", dest]))
+    assert result["verdict"] == "improvement"
+    assert result["length_vs_control"]["candidate_longer_on_shared_solves"] is None
+    assert result["metrics"]["matched"]["tokens_spent_per_solve"] is None
+    control = [row for row in report["arms"]["matched"]["results"] if row["suite"] == "holdout"]
+    control[0].update(passed=True, tokens=3)
+    control[1]["tokens"] = 9
+    dest.write_text(json.dumps(report))
+    result = json.loads(subprocess.check_output([ledger, "coding", dest]))
+    assert result["metrics"]["matched"]["tokens_per_solved"] == 3
+    assert result["metrics"]["matched"]["tokens_spent_per_solve"] == 12
+    assert result["length_vs_control"] == {
+        "shared_solved_trials": 1,
+        "mean_extra_tokens_on_shared_solves": 1,
+        "candidate_longer_on_shared_solves": True,
+    }
     report["arms"]["matched"]["training"]["policy_tokens"] -= 1
     dest.write_text(json.dumps(report))
     assert subprocess.run([ledger, "coding", dest]).returncode == 2

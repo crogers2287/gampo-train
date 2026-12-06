@@ -10,6 +10,8 @@ For reward training each arm samples four continuations per training task from i
 
 Decoding uses the pinned Qwen4 one-turn chat format with reasoning effort off, temperature 0.2, four fixed seeds, full-vocabulary sampling and a cap of 2,048 emitted tokens. The grader accepts complete Python programs and fenced Python solutions. It tests standard input/output programs and adapts LeetCode methods to JSON argument lines. Each case runs in its own libseccomp-filtered Python process with the Phase 3 CPU and memory limits. These are local sandbox scores. Two patch canaries run genuine pytest checks in isolated checkouts. Pass@1 averages the 600 binary results; tokens per solved completion includes every emitted token on successful trials. This excludes unsuccessful trials from the token-efficiency denominator.
 
+The ledger also reports total holdout tokens spent per success, including failed attempts. To check for longer answers on comparable work, it pairs the same task and seed and compares lengths only when both the candidate and control solved it. A positive mean difference flags longer candidate answers. With zero shared solves the comparison is undefined. The preregistered three-arm verdict uses holdout gains, seed spread and canaries.
+
 ## Reproduction
 
 Run the following from the fork root with `LCB_V6_DIR` pointing to the six pinned JSONL files. Supply both verified native engines and the matching expert profile from the locked build. Use two physical GPU UUIDs in `CUDA_VISIBLE_DEVICES` for device-wide memory accounting. The timer stays disabled.

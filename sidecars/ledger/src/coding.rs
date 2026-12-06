@@ -32,7 +32,8 @@ fn number(value: &Value, field: &str) -> Result<u64, String> {
 
 fn metrics(rows: &Rows) -> Value {
     let mut successes = 0;
-    let mut tokens = 0;
+    let mut solved_tokens = 0u128;
+    let mut all_tokens = 0u128;
     let mut trials = 0;
     let mut canaries = 0;
     let mut canary_pass = 0;
@@ -44,8 +45,9 @@ fn metrics(rows: &Rows) -> Value {
         } else {
             trials += 1;
             successes += u64::from(passed);
+            all_tokens += u128::from(emitted);
             if passed {
-                tokens += emitted;
+                solved_tokens += u128::from(emitted);
             }
             let pair = seeds.entry(*seed).or_default();
             pair.0 += u64::from(passed);
@@ -56,9 +58,27 @@ fn metrics(rows: &Rows) -> Value {
     let spread =
         rates.iter().copied().fold(0.0, f64::max) - rates.iter().copied().fold(1.0, f64::min);
     json!({"pass_at_1":successes as f64 / trials as f64, "solved_trials":successes, "holdout_trials":trials,
-        "tokens_per_solved":if successes>0 {Some(tokens as f64 / successes as f64)} else {None},
+        "tokens_per_solved":if successes>0 {Some(solved_tokens as f64 / successes as f64)} else {None},
+        "tokens_spent_per_solve":if successes>0 {Some(all_tokens as f64 / successes as f64)} else {None},
         "canary_pass_rate":canary_pass as f64 / canaries as f64, "canary_trials":canaries,
         "seed_pass_rates":rates, "seed_spread":spread})
+}
+
+fn paired_lengths(control: &Rows, candidate: &Rows) -> Value {
+    let mut shared_solves = 0u64;
+    let mut difference = 0i128;
+    for (key, &(passed, control_tokens)) in control {
+        let (candidate_passed, candidate_tokens) = candidate[key];
+        if key.0 == "holdout" && passed && candidate_passed {
+            shared_solves += 1;
+            difference += i128::from(candidate_tokens) - i128::from(control_tokens);
+        }
+    }
+    json!({
+        "shared_solved_trials": shared_solves,
+        "mean_extra_tokens_on_shared_solves": (shared_solves > 0).then(|| difference as f64 / shared_solves as f64),
+        "candidate_longer_on_shared_solves": (shared_solves > 0).then_some(difference > 0),
+    })
 }
 
 pub fn evaluate(input: &Value) -> Result<Value, String> {
@@ -196,7 +216,8 @@ pub fn evaluate(input: &Value) -> Result<Value, String> {
     Ok(
         json!({"mode":mode,"verdict":verdict,"reasons":reasons,"metrics":output,
         "delta_vs_stock":vs_stock,"delta_vs_control":delta,"noise_floor":noise,
-        "canary_regressions":canary_regressions}),
+        "canary_regressions":canary_regressions,
+        "length_vs_control":paired_lengths(&maps[control], &maps[candidate])}),
     )
 }
 

@@ -343,3 +343,9 @@
 - **Tests run & result** — On one 657-position training example, independent sweeps took 91.88 seconds and the shortcut took 63.21 seconds. A separate integer output-head experiment matched FP64 on ten aligned tiles across both GPUs. Ten unaligned tail checks also passed. The graders on tenspeed, Randy and Fred each accepted all 30 published cases in the two training controls and rejected the incorrect solutions.
 - **Peak VRAM (GPU 0 / GPU 1)** — Registered warm-up reached 14,894 / 10,481 MiB. Both profile rehearsals on main again promoted the passing fixture and retained its identical digest after a canary failure.
 - **Next step / Blockers** — Continue the registered training and sealed stock generation. The integer output-head implementation needs full K3 loss and backward qualification before deployment.
+
+- **Commit / Step** — Phase 5 token-efficiency reporting before locked scoring.
+- **What changed** — The Rust ledger reports both mean answer length on successes and total tokens spent per solve across all attempts. It flags longer candidate answers on task/seed pairs both policies solved. The registered statistical decision uses the original criteria.
+- **Tests run & result** — 30 Python tests and 3 subtests passed, including no shared solves, counted failed attempts, and paired length increases. All 6 Rust tests and the rebuilt CPU dequant CTest passed.
+- **Peak VRAM (GPU 0 / GPU 1)** — This reporting change runs on CPU. The supervised and blinded generation jobs continued.
+- **Next step / Blockers** — Complete both warm-ups and paired reward training, then apply the ledger to all 600 held-out and 96 canary trials per arm.
