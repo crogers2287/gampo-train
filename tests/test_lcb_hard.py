@@ -126,3 +126,31 @@ def test_ledger_requires_equal_real_budgets(tmp_path):
     report["arms"]["matched"]["training"]["policy_tokens"] -= 1
     dest.write_text(json.dumps(report))
     assert subprocess.run([ledger, "coding", dest]).returncode == 2
+
+
+def test_warm_adam_checkpoint_continuation(tmp_path):
+    import torch
+    from types import SimpleNamespace
+    from strata_kernels.warm_resume import WarmResume
+    from strata_kernels.qwen4_overlay import LoopOverlay
+    from strata_kernels.qwen4_training import Optimizer
+
+    torch.manual_seed(818)
+    old = LoopOverlay("a" * 64, dtype=torch.bfloat16)
+    opt = Optimizer(old, 1e-4)
+    for p in old.parameters():
+        p.grad = torch.ones_like(p)
+    opt.step()
+    WarmResume(tmp_path, SimpleNamespace(overlay=old), opt, {"recipe": "test"}).save(
+        1, 4, 1
+    )
+    new = LoopOverlay("a" * 64, dtype=torch.bfloat16)
+    reset = Optimizer(new, 1e-4)
+    assert WarmResume(
+        tmp_path, SimpleNamespace(overlay=new), reset, {"recipe": "test"}
+    ).restore() == (1, 4, 1)
+    for module, optimizer in [(old, opt), (new, reset)]:
+        for p in module.parameters():
+            p.grad = torch.full_like(p, 0.5)
+        optimizer.step()
+    assert all(torch.equal(x, y) for x, y in zip(opt.master, reset.master))

@@ -1,0 +1,31 @@
+{
+  "steps": [
+    {
+      "task": "double-int",
+      "gradient": 0.00849196594208479,
+      "passed": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "max_drift": 1.6093254089355469e-06
+    },
+    {
+      "task": "round-down-even",
+      "gradient": 0.017433704808354378,
+      "passed": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "max_drift": 1.430511474609375e-06
+    }
+  ],
+  "peak": {
+    "GPU-16a1a95c-c40b-9ef8-1bad-f706dfc15238": 10349,
+    "GPU-2400080e-509f-71da-cf64-eb3c690ce9c7": 14848
+  },
+  "sha": "031d8c1d9e70b7d8972bd91ac4560f55ce468f03f4cec59bc2886df964b2c3a4"
+}

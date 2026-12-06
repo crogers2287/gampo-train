@@ -313,3 +313,9 @@
 - **Tests run & result** — 27 Python tests and 3 subtests passed. On Randy, the first matched supervised update had gradient norm 0.04281 and the first four matched behavior scores differed from K3 by at most 1.61e-6 nats. The accepted-solution corpus rebuilt with identical SHA-256. Real stock generation started on tenspeed.
 - **Peak VRAM (GPU 0 / GPU 1)** — Device-wide samplers are attached to the matched smoke and stock evaluation. Completed per-arm measurements will accompany the ledger.
 - **Next step / Blockers** — Complete matched hardware validation, the paired warm-up and reward updates, then judge all locked samples.
+
+- **Commit / Step** — Phase 5 matched hardware qualification and recoverable long training.
+- **What changed** — Added exact FP32 overlay/Adam recovery for supervised training and paired transactional recovery across reward updates. The 2M-token warm-ups and all three generation arms have reproducible commands in [PHASE-5.md](docs/PHASE-5.md).
+- **Tests run & result** — 28 Python tests and 3 subtests passed, including bit-identical next Adam update after a CPU checkpoint round trip. The real single-pass control on Randy saved/reloaded and produced one correct answer in its four-sample second group. Worst behavior/trainer drift 1.61e-6 nats. [Hardware receipt](tests/fixtures/qwen4_matched_training_asymmetric.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Matched control smoke 14,848 / 10,349 MiB. Randy's two deployed models returned to ready after the check. Neither rig has the RSI timer installed.
+- **Next step / Blockers** — Collect the two training receipts and all three sets of locked generations. A hardware smoke verdict or partial sample count cannot establish the held-out result.

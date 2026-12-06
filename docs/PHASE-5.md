@@ -22,3 +22,40 @@ python3 -m pytest -q tests
 ```
 
 The native generation journal can resume by arm, task and seed. Scoring checks the fingerprints before invoking the Rust ledger. A real held-out verdict requires all three complete journals and both matched training receipts.
+
+Randy's single-pass control saved and reloaded checkpoint `031d8c1d9e70b7d8972bd91ac4560f55ce468f03f4cec59bc2886df964b2c3a4`. The second reward group had one pass and three failures, with gradient norm 0.01743. Peak device usage was 14,848 / 10,349 MiB. The worst absolute behavior/trainer logprob difference across both updates was 1.61e-6 nats. [Matched control smoke results](../tests/fixtures/qwen4_matched_training_asymmetric.json)
+
+The following commands use the same hardware profile for both training arms. The production run uses Randy's 2,048-token training context and tenspeed's two 16 GB GPUs for all three evaluation arms. On the longest training prompt of 1,625 tokens the configured training window leaves 423 response tokens. Evaluation allows all 2,048 response tokens in addition to the prompt. GPU 0 holds the FP32 optimizer masters. The recoverable supervised checkpoints store a standalone FP32 overlay and separate Adam moments.
+
+```bash
+CFG=basalt_strata_rsi_handoff/configs/rsi_config.yaml
+TRAIN_HW=5060ti_16gb_plus_5070_12gb
+EVAL_HW=dual_5060ti_16gb
+export GAMPO_BASALT_ENGINE="$LOOP" GAMPO_EXPERT_PROFILE="$PROFILE"
+for arm in looped matched; do
+  extra=()
+  if [[ "$arm" == matched ]]; then extra+=(--single-pass-adapter); fi
+  python3 train.py --mode sft --config "$CFG" --pack "$PACK" --hw-profile "$TRAIN_HW" \
+    --sft-data "$OUT/sft.jsonl" --accum 1 --budget 2000000 --seed 818 \
+    --out-overlay "$OUT/overlay_warm_${arm}.safetensors" --run-dir "$OUT/warm-journals/$arm" \
+    --warm-state-dir "$OUT/state-$arm" "${extra[@]}"
+done
+python3 eval/train_paired.py --config "$CFG" --pack "$PACK" --hw-profile "$TRAIN_HW" \
+  --expert-profile "$PROFILE" --loop-engine "$LOOP" --matched-engine "$MATCHED" \
+  --matched-warm "$OUT/overlay_warm_matched.safetensors" --looped-warm "$OUT/overlay_warm_looped.safetensors" \
+  --sft "$OUT/sft.jsonl" --warm-journals "$OUT/warm-journals" --output "$OUT/paired"
+
+for arm in stock matched looped; do
+  engine="$STOCK"; extra=()
+  if [[ "$arm" != stock ]]; then
+    engine="$LOOP"; extra=(--overlay "$OUT/paired/$arm.safetensors")
+    if [[ "$arm" == matched ]]; then engine="$MATCHED"; fi
+  fi
+  python3 eval/run_3arm_eval.py generate --manifest "$OUT/manifest.json" --pack "$PACK" \
+    --expert-profile "$PROFILE" --engine "$engine" --hw-profile "$EVAL_HW" \
+    --arm "$arm" --out "$OUT/three-armed" "${extra[@]}"
+done
+cargo build --release --locked --manifest-path sidecars/ledger/Cargo.toml
+python3 eval/run_3arm_eval.py score --manifest "$OUT/manifest.json" --out "$OUT/three-armed" \
+  --training "$OUT/paired" --registry "$OUT/canary_repos/registry.json"
+```

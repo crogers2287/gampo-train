@@ -118,7 +118,21 @@ def train_sft(model, tokenizer, optimizer, args, config, context, accum, log):
     recipe = config["stage1_sft_warmup"]
     budget = args.budget if args.budget is not None else int(recipe["token_budget"])
     records = sft_examples(args.sft_data, tokenizer, context)
-    steps = seen = 0
+    steps = seen = examples = 0
+    resume = None
+    if getattr(args, "warm_state_dir", None):
+        from .warm_resume import WarmResume
+        from .basalt_pin import file_sha256
+        key = dict(corpus=file_sha256(args.sft_data), base=model.overlay.base_sha256, budget=budget,
+                   initial=file_sha256(args.init_overlay) if args.init_overlay else None,
+                   seed=args.seed, profile=args.hw_profile, context=context, accum=accum, stage=recipe,
+                   rank=model.overlay.rank, dtype=str(model.overlay.down.dtype), matched=args.single_pass_adapter)
+        resume = WarmResume(args.warm_state_dir, model, optimizer, key)
+        steps, seen, examples = resume.restore()
+        if examples:
+            for _ in islice(records, examples):
+                pass
+            log(dict(event="resume_sft", step=steps, tokens=seen, examples=examples))
     while seen < budget and (args.max_steps is None or steps < args.max_steps):
         batch = []
         used = 0
@@ -143,9 +157,14 @@ def train_sft(model, tokenizer, optimizer, args, config, context, accum, log):
         norm = optimizer.step()
         steps += 1
         seen += used
+        examples += len(batch)
+        if resume and (steps % 10 == 0 or steps == 1 or seen == budget):
+            resume.save(steps, seen, examples)
         log(dict(event="sft", step=steps, tokens=seen, gradient_norm=norm, rows=rows))
     if not steps:
         raise ValueError("SFT data contains no next-token targets")
+    if resume and seen < budget and args.max_steps is None:
+        raise ValueError("SFT corpus ended below the registered budget")
     return steps
 
 
@@ -253,6 +272,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--single-pass-adapter", action="store_true")
+    parser.add_argument("--warm-state-dir", type=Path, help="periodic exact SFT checkpoints and resume pointer")
     parser.add_argument("--mode", choices=("sft", "rlvr"), required=True)
     for name in ("config", "run-dir", "out-overlay"):
         parser.add_argument("--" + name, type=Path, required=True)

@@ -5,6 +5,9 @@ from collections import Counter
 import json
 from pathlib import Path
 import sys
+import tempfile
+from types import SimpleNamespace
+import fcntl
 import torch
 import yaml
 
@@ -15,6 +18,7 @@ from eval.run_3arm_eval import BASE, atomic, monitor
 from strata_kernels.basalt_loader import BasaltExperts
 from strata_kernels.basalt_pin import file_sha256, verify_engine
 from strata_kernels.qwen4_model import Qwen4Model
+from strata_kernels.warm_resume import WarmResume
 from strata_kernels.qwen4_overlay import LoopOverlay
 from strata_kernels.qwen4_rollouts import (
     completion,
@@ -80,8 +84,13 @@ def run(args):
     mix = protocol["rlvr_replay"]
     beta = protocol["rlvr_anchor_kl"]
     out = args.output
-    out.mkdir(parents=True, exist_ok=False)
-    with monitor(out), BasaltExperts.open(args.pack) as pack:
+    out.mkdir(parents=True, exist_ok=True)
+    with (
+        (out / ".training.lock").open("a") as guard,
+        monitor(out),
+        BasaltExperts.open(args.pack) as pack,
+    ):
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if pack.sha256() != BASE:
             raise ValueError("incorrect immutable base")
         models = {
@@ -101,15 +110,43 @@ def run(args):
         totals = Counter()
         replay_tokens = 0
         positive = Counter()
-        for idx, ref in enumerate(refs):
+        checkpoints = {
+            r: WarmResume(
+                out / (r + "-state"),
+                SimpleNamespace(overlay=models[r]),
+                opts[r],
+                dict(
+                    protocol=file_sha256(ROOT / "eval/protocol.json"),
+                    warm=file_sha256(weights[r]),
+                    engine=file_sha256(engines[r]),
+                    hw=args.hw_profile,
+                    role=r,
+                ),
+            )
+            for r in ROLES
+        }
+        transaction = out / "paired-current.json"
+        completed = 0
+        if transaction.exists():
+            last = json.loads(transaction.read_text())
+            completed = last["completed"]
+            for r in ROLES:
+                n, tokens, _ = checkpoints[r].restore(last["states"][r])
+                if n != completed:
+                    raise ValueError("inconsistent paired training checkpoint")
+                totals[r] = tokens
+            positive.update(last["successful"])
+            replay_tokens = last["replay_tokens"]
+            for _ in range(completed):
+                next(replay)
+        for idx, ref in enumerate(refs[completed:], start=completed):
             task = lcb_task(ref, cache())
             prompt = encode_prompt(tokenizer, task)
             cap = min(protocol["rlvr_max_new_tokens"], context - len(prompt))
             if cap <= 0:
                 raise ValueError("training prompt exceeds hardware context")
             samples = {}
-            step = out / f"step-{idx + 1:03}"
-            step.mkdir()
+            step = Path(tempfile.mkdtemp(prefix=f"step-{idx + 1:03}-", dir=out))
             for r in ROLES:
                 snap = step / (r + "_behavior.safetensors")
                 models[r].save(snap)
@@ -170,7 +207,9 @@ def run(args):
                         single_pass_adapter=matched,
                     )
                     if metric["max_behavior_logprob_error"] > 0.0001:
-                        raise FloatingPointError(f"{role} behavior/trainer mismatch {metric}")
+                        raise FloatingPointError(
+                            f"{role} behavior/trainer mismatch {metric}"
+                        )
                     (loss * ((1 - mix) / group)).backward()
                     row.update(metrics=metric, advantage=a)
                     totals[role] += len(ids)
@@ -193,6 +232,19 @@ def run(args):
                 )
             if totals["matched"] != totals["looped"]:
                 raise RuntimeError("label budget drift")
+            states = {
+                r: checkpoints[r].save(idx + 1, totals[r], idx + 1) for r in ROLES
+            }
+            atomic(
+                transaction,
+                dict(
+                    completed=idx + 1,
+                    states=states,
+                    replay_tokens=replay_tokens,
+                    successful=dict(positive),
+                    journal=step.name,
+                ),
+            )
             print(idx + 1, ref["task_id"], dict(totals), dict(positive), flush=True)
         for role in ROLES:
             dest = out / (role + ".safetensors")
