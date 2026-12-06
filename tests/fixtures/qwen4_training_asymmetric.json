@@ -164,5 +164,176 @@
     },
     "policy_anchor_gradient_norm": 0.026212411001324654,
     "gradient_norm": 0.030231641605496407
-  }
+  },
+  "rlvr_step_2": {
+    "event": "rlvr",
+    "step": 2,
+    "task_id": "round-down-even",
+    "prompt_tokens": [
+      727,
+      4625,
+      13596,
+      2270,
+      66034,
+      2007,
+      1590,
+      198,
+      262,
+      460
+    ],
+    "trajectories": [
+      {
+        "seed": 822,
+        "tokens": [
+          830,
+          471,
+          830,
+          984,
+          220,
+          17,
+          1358
+        ],
+        "old_logprobs": [
+          -0.690852,
+          -0.323363,
+          -1.001491,
+          -0.04239,
+          -0.007274,
+          -0.005504,
+          -1.002425
+        ],
+        "text": " x - x % 2",
+        "passed": true,
+        "reward": 0.99125,
+        "advantage": 1.7320507672157888,
+        "metrics": {
+          "primary": -1.7320506572723389,
+          "anchor_kl": 0.0022621271200478077,
+          "tokens": 7,
+          "max_behavior_logprob_error": 1.2991949915885925e-06
+        }
+      },
+      {
+        "seed": 823,
+        "tokens": [
+          318,
+          87,
+          3459,
+          220,
+          16,
+          8,
+          1079,
+          220
+        ],
+        "old_logprobs": [
+          -2.21676,
+          -0.073271,
+          -1.245443,
+          -0.001956,
+          -0.008801,
+          -0.057655,
+          -0.02283,
+          -0.001008
+        ],
+        "text": " (x >> 1) << ",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.577350378036499,
+          "anchor_kl": 0.0015410417690873146,
+          "tokens": 8,
+          "max_behavior_logprob_error": 1.5720725059509277e-06
+        }
+      },
+      {
+        "seed": 824,
+        "tokens": [
+          514,
+          2007,
+          14,
+          17,
+          4653,
+          17,
+          1358
+        ],
+        "old_logprobs": [
+          -1.362155,
+          -0.272488,
+          -3.510408,
+          -0.014728,
+          -0.348884,
+          -0.000564,
+          -1.214854
+        ],
+        "text": " int(x/2)*2",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.5773500800132751,
+          "anchor_kl": 0.002132750814780593,
+          "tokens": 7,
+          "max_behavior_logprob_error": 9.5367431640625e-07
+        }
+      },
+      {
+        "seed": 825,
+        "tokens": [
+          2007,
+          471,
+          1718,
+          87,
+          320,
+          17,
+          4653,
+          17
+        ],
+        "old_logprobs": [
+          -7.302896,
+          -0.883074,
+          -3.915253,
+          -0.133224,
+          -4.23294,
+          -0.025157,
+          -0.295185,
+          -0.004236
+        ],
+        "text": "(x - ((x//2)*2",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.577350378036499,
+          "anchor_kl": 0.0027507818304002285,
+          "tokens": 8,
+          "max_behavior_logprob_error": 1.6861595213413239e-06
+        }
+      }
+    ],
+    "replay": {
+      "primary": 1.6639615297317505,
+      "anchor_kl": 0.0010866966331377625,
+      "tokens": 9,
+      "max_behavior_logprob_error": null
+    },
+    "policy_anchor_gradient_norm": 0.021336786448955536,
+    "gradient_norm": 0.024651458486914635
+  },
+  "rlvr_checkpoint": {
+    "event": "checkpoint",
+    "mode": "rlvr",
+    "steps": 2,
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "profile": "5060ti_16gb_plus_5070_12gb",
+    "peak_reserved_bytes": [
+      1778384896,
+      73400320
+    ]
+  },
+  "candidate_sha256": "9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469",
+  "device_peak_mib": [
+    14848,
+    10349
+  ]
 }

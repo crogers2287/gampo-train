@@ -63,3 +63,13 @@ Measurements used the official NVFP4 pack, one active overlay, two short prompts
 | Main with PR #1468 | 94.45 | 27.07 | 38.8, 39.0 |
 
 On this workload main was 0.8% slower than the release. PR #1468 selected RAM for the 10.7 GiB n-gram table on both starts. The engine reported that the allocation was pageable and took 1.7 seconds to stage on the first start. Warm decode differed from main by 0.02%. The trainer keeps the unmerged PR out of its default build. A longer prompt, a cold SSD or many concurrent conversations would be a separate measurement.
+
+### Measured T=2 generation on the dual 5060 Ti
+
+The same experiment produced the same two continuations in all 36 requests. With PR #1468 the engine locked the 10.7 GiB table in RAM on both starts. It reported 9.1 and 6.8 seconds to stage the table. Warm decode differed from main by 0.01%. The stock and loop checks also passed on this build. [Dual 5060 Ti timing samples, token IDs, hashes and parity results](../tests/fixtures/qwen4_upstream_symmetric_a8c99e07.json)
+
+| Build | Warm decode (tokens/s) | First token (ms) | Start to ready (s) |
+| --- | ---: | ---: | --- |
+| v0.7.0 with loop support | 79.28 | 32.28 | 52.3, 52.1 |
+| Newer main with loop support | 79.08 | 32.35 | 52.2, 52.2 |
+| Main with PR #1468 | 79.07 | 32.33 | 61.4, 59.7 |
