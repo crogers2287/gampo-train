@@ -349,3 +349,9 @@
 - **Tests run & result** — 30 Python tests and 3 subtests passed, including no shared solves, counted failed attempts, and paired length increases. All 6 Rust tests and the rebuilt CPU dequant CTest passed.
 - **Peak VRAM (GPU 0 / GPU 1)** — This reporting change runs on CPU. The supervised and blinded generation jobs continued.
 - **Next step / Blockers** — Complete both warm-ups and paired reward training, then apply the ledger to all 600 held-out and 96 canary trials per arm.
+
+- **Commit / Step** — Archive a real, resumable Phase 5 optimizer checkpoint.
+- **What changed** — Copied Randy's update 40 FP32 loop overlay and separate Adam state into the fork, together with the exact training recipe and SHA-256 digests. [Checkpoint](eval/checkpoints/warmup-looped)
+- **Tests run & result** — Restored both files into a fresh model and optimizer on Fred. Every master weight, Adam step, first and second moment, and BF16 working-weight tensor matched the archive. Recovery resumed at 40 examples and 6,121 supervised targets.
+- **Peak VRAM (GPU 0 / GPU 1)** — The archive verification ran on CPU. The GPU training process continued on the original numerical path.
+- **Next step / Blockers** — Complete the registered 2M supervised targets for each trained arm and 200 paired reward updates before scoring the held-out experiment.

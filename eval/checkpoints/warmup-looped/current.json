@@ -1,0 +1,28 @@
+{
+  "step": 40,
+  "tokens": 6121,
+  "examples": 40,
+  "recipe": {
+    "corpus": "afd8cdbb71500c40672fa98419c72b4361112deffc9506966e78640c11f44cd9",
+    "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "budget": 2000000,
+    "initial": null,
+    "seed": 818,
+    "profile": "5060ti_16gb_plus_5070_12gb",
+    "context": 2048,
+    "accum": 1,
+    "stage": {
+      "token_budget": 3000000,
+      "lr": 0.0001,
+      "anchor_kl_beta": 0.05
+    },
+    "rank": 16,
+    "dtype": "torch.bfloat16",
+    "matched": false
+  },
+  "directory": "step-0000040",
+  "sha256": [
+    "d98c481065b5abb6ce7338159a4a2f4012b0b7084d8948b7b59cb632dfd4df18",
+    "3e278cd8e185e41004bb971e8a41c163b3eccb26f333c5f04f2c5cb35091aaba"
+  ]
+}

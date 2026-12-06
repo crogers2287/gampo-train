@@ -29,6 +29,8 @@ Randy's single-pass control saved and reloaded checkpoint `031d8c1d9e70b7d8972bd
 
 The following commands use the same hardware profile for both training arms. The production run uses Randy's 2,048-token training context and tenspeed's two 16 GB GPUs for all three evaluation arms. On the longest training prompt of 1,625 tokens the configured training window leaves 423 response tokens. Evaluation allows all 2,048 response tokens in addition to the prompt. GPU 0 holds the FP32 optimizer masters. The recoverable supervised checkpoints store a standalone FP32 overlay and separate Adam moments.
 
+To reproduce the looped warm-up from update 40, copy the archived recovery directory to a fresh `$OUT/state-looped` before running the commands below. The trainer validates the corpus, base and recipe and resumes after 6,121 supervised targets. Loading the archive on Fred reproduced all saved FP32 master weights and Adam tensors, and the BF16 weights used for training. [Recovery checkpoint](../eval/checkpoints/warmup-looped)
+
 ```bash
 CFG=basalt_strata_rsi_handoff/configs/rsi_config.yaml
 TRAIN_HW=5060ti_16gb_plus_5070_12gb
