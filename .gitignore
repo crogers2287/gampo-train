@@ -1,0 +1,13 @@
+csrc/build/
+sidecars/ledger/target/
+__pycache__/
+*.pyc
+runs/
+runs-gate4/
+cache/
+data/
+models/
+*.gguf
+*.safetensors
+*.pt
+.venv/

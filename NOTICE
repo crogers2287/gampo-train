@@ -1,0 +1,13 @@
+Insanely Biased Strata-Trainer
+
+This project includes code adapted from, and builds against, the following MIT-licensed projects:
+
+- InsanelyBiased Strata (https://github.com/tyoung515-svg/InsanelyBiasedStrata), a fork of
+  UnbiasedStrata (https://github.com/robertkarl/UnbiasedStrata) by robertkarl, PolyStrata by VecSzn and contributors,
+  and Strata (https://github.com/Niko1221/Strata).
+  Copyright (c) 2026 Niko1221 and the Strata contributors.
+- llama.cpp / ggml (https://github.com/ggml-org/llama.cpp): quantization block layouts, lookup tables, MMQ kernels.
+  Copyright (c) 2023-2026 The ggml authors.
+
+Used at runtime (not included): PyTorch (BSD-3-Clause), flash-linear-attention (MIT), gguf-py (MIT).
+Model weights are not included and carry their own licenses (Ling-3.0-tiny: MIT, inclusionAI).
