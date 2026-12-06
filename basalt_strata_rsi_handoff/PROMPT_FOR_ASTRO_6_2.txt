@@ -1,0 +1,23 @@
+You are tasked with building a Linux/Blackwell (`sm_120`) port of `InsanelyBiased-Strata-Trainer` integrated with Basalt (`.basalt` v2 NVFP4 packs) to run a nightly, middle-layer looped Recursive Self-Improvement (RSI) pipeline for `Qwen4-35B-A3B`.
+
+Read all files in this handoff package before writing any code:
+- `00_MASTER_SPEC.md`
+- `01_KERNEL_AND_MODEL_PORT.md`
+- `02_LOOP_OVERLAY_AND_BASALT_RUNTIME.md`
+- `03_NIGHTLY_RSI_LOOP_AND_GATING.md`
+- `configs/hardware_profiles.yaml`
+- `configs/rsi_config.yaml`
+- `systemd/rsi-night.service` & `systemd/rsi-night.timer`
+- `scripts/rsi_orchestrator.py`
+
+### Execution Rules
+1. **Work strictly in phases (Phase 1 -> Phase 2 -> Phase 3 -> Phase 4).** Do not move to the next phase until all unit tests and parity gates for the current phase pass.
+2. **Hardware Targets:** Everything must support both Blackwell (`sm_120`) profiles in `configs/hardware_profiles.yaml`:
+   - `dual_5060ti_16gb` (32 GB VRAM, symmetric)
+   - `5060ti_16gb_plus_5070_12gb` (28 GB VRAM, asymmetric—respect the 12 GB ceiling on GPU 1).
+3. **Immutable Base Pack:** Never modify or re-quantize the base `.basalt` NVFP4 / `dense_i8` / `hc_fp8` file during nightly runs. All learned parameters live in the standalone FP32/BF16 middle-layer loop overlay (`overlay_*.safetensors`).
+4. **Parity First:** Start by cloning `https://github.com/tyoung515-svg/InsanelyBiased-Strata-Trainer` (with submodules), porting `csrc/` to a Linux CMake + `nvcc` build (`sm_120`), implementing the `.basalt` v2 mmap reader + `K1` NVFP4 dequantizer, and proving bit-exact/near-exact parity via `test_dequant_cpu` and `K4` deterministic gradient checks.
+5. **RLVR Over Pure SFT:** Implement both Stage 1 SFT warm-up and Stage 2 GRPO/RLVR updates over `K3`'s tiled 248k-vocab loss (with Anchor KL) so the `T=2` loop overlay learns genuine latent reasoning rather than tying a 1-pass adapter.
+6. **Safe Nightly Handoff:** Implement `scripts/curate.py` and `scripts/gate.py` (wired to `sidecars/ledger`), and verify a full `--dry-run` of `scripts/rsi_orchestrator.py` before enabling the `systemd` timer.
+
+Begin by inspecting the workspace and proposing your concrete implementation plan for Phase 1.

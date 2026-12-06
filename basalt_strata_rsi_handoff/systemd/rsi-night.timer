@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Nightly Basalt Looped RSI Pipeline at 01:00 AM
+
+[Timer]
+OnCalendar=*-*-* 01:00:00
+Persistent=true
+Unit=rsi-night.service
+
+[Install]
+WantedBy=timers.target

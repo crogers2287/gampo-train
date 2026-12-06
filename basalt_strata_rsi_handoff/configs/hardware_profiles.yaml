@@ -1,0 +1,47 @@
+# Hardware Profiles for Blackwell (sm_120) Dual-GPU Rigs
+# Select via: --hw-profile dual_5060ti_16gb OR --hw-profile 5060ti_16gb_plus_5070_12gb
+
+profiles:
+  dual_5060ti_16gb:
+    description: "2x RTX 5060 Ti 16GB (32GB total VRAM, symmetric)"
+    cuda_arch: "120"
+    gpus:
+      - id: 0
+        vram_gb: 16
+        layers: [0, 19]     # Prelude (0..11) + first half of loop (12..19)
+        holds_engram_host: true
+        holds_loss_head: false
+      - id: 1
+        vram_gb: 16
+        layers: [20, 39]    # Second half of loop (20..27) + Coda (28..39)
+        holds_engram_host: false
+        holds_loss_head: true
+    training:
+      seq_len: 4096
+      micro_batch_size: 1
+      grad_accum_steps: 8
+      gradient_checkpointing: true
+      grpo_group_size: 4
+
+  5060ti_16gb_plus_5070_12gb:
+    description: "1x RTX 5060 Ti 16GB + 1x RTX 5070 12GB (28GB total VRAM, asymmetric)"
+    cuda_arch: "120"
+    gpus:
+      - id: 0               # RTX 5060 Ti 16GB (higher VRAM: holds prelude, coda, optimizer & K3 tiled loss)
+        vram_gb: 16
+        layers: [0, 11, 28, 39]  # Non-contiguous split OR contiguous [0, 23] if simpler PP is preferred
+        contiguous_fallback_layers: [0, 23]
+        holds_engram_host: true
+        holds_loss_head: true
+      - id: 1               # RTX 5070 12GB (higher bandwidth ~672 GB/s: holds compute-heavy looped middle block)
+        vram_gb: 12
+        layers: [12, 27]
+        contiguous_fallback_layers: [24, 39]
+        holds_engram_host: false
+        holds_loss_head: false
+    training:
+      seq_len: 2048         # Conservative default for 12GB card headroom; scale to 4096 after VRAM profiling
+      micro_batch_size: 1
+      grad_accum_steps: 16
+      gradient_checkpointing: true
+      grpo_group_size: 4

@@ -1,0 +1,42 @@
+# Nightly RSI Loop Configuration for Qwen4-35B-A3B (.basalt NVFP4)
+
+paths:
+  base_basalt: "/var/lib/basalt-rsi/models/qwen4-35b-a3b-nvfp4.basalt"
+  active_overlay: "/var/lib/basalt-rsi/overlays/active_overlay.safetensors"
+  candidate_overlay: "/var/lib/basalt-rsi/overlays/candidate_overlay.safetensors"
+  archive_dir: "/var/lib/basalt-rsi/overlays/archive"
+  daily_logs_dir: "/var/lib/basalt-rsi/logs"
+  replay_anchor: "/var/lib/basalt-rsi/replay_anchor.jsonl"
+  holdout_suite: "/var/lib/basalt-rsi/eval/hidden_holdout.jsonl"
+  canary_suite: "/var/lib/basalt-rsi/eval/canary.jsonl"
+  ledger_bin: "./sidecars/ledger/target/release/ledger"
+  runs_dir: "/var/lib/basalt-rsi/runs"
+
+loop_architecture:
+  total_layers: 40
+  prelude_layers: [0, 11]
+  loop_layers: [12, 27]
+  coda_layers: [28, 39]
+  default_train_passes: 2
+  overlay_dtype: "bfloat16"
+  adapter_rank: 16
+
+stage1_sft_warmup:
+  token_budget: 3000000
+  lr: 1.0e-4
+  anchor_kl_beta: 0.05
+
+stage2_nightly_rlvr:
+  max_tasks_per_night: 64
+  grpo_group_size: 4
+  max_new_tokens: 2048
+  lr: 2.0e-5
+  anchor_kl_beta: 0.03
+  replay_sft_ratio: 0.25
+  length_penalty_weight: 0.01   # Gently rewards shorter correct reasoning traces
+
+gating:
+  canary_min_pass_rate: 1.0     # 100% required on hard JSON/tool-schema canaries
+  require_beat_t1_stock: true
+  require_non_regression_vs_prev_t2: true
+  max_nightly_runtime_minutes: 150
