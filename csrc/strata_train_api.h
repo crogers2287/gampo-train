@@ -87,6 +87,9 @@ STRATA_TRAIN_API int strata_route_group_topk_fwd(
     int device_index,
     void* stream);
 
+// Basalt Qwen4 normalized softmax top-8 on contiguous [rows, 256] FP32 logits.
+STRATA_TRAIN_API int strata_qwen4_top8(const float* logits, int32_t* ids, float* weights, int rows, void* stream);
+
 // Routing backward: dw [N, 8] fp32 -> dlogits [N, 128] fp32.
 STRATA_TRAIN_API int strata_route_group_topk_bwd(
     const float* dw,

@@ -63,3 +63,41 @@ def fused_route_and_pack(
     return _FusedRouteFn.apply(
         logits, expert_bias, n_exp, top_k, n_group, topk_group, route_scale, tile_bm
     )
+
+
+class _Qwen4Top8(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, logits):
+        idx, weights = _ext.ops().qwen4_top8(logits.contiguous())
+        ctx.save_for_backward(idx, weights)
+        ctx.mark_non_differentiable(idx)
+        return idx, weights
+
+    @staticmethod
+    def backward(ctx, _didx, dw):
+        ids, weights = ctx.saved_tensors
+        # Normalization over selected experts cancels the full-softmax denominator.
+        grad = weights * (dw - (dw * weights).sum(dim=1, keepdim=True))
+        return dw.new_zeros((dw.size(0), 256)).scatter_(1, ids.long(), grad)
+
+
+def qwen4_route_and_pack(logits):
+    """Normalized top-8 and stable on-device assignment/worklist for 64-row K1 tiles."""
+    ids, weights = _Qwen4Top8.apply(logits)
+    flat = ids.flatten()
+    sorted_ids, perm = torch.sort(flat, stable=True)
+    ranks = torch.arange(flat.numel(), device=logits.device, dtype=torch.int32)
+    inverse = torch.empty_like(ranks).scatter_(0, perm, ranks)
+    experts = torch.arange(257, device=logits.device, dtype=torch.int32)
+    offsets = torch.searchsorted(sorted_ids, experts, out_int32=True)
+    counts = offsets.diff()
+    tiles_per_expert = (counts + 63) // 64
+    ends = tiles_per_expert.cumsum(0, dtype=torch.int32)
+    tile = torch.arange((flat.numel() + 63) // 64 + 256, device=logits.device, dtype=torch.int32)
+    owner = torch.searchsorted(ends, tile, right=True, out_int32=True)
+    expert = owner.clamp_max(255).long()
+    local = (tile - (ends - tiles_per_expert)[expert]) * 64
+    row = offsets[expert] + local
+    length = (counts[expert] - local).clamp(0, 64)
+    tile_map = torch.stack((owner.masked_fill(owner == 256, -1), row, length), dim=1)
+    return ids, weights, counts, offsets, perm.int(), inverse, tile_map

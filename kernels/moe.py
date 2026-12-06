@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 
 from . import _ext
-from .routing import fused_route_and_pack
+from .routing import fused_route_and_pack, qwen4_route_and_pack
 
 
 @dataclass
@@ -197,7 +197,7 @@ def fused_moe_experts(
 def fused_moe_forward(
     x: torch.Tensor,
     router: torch.Tensor,
-    expert_bias: torch.Tensor,
+    expert_bias: Optional[torch.Tensor],
     experts: ExpertsPack,
     logit_delta=None,
     top_k: int = 8,
@@ -212,16 +212,14 @@ def fused_moe_forward(
     logits = F.linear(x2.float(), router)
     if logit_delta is not None:
         logits = logits + (logit_delta(x2) if callable(logit_delta) else logit_delta)
-    _idx, w, _counts, _offsets, sorted_assign, _inv_perm, tile_map = fused_route_and_pack(
-        logits,
-        expert_bias,
-        n_exp=experts.E,
-        top_k=top_k,
-        n_group=n_group,
-        topk_group=topk_group,
-        route_scale=route_scale,
-        tile_bm=64,
-    )
+    if experts.gate_fmt == _ext.FMT_BASALT_NVFP4:
+        if expert_bias is not None or top_k != 8:
+            raise ValueError("Qwen4 uses an unbiased top-8 router")
+        route = qwen4_route_and_pack(logits)
+    else:
+        route = fused_route_and_pack(logits, expert_bias, n_exp=experts.E, top_k=top_k,
+                                     n_group=n_group, topk_group=topk_group, route_scale=route_scale)
+    _idx, w, _counts, _offsets, sorted_assign, _inv_perm, tile_map = route
     y = fused_moe_experts(
         x2, w, sorted_assign, tile_map, experts, top_k=top_k, deterministic=deterministic
     )

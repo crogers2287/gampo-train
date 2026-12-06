@@ -41,3 +41,9 @@
 - **Tests run & result** — On the 5060 Ti, compare layer 0 (256 × 2048 × 512, top-8) to FP64 autograd using Basalt-decoded weights. Relative L2 errors for output, input gradient and routing-weight gradient were 0.00354, 0.00289 and 0.00216 in deterministic and fast modes, below 0.012. Deterministic repeats matched bitwise and the isolated document had zero gradients.
 - **Peak VRAM (GPU 0 / GPU 1)** — 724,611,072 allocated and 773,849,088 reserved bytes on logical GPU 0. GPU 1 unused for this check.
 - **Next step / Blockers** — Route Qwen4 tokens into K1 with the normalized softmax top-8 operator.
+
+- **Commit / Step** — Qwen4 normalized top-8 routing and stable K1 worklists.
+- **What changed** — The fused MoE path now selects the Qwen4 router for Basalt packs. Its CUDA forward uses Basalt’s selection order and its backward propagates derivatives through selected weights.
+- **Tests run & result** — Randy’s 5060 Ti passed independent FP64 comparisons, directional finite differences, empty and tied rows, 129-token tile splitting and permutation inversion.
+- **Peak VRAM (GPU 0 / GPU 1)** — 2,284,544 bytes allocated on the 5060 Ti. GPU 1 unused for this test.
+- **Next step / Blockers** — Test K3 selected-token log probabilities, Anchor KL and gradients over the real 248,320-row output head.

@@ -54,6 +54,19 @@ at::Tensor op_basalt_nvfp4_decode(const at::Tensor& blocks, double projection_sc
     return result;
 }
 
+std::tuple<at::Tensor, at::Tensor> op_qwen4_top8(const at::Tensor& logits) {
+    TORCH_CHECK(logits.is_cuda() && logits.scalar_type() == at::kFloat && logits.is_contiguous() &&
+                logits.dim() == 2 && logits.size(1) == 256 && logits.size(0) <= INT32_MAX / 8,
+                "expected CUDA FP32 [tokens, 256] logits");
+    c10::cuda::CUDAGuard guard(logits.device());
+    const auto rows = logits.size(0);
+    auto ids = at::empty({rows, 8}, logits.options().dtype(at::kInt));
+    auto weights = at::empty({rows, 8}, logits.options());
+    check_rc(strata_qwen4_top8(logits.data_ptr<float>(), ids.data_ptr<int32_t>(), weights.data_ptr<float>(),
+                              int(rows), cur_stream(logits)), "qwen4_top8");
+    return {ids, weights};
+}
+
 // K2 forward: returns (idx, w, scores_sel, counts, offsets, sorted_assign, inv_perm, tile_map)
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 op_route_fwd(
@@ -534,6 +547,7 @@ void op_bf16_gemm_det(
 
 TORCH_LIBRARY(strata_train, m) {
     m.def("basalt_nvfp4_decode(Tensor blocks, float projection_scale) -> Tensor");
+    m.def("qwen4_top8(Tensor logits) -> (Tensor, Tensor)");
     m.def("route_fwd(Tensor logits, Tensor expert_bias, int n_exp, int top_k, int n_group, int topk_group, "
           "float route_scale, int tile_bm) -> (Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor)");
     m.def("route_bwd(Tensor dw, Tensor idx, Tensor w, Tensor scores_sel, int n_exp, float route_scale) -> Tensor");
@@ -565,6 +579,7 @@ TORCH_LIBRARY_IMPL(strata_train, CPU, m) {
 
 TORCH_LIBRARY_IMPL(strata_train, CUDA, m) {
     m.impl("basalt_nvfp4_decode", &op_basalt_nvfp4_decode);
+    m.impl("qwen4_top8", &op_qwen4_top8);
     m.impl("route_fwd", &op_route_fwd);
     m.impl("route_bwd", &op_route_bwd);
     m.impl("moe_fwd", &op_moe_fwd);
