@@ -1,12 +1,19 @@
-# train/CMakeLists.txt - Standalone build for Strata CUDA training kernels, PyTorch TORCH_LIBRARY extension,
-# and CPU dequantization parity test.
-#
-# Builds:
-#   1. strata_train_kernels.dll : CUDA C++ library (K1-K4 + optional Strata/llama.cpp MMQ for Q8_0/Q6_K/IQ3_XXS/IQ3_S)
-#   2. strata_train_torch.dll   : Pure host C++ PyTorch TORCH_LIBRARY(strata_train) extension (no Python.h required)
-#   3. test_dequant_cpu.exe     : CPU bit-exact verification of Q8_0/Q6_K/IQ3_XXS/IQ3_S against llama.cpp ggml-quants.c
 cmake_minimum_required(VERSION 3.24)
-project(strata_train LANGUAGES C CXX CUDA)
+project(strata_train LANGUAGES C CXX)
+include(CTest)
+option(STRATA_TRAIN_CPU_ONLY "Build CPU parity tests without CUDA or PyTorch" OFF)
+if(NOT STRATA_TRAIN_CPU_ONLY)
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT DEFINED ENV{CUDAARCHS})
+    set(CMAKE_CUDA_ARCHITECTURES 120 CACHE STRING "CUDA architectures")
+  endif()
+  enable_language(CUDA)
+endif()
+if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
+if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,10 +38,33 @@ set(GGML_DIR "${STRATA_LLAMA_DIR}/ggml")
 set(GGML_CUDA_DIR "${GGML_DIR}/src/ggml-cuda")
 message(STATUS "Using ggml from: ${GGML_DIR}")
 
+# ------------------------------------------------------------------------------------------------------------------
+# CPU dequantization parity test
+# ------------------------------------------------------------------------------------------------------------------
+add_executable(test_dequant_cpu
+    tests/test_dequant_cpu.cpp
+    "${GGML_DIR}/src/ggml-quants.c"
+)
+target_include_directories(test_dequant_cpu PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${GGML_DIR}/include"
+    "${GGML_DIR}/src"
+)
+if(MSVC)
+  target_compile_options(test_dequant_cpu PRIVATE /wd4244 /wd4267 /wd4305)
+endif()
+
+if(BUILD_TESTING)
+  add_test(NAME dequant_cpu COMMAND test_dequant_cpu)
+endif()
+if(STRATA_TRAIN_CPU_ONLY)
+  return()
+endif()
+
 find_package(CUDAToolkit REQUIRED)
 
 # ------------------------------------------------------------------------------------------------------------------
-# 1. Core CUDA kernels DLL (strata_train_kernels.dll)
+# Core CUDA kernels
 # ------------------------------------------------------------------------------------------------------------------
 set(KERNEL_SOURCES
     routing_kernels.cu
@@ -93,8 +123,22 @@ if(STRATA_TRAIN_WITH_MMQ)
 endif()
 
 # ------------------------------------------------------------------------------------------------------------------
-# 2. Native PyTorch TORCH_LIBRARY extension (strata_train_torch.dll)
+# Native PyTorch TORCH_LIBRARY extension
 # ------------------------------------------------------------------------------------------------------------------
+if(UNIX)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" -c
+      "from pathlib import Path; import torch; print(Path(torch.__file__).parent); print(int(torch._C._GLIBCXX_USE_CXX11_ABI))"
+      OUTPUT_VARIABLE torch_info OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+  string(REPLACE "\n" ";" torch_info "${torch_info}")
+  list(GET torch_info 0 torch_root)
+  list(GET torch_info 1 torch_abi)
+  if(STRATA_TORCH_DIR AND NOT STRATA_TORCH_DIR STREQUAL torch_root)
+    message(FATAL_ERROR "Select the matching Torch environment with -DPython3_EXECUTABLE=<python>")
+  endif()
+  set(STRATA_TORCH_DIR "${torch_root}")
+endif()
+
 if(STRATA_TORCH_DIR AND EXISTS "${STRATA_TORCH_DIR}/include/torch/library.h")
   add_library(strata_train_torch SHARED torch_ext.cpp)
   target_include_directories(strata_train_torch PRIVATE
@@ -103,34 +147,28 @@ if(STRATA_TORCH_DIR AND EXISTS "${STRATA_TORCH_DIR}/include/torch/library.h")
       "${STRATA_TORCH_DIR}/include/torch/csrc/api/include"
       "${CUDAToolkit_INCLUDE_DIRS}"
   )
-  target_compile_definitions(strata_train_torch PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
   if(MSVC)
+    target_compile_definitions(strata_train_torch PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_compile_options(strata_train_torch PRIVATE /bigobj /wd4624 /wd4267 /wd4244)
   endif()
-  target_link_libraries(strata_train_torch PRIVATE
-      strata_train_kernels
-      "${STRATA_TORCH_DIR}/lib/c10.lib"
-      "${STRATA_TORCH_DIR}/lib/c10_cuda.lib"
-      "${STRATA_TORCH_DIR}/lib/torch_cpu.lib"
-      "${STRATA_TORCH_DIR}/lib/torch_cuda.lib"
-  )
-  message(STATUS "Building PyTorch extension strata_train_torch.dll against ${STRATA_TORCH_DIR}")
+  target_link_libraries(strata_train_torch PRIVATE strata_train_kernels)
+  if(UNIX)
+    target_compile_features(strata_train_torch PRIVATE cxx_std_20)
+    target_compile_definitions(strata_train_torch PRIVATE _GLIBCXX_USE_CXX11_ABI=${torch_abi})
+    foreach(lib IN ITEMS c10 c10_cuda torch_cpu torch_cuda)
+      find_library(torch_${lib} NAMES ${lib} PATHS "${STRATA_TORCH_DIR}/lib" NO_DEFAULT_PATH NO_CACHE REQUIRED)
+      target_link_libraries(strata_train_torch PRIVATE "${torch_${lib}}")
+    endforeach()
+    set_target_properties(strata_train_torch PROPERTIES BUILD_RPATH_USE_ORIGIN ON)
+  else()
+    target_link_libraries(strata_train_torch PRIVATE
+        "${STRATA_TORCH_DIR}/lib/c10.lib"
+        "${STRATA_TORCH_DIR}/lib/c10_cuda.lib"
+        "${STRATA_TORCH_DIR}/lib/torch_cpu.lib"
+        "${STRATA_TORCH_DIR}/lib/torch_cuda.lib"
+    )
+  endif()
+  message(STATUS "Building PyTorch extension strata_train_torch against ${STRATA_TORCH_DIR}")
 else()
-  message(STATUS "STRATA_TORCH_DIR not set; skipping strata_train_torch.dll (ctypes loader still works)")
-endif()
-
-# ------------------------------------------------------------------------------------------------------------------
-# 3. CPU bit-exact dequantization verification test (runs with zero GPU usage!)
-# ------------------------------------------------------------------------------------------------------------------
-add_executable(test_dequant_cpu
-    tests/test_dequant_cpu.cpp
-    "${GGML_DIR}/src/ggml-quants.c"
-)
-target_include_directories(test_dequant_cpu PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${GGML_DIR}/include"
-    "${GGML_DIR}/src"
-)
-if(MSVC)
-  target_compile_options(test_dequant_cpu PRIVATE /wd4244 /wd4267 /wd4305)
+  message(STATUS "STRATA_TORCH_DIR not set; skipping strata_train_torch")
 endif()

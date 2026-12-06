@@ -75,7 +75,25 @@ About 4.7 GB of that is fixed: the model with Q3 experts. Most of the rest scale
 
 Details: [docs/REPORT-v1.md](docs/REPORT-v1.md).
 
-## Build
+## Build on Linux
+
+From a recursive checkout of gampo-train, activate a CUDA-enabled PyTorch environment.
+Select an nvcc that supports Blackwell. CMake defaults to `sm_120` and builds the MMQ comparison kernels.
+
+```bash
+git submodule update --init --recursive
+cmake -S csrc -B csrc/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-13.2/bin/nvcc \
+  -DPython3_EXECUTABLE="$(command -v python)"
+cmake --build csrc/build -j 6
+ctest --test-dir csrc/build --output-on-failure
+python -c 'from kernels._ext import ops; print(ops().route_fwd)'
+```
+
+The libraries are `csrc/build/bin/libstrata_train_kernels.so` and `libstrata_train_torch.so`.
+For CPU parity alone, configure a separate build with `-DSTRATA_TRAIN_CPU_ONLY=ON`.
+
+## Build on Windows
 
 ```powershell
 git clone --recurse-submodules https://github.com/tyoung515-svg/InsanelyBiased-Strata-Trainer

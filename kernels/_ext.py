@@ -1,4 +1,4 @@
-"""Loader for the csrc/ CUDA training kernels (TORCH_LIBRARY + DLL path setup)."""
+"""Load the native strata_train PyTorch operators."""
 from __future__ import annotations
 
 import os
@@ -19,6 +19,7 @@ FMT_NAMES = {
     FMT_IQ3_S:    "IQ3_S",
 }
 
+_LIBRARY = "strata_train_torch.dll" if os.name == "nt" else "libstrata_train_torch.so"
 _LOADED = False
 _DLL_HANDLES = []
 
@@ -34,10 +35,10 @@ def find_bin_dir() -> Path:
         here.parents[1] / "csrc" / "build" / "bin",
     ]
     for c in candidates:
-        if (c / "strata_train_torch.dll").exists():
+        if (c / _LIBRARY).exists():
             return c
     raise FileNotFoundError(
-        "strata_train_torch.dll not found. Build csrc\\build.ps1 first, "
+        f"{_LIBRARY} not found. Build csrc first, "
         "or set STRATA_TRAIN_BIN."
     )
 
@@ -49,8 +50,8 @@ def ensure_loaded():
     bin_dir = find_bin_dir()
     if hasattr(os, "add_dll_directory"):
         _DLL_HANDLES.append(os.add_dll_directory(str(bin_dir)))
-    torch_dll = bin_dir / "strata_train_torch.dll"
-    torch.ops.load_library(str(torch_dll))
+    library = bin_dir / _LIBRARY
+    torch.ops.load_library(str(library))
     _LOADED = True
     return torch.ops.strata_train
 
