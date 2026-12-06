@@ -1,0 +1,27 @@
+--- a/src/models/qwen4exp/decode/verify/sampling.cpp
++++ b/src/models/qwen4exp/decode/verify/sampling.cpp
+@@ -1,4 +1,6 @@
+ #include "basalt/core/device_copy.hpp"
++#include <cstdio>
++#include <cstdlib>
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+ #include "basalt/models/qwen4exp/decode/verify.hpp"
+@@ -166,6 +168,17 @@
+     if (head_logits_ == nullptr || host == nullptr || t < 0 || n_vocab_ <= 0) return false;
+     const OnDevice on_device(device_);
+     if (head_screened_ && (!head_exact_again() || cudaStreamSynchronize(cs_) != cudaSuccess)) return false;
++    // Optional parity probe: the exact FP32 input to the head for this scored row.
++    if (const char* path = std::getenv("GAMPO_NATIVE_HEAD_INPUT")) {
++        std::vector<float> row((size_t) g_->n_embd);
++        if (cudaMemcpyAsync(row.data(), head_mixed_ + (size_t) t * row.size(),
++                            row.size() * sizeof(float), cudaMemcpyDeviceToHost, cs_) != cudaSuccess ||
++            cudaStreamSynchronize(cs_) != cudaSuccess) return false;
++        auto* file = std::fopen(path, "ab");
++        if (file == nullptr) return false;
++        const size_t written = std::fwrite(row.data(), sizeof(float), row.size(), file);
++        if (std::fclose(file) != 0 || written != row.size()) return false;
++    }
+     return basalt::core::device_copy(host, head_logits_ + (size_t) t * (size_t) n_vocab_, (size_t) n_vocab_ * sizeof(float),
+                       cudaMemcpyDeviceToHost) == cudaSuccess;
+ }
