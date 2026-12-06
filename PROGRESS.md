@@ -83,3 +83,9 @@
 - **Tests run & result** — On Randy’s 5060 Ti and the official pack, both complete blocks produced exactly 0 nats/token difference and identical input gradients. Both deterministic repeats matched bitwise and all masked future/cross-document gradients were zero.
 - **Peak VRAM (GPU 0 / GPU 1)** — 1,636,743,168 bytes allocated and 1,652,555,776 reserved on GPU 0. GPU 1 unused for this run.
 - **Next step / Blockers** — Finish the symmetric-host geometry gate and record the profile verdict.
+
+- **Commit / Step** — Pin and test the first and last routed expert in both pack revisions.
+- **What changed** — Extended the CPU/CUDA tile gate with independent byte offsets and trailer bytes for layer 0 expert 0 and layer 39 expert 255 of each fixture.
+- **Tests run & result** — Randy’s 5060 Ti passed `check_basalt_tile.py --whole-expert --last-expert` on both packs. Across the four experts all 12,582,912 BF16 values matched Basalt’s C decoder on both CPU and CUDA.
+- **Peak VRAM (GPU 0 / GPU 1)** — 2,686,976 bytes allocated and 23,068,672 reserved on GPU 0. GPU 1 unused.
+- **Next step / Blockers** — Complete the symmetric-host gradient run.
