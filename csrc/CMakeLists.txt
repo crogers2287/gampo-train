@@ -62,6 +62,10 @@ if(STRATA_TRAIN_CPU_ONLY)
 endif()
 
 find_package(CUDAToolkit REQUIRED)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_library(strata_qwen4_loop SHARED qwen4_loop.cu)
+  set_target_properties(strata_qwen4_loop PROPERTIES CUDA_RUNTIME_LIBRARY Shared)
+endif()
 
 # ------------------------------------------------------------------------------------------------------------------
 # Core CUDA kernels

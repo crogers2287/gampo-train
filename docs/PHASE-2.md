@@ -133,9 +133,20 @@ The direction probe changes only the four exit gates along the direction of the 
 
 ### Incremental middle-pass comparison
 
+Build `strata_qwen4_loop` in the trainer's Linux CUDA build. The training path and the incremental verifier use this same shared object for the overlay forward. Each stream row has a fixed reduction order at either decode or prefill widths. The middle-stage CUDA graph completes the deferred HC write and keeps the residual on its owning device. PyTorch differentiates the equivalent low-rank update for the backward pass.
+
 The experimental `native/basalt-qwen4-loop.patch` applies after the training and split-DFlash2 patches. Its Linux build uses the OpenSSL Crypto development headers for the base SHA-256 check. Set `GAMPO_BASALT_ENGINE` to the independently built training engine and pass the loop-enabled binary as `--engine`. The diagnostic writes each standalone test overlay and the measured score rows to the result directory.
 
 ```bash
+cmake --build "$TRAINER/csrc/build" --target strata_qwen4_loop
+export GAMPO_LOOP_LIBRARY="$TRAINER/csrc/build/bin/libstrata_qwen4_loop.so"
+cmake -S "$BASALT_SOURCE" -B "$BASALT_SOURCE/build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 -DBASALT_MODELS=qwen4exp \
+  -DGAMPO_LOOP_INCLUDE="$TRAINER/csrc" -DGAMPO_LOOP_LIBRARY="$GAMPO_LOOP_LIBRARY"
+cmake --build "$BASALT_SOURCE/build" --target basalt
+export LOOP_ENGINE="$BASALT_SOURCE/bin/basalt"
+cd "$TRAINER"
+python tests/check_qwen4_overlay_cuda.py
 mkdir -p runtime-check
 python tests/check_qwen4_runtime.py --pack "$PACK" --stock "$STOCK" \
   --profile "$HW_PROFILE" --engine "$LOOP_ENGINE" --output runtime-check/result.json

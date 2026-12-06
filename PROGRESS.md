@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack Randy passed all four T=2 updates at both fixed Adam rates. The symmetric rig had one increasing step at each rate. The live verifier also differs from the trainer with an active overlay. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack Randy passed all four T=2 updates at both fixed Adam rates. The symmetric rig had one increasing step at each rate. On Randy the shared CUDA overlay now matches the trainer for active T=2 and T=3 passes. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -197,3 +197,9 @@
 - **Tests run & result** — With the same FP32 input, all twelve layers and the head input matched bit-for-bit on every row. K3 reproduced native target scores within 5e-7 nats. The independent overlay merge differed by at most 9.54e-7 in FP32 at L28, growing to 0.094506 relative L2 at the head and 0.183392 nats at scoring. [Both controls, all layers and targets](tests/fixtures/qwen4_native_loop_coda_asymmetric.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — This per-layer capture did not sample device memory.
 - **Next step / Blockers** — Use identical, fixed-order CUDA arithmetic for the training and serving overlays. Retest stored FP32 and BF16 weights, decode-window grouping, nonzero gates and backward on both boards.
+
+- **Commit / Step** — Use the same CUDA arithmetic for training and incremental inference.
+- **What changed** — Added a fixed-order FP32/BF16 overlay operator shared by Basalt and PyTorch. The repeated verifier completes the native HC write and applies the overlay on the middle-stage GPU inside the CUDA graph. Each token's dot products use the same reduction order at every window size.
+- **Tests run & result** — Both Linux sm_120 builds succeeded. Across both Randy GPUs the eight operator cases for rank and dtype agreed with the Torch expression within 4.39e-8 relative L2, with identical adjoints and bit-identical single-token versus five-token execution. Against independent full-document sweeps, maximum target error was 9.54e-7 at both nonzero T=2 and T=3. Zero-gate and T=1 bypass had zero error. The 10 local unit tests, three subtests and CPU CTest passed. [Randy runtime comparison](tests/fixtures/qwen4_native_loop_asymmetric_cuda.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Sampled at 500 ms intervals through the runtime comparisons, the devices reached 14,872 / 10,225 MiB.
+- **Next step / Blockers** — Verify active-overlay speculative acceptance and rejection and the updated end-to-end backward path on both hardware profiles.

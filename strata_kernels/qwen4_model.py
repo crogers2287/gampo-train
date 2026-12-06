@@ -14,6 +14,7 @@ from .basalt_forward import NativeState, native_sweep
 from .basalt_loader import gather_ple, load_basalt_head
 from .loss import fused_lm_head_loss
 from .moe import fused_moe_forward, pack_basalt_experts
+from .qwen4_loop_cuda import refine_native
 from .qwen4_sequence import GatedResidual, PackedGDN, PackedQSA
 
 
@@ -214,7 +215,9 @@ class Qwen4Model(nn.Module):
                 for layer in range(12, 28):
                     replay = self._layer(layer, replay, lengths)
                 candidate = NativeState.apply(candidate, replay.float())
-            residual = self.overlay(residual, candidate, step)
+            slot = step - 2
+            residual = refine_native(residual, candidate, self.overlay.down[slot], self.overlay.up[slot],
+                                     self.overlay.step[slot], self.overlay.exit_gate[slot])
         _, head = sweep(residual, 28)
         head = head.to(self.head_device)
         if torch.is_grad_enabled() and residual.requires_grad:
