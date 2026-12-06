@@ -47,3 +47,5 @@ Four independent T=2 generations each emitted 2,048 tokens after a 151-token cod
 | Backward at 2,048 input tokens | 14,918 | 10,603 |
 
 At the configured 2,048-token training limit the 5070 had 1,624 MiB of its reported 12,227 MiB left. The final backward used 1,898 response targets and differed from generation by at most 2.56e-6 nats per token. Randy can run this measured one-trajectory-at-a-time workload with its Qwen4 serving model unloaded.
+
+Tenspeed also completed the nine-target SFT update and both groups of four reward-scored continuations. The rounding group had one pass and three failures. The maximum behavior-score difference was 1.91e-6 nats. The BF16 candidate saved and reloaded exactly, with a different hash from its warm start. Device-wide peaks were 12,925 and 13,906 MiB. [Tenspeed evidence](../tests/fixtures/qwen4_training_symmetric.json)

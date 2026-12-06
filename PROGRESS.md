@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 passed on the official NVFP4/dense_i8/hc_fp8 pack. Phase 3 is open.** Both hardware profiles met the strict T=1 stock threshold and reduced T=2 loss at each of four fixed-minibatch updates. The preceding 40-layer comparison found that activation rounding changed expert selection on this sequence. Active T=2/T=3 serving matched independent training sweeps, and both speculative drafters reproduced the verifier continuations. [Phase 2 measurements](docs/PHASE-2.md)
+**Phases 1–3 passed on both Blackwell profiles. Phase 4 is open.** Both rigs matched stock, learned through the middle loop, completed supervised and correctness-reward updates, and saved and reloaded their standalone BF16 candidate. Randy also completed 2,048-token rollout and backward memory checks. [Phase 2 evidence](docs/PHASE-2.md) · [Phase 3 evidence](docs/PHASE-3.md)
 
 ## Phase 1 checkpoints
 
@@ -295,3 +295,9 @@
 - **Tests run & result** — All four continuations reached 2,048 emitted tokens. Backward and Adam completed at 512, 1,024 and 2,048 input tokens. Worst log-probability error at full length was 2.56e-6 nats. This group's equal verifier rewards left Anchor KL as its gradient source.
 - **Peak VRAM (GPU 0 / GPU 1)** — Generation 13,970 / 9,259 MiB. Full-length backward 14,918 / 10,603 MiB, leaving 1,624 MiB on the 5070. Both inference models on Randy returned to ready.
 - **Next step / Blockers** — Randy is eligible for the measured sequential sweep. Collect tenspeed's second genuine reward update and final reload before Phase 4.
+
+- **Commit / Step** — Close Phase 3 on tenspeed and both hardware profiles.
+- **What changed** — Archived the dual 5060 Ti supervised and reward journals, independent checkpoint hashes, exact token log probabilities and total VRAM samples. [Full journal](tests/fixtures/qwen4_training_symmetric.json)
+- **Tests run & result** — SFT gradient norm 0.03916. The second reward group passed one of four generated answers, produced a finite total gradient norm of 0.02395, and matched behavior log probabilities within 1.91e-6 nats. Both updated standalone BF16 files saved and reloaded exactly on the immutable official pack.
+- **Peak VRAM (GPU 0 / GPU 1)** — 12,925 / 13,906 MiB on tenspeed during SFT and RLVR. Randy's corresponding short-run peaks were 14,848 / 10,349 MiB and full-length backward peaks were 14,918 / 10,603 MiB.
+- **Next step / Blockers** — Begin Phase 4 curation, matched scoring, atomic promotion and fail-rollback dry-runs. The timer is uninstalled on both rigs.

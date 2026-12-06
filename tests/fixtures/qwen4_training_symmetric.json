@@ -1,0 +1,341 @@
+{
+  "stock_anchor": {
+    "profile": "dual_5060ti_16gb",
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "top16_max_errors": [
+      4.944458007472008e-07,
+      4.7521972668107537e-07,
+      4.912109377031015e-07,
+      1.4082641603962998e-06,
+      4.588623045975737e-07,
+      4.985961914449888e-07,
+      4.919433589378741e-07,
+      4.202270504904959e-07
+    ]
+  },
+  "sft": {
+    "event": "sft",
+    "step": 1,
+    "tokens": 9,
+    "gradient_norm": 0.03915641829371452,
+    "rows": [
+      {
+        "primary": 1.6914311647415161,
+        "anchor_kl": 0.0,
+        "tokens": 9,
+        "max_behavior_logprob_error": null
+      }
+    ]
+  },
+  "sft_checkpoint": {
+    "event": "checkpoint",
+    "mode": "sft",
+    "steps": 1,
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "profile": "dual_5060ti_16gb",
+    "peak_reserved_bytes": [
+      4194304,
+      1776287744
+    ]
+  },
+  "overlay_sha256": "677f963f11fffdcfc0ce4bcb842b620fcd143a2759a1c58e44dae3d8518c8e81",
+  "rlvr_step_1": {
+    "event": "rlvr",
+    "step": 1,
+    "task_id": "double-int",
+    "prompt_tokens": [
+      727,
+      1923,
+      2007,
+      1590,
+      198,
+      262,
+      460
+    ],
+    "trajectories": [
+      {
+        "seed": 818,
+        "tokens": [
+          830,
+          9,
+          17,
+          198
+        ],
+        "old_logprobs": [
+          -0.423242,
+          -1.062233,
+          -0.005156,
+          -1.585797
+        ],
+        "text": " x*2",
+        "passed": true,
+        "reward": 0.995,
+        "advantage": 0.5773396027201269,
+        "metrics": {
+          "primary": -0.5773399472236633,
+          "anchor_kl": 0.0010184329003095627,
+          "tokens": 4,
+          "max_behavior_logprob_error": 1.341104507446289e-06
+        }
+      },
+      {
+        "seed": 819,
+        "tokens": [
+          220,
+          17,
+          17930,
+          198
+        ],
+        "old_logprobs": [
+          -1.182454,
+          -0.014328,
+          -0.455927,
+          -1.823188
+        ],
+        "text": " 2*x",
+        "passed": true,
+        "reward": 0.995,
+        "advantage": 0.5773396027201269,
+        "metrics": {
+          "primary": -0.5773398876190186,
+          "anchor_kl": 0.0004890841664746404,
+          "tokens": 4,
+          "max_behavior_logprob_error": 1.0728836059570312e-06
+        }
+      },
+      {
+        "seed": 820,
+        "tokens": [
+          830,
+          9,
+          17,
+          271
+        ],
+        "old_logprobs": [
+          -0.423242,
+          -1.062233,
+          -0.005156,
+          -0.417728
+        ],
+        "text": " x*2",
+        "passed": true,
+        "reward": 0.995,
+        "advantage": 0.5773396027201269,
+        "metrics": {
+          "primary": -0.5773400664329529,
+          "anchor_kl": 0.0010184329003095627,
+          "tokens": 4,
+          "max_behavior_logprob_error": 1.4901161193847656e-06
+        }
+      },
+      {
+        "seed": 821,
+        "tokens": [
+          220,
+          17,
+          348,
+          830,
+          271
+        ],
+        "old_logprobs": [
+          -1.182454,
+          -0.014328,
+          -1.022903,
+          -0.005711,
+          -0.8097
+        ],
+        "text": " 2 * x",
+        "passed": true,
+        "reward": 0.99375,
+        "advantage": -1.7320188081599701,
+        "metrics": {
+          "primary": 1.732019066810608,
+          "anchor_kl": 0.0006744913989678025,
+          "tokens": 5,
+          "max_behavior_logprob_error": 8.344650268554688e-07
+        }
+      }
+    ],
+    "replay": {
+      "primary": 1.7108365297317505,
+      "anchor_kl": 0.002216954482719302,
+      "tokens": 9,
+      "max_behavior_logprob_error": null
+    },
+    "policy_anchor_gradient_norm": 0.02619056962430477,
+    "gradient_norm": 0.030229054391384125
+  },
+  "rlvr_step_2": {
+    "event": "rlvr",
+    "step": 2,
+    "task_id": "round-down-even",
+    "prompt_tokens": [
+      727,
+      4625,
+      13596,
+      2270,
+      66034,
+      2007,
+      1590,
+      198,
+      262,
+      460
+    ],
+    "trajectories": [
+      {
+        "seed": 822,
+        "tokens": [
+          830,
+          471,
+          830,
+          984,
+          220,
+          17,
+          1358
+        ],
+        "old_logprobs": [
+          -0.740503,
+          -0.320919,
+          -0.915267,
+          -0.039057,
+          -0.004975,
+          -0.005183,
+          -0.995719
+        ],
+        "text": " x - x % 2",
+        "passed": true,
+        "reward": 0.99125,
+        "advantage": 1.7320507672157888,
+        "metrics": {
+          "primary": -1.732051134109497,
+          "anchor_kl": 0.003427470102906227,
+          "tokens": 7,
+          "max_behavior_logprob_error": 1.0132789611816406e-06
+        }
+      },
+      {
+        "seed": 823,
+        "tokens": [
+          318,
+          87,
+          3459,
+          220,
+          16,
+          8,
+          1079,
+          220
+        ],
+        "old_logprobs": [
+          -2.079509,
+          -0.066861,
+          -1.295343,
+          -0.001642,
+          -0.008238,
+          -0.047267,
+          -0.022856,
+          -0.001008
+        ],
+        "text": " (x >> 1) << ",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.5773502588272095,
+          "anchor_kl": 0.002629314549267292,
+          "tokens": 8,
+          "max_behavior_logprob_error": 1.6802223399281502e-06
+        }
+      },
+      {
+        "seed": 824,
+        "tokens": [
+          514,
+          2007,
+          348,
+          220,
+          17,
+          8,
+          434,
+          220
+        ],
+        "old_logprobs": [
+          -1.383928,
+          -0.279495,
+          -3.943588,
+          -0.018827,
+          -0.1206,
+          -0.12055,
+          -0.342592,
+          -0.000971
+        ],
+        "text": " int(x * 2) // ",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.5773503184318542,
+          "anchor_kl": 0.002786967670544982,
+          "tokens": 8,
+          "max_behavior_logprob_error": 1.6689300537109375e-06
+        }
+      },
+      {
+        "seed": 825,
+        "tokens": [
+          2007,
+          471,
+          1718,
+          87,
+          320,
+          17,
+          4653,
+          17
+        ],
+        "old_logprobs": [
+          -7.380136,
+          -0.828428,
+          -3.846209,
+          -0.124339,
+          -4.162611,
+          -0.025331,
+          -0.289355,
+          -0.003787
+        ],
+        "text": "(x - ((x//2)*2",
+        "passed": false,
+        "reward": 0.0,
+        "advantage": -0.5773502557385962,
+        "metrics": {
+          "primary": 0.5773502588272095,
+          "anchor_kl": 0.003248269436880946,
+          "tokens": 8,
+          "max_behavior_logprob_error": 1.9073486328125e-06
+        }
+      }
+    ],
+    "replay": {
+      "primary": 1.672961711883545,
+      "anchor_kl": 0.0009119661990553141,
+      "tokens": 9,
+      "max_behavior_logprob_error": null
+    },
+    "policy_anchor_gradient_norm": 0.016913216561079025,
+    "gradient_norm": 0.023947464302182198
+  },
+  "rlvr_checkpoint": {
+    "event": "checkpoint",
+    "mode": "rlvr",
+    "steps": 2,
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "profile": "dual_5060ti_16gb",
+    "peak_reserved_bytes": [
+      4194304,
+      1776287744
+    ]
+  },
+  "candidate_sha256": "4a01fe637762e040b4b2088f0d729bc9b286a4f6ff09ca4430e1a91404707640",
+  "device_peak_mib": [
+    12925,
+    13906
+  ]
+}
