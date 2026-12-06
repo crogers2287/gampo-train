@@ -1,0 +1,204 @@
+{
+  "profile": "5060ti_16gb_plus_5070_12gb",
+  "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+  "supervised_checkpoint": {
+    "step": 30,
+    "targets": 3905,
+    "master_sha256": "a06fc1d68073c1d902aa83bd449d522d5b2b4902f48595769319649e20e25060",
+    "adam_sha256": "1cc79117b707d2a09e33975f40be4ed9fe51a5537f429ec40e8ff4e72fe28530",
+    "peak_mib": [
+      14894,
+      10481
+    ]
+  },
+  "frozen_sweep_experiment": {
+    "overlay_sha256": "9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469",
+    "engine_sha256": "ed6e7fc9eb7c48f67aa74e17a822141e7566e17d896f62cb71207d3e03934a7d",
+    "profile": "5060ti_16gb_plus_5070_12gb",
+    "context": 657,
+    "supervised": 171,
+    "checks": [
+      {
+        "matched": true,
+        "mode": "original",
+        "loss": 0.6983821988105774,
+        "elapsed": 91.88252088590525,
+        "forward_equal": true,
+        "gradient_equal": true
+      },
+      {
+        "matched": true,
+        "mode": "shared",
+        "loss": 0.6983821988105774,
+        "elapsed": 63.20784586505033,
+        "forward_equal": true,
+        "gradient_equal": false
+      }
+    ]
+  },
+  "head_tile_experiment": {
+    "description": "Real head_i8 weights with fixed-seed probe inputs. The 4096-row tiles exercised integer GEMM and the 35-row tail tiles exercised the FP64 fallback.",
+    "runs": [
+      {
+        "gpu": 0,
+        "rows": 1,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.040008399286307395,
+        "int8_seconds": 0.0030012440402060747
+      },
+      {
+        "gpu": 0,
+        "rows": 1,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0004411547561176121,
+        "int8_seconds": 0.00033130799420177937
+      },
+      {
+        "gpu": 0,
+        "rows": 17,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.04002739954739809,
+        "int8_seconds": 0.002506500983145088
+      },
+      {
+        "gpu": 0,
+        "rows": 17,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0003912990214303136,
+        "int8_seconds": 0.0003291855100542307
+      },
+      {
+        "gpu": 0,
+        "rows": 64,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.0412628574995324,
+        "int8_seconds": 0.0023857789929024875
+      },
+      {
+        "gpu": 0,
+        "rows": 64,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0003955814754590392,
+        "int8_seconds": 0.00032399524934589863
+      },
+      {
+        "gpu": 0,
+        "rows": 171,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.042872171208728105,
+        "int8_seconds": 0.0023924540146254003
+      },
+      {
+        "gpu": 0,
+        "rows": 171,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.00046214001486077905,
+        "int8_seconds": 0.0003630634746514261
+      },
+      {
+        "gpu": 0,
+        "rows": 512,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.04877033527009189,
+        "int8_seconds": 0.002523713745176792
+      },
+      {
+        "gpu": 0,
+        "rows": 512,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0006506380159407854,
+        "int8_seconds": 0.0005942745483480394
+      },
+      {
+        "gpu": 1,
+        "rows": 1,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.03750408603809774,
+        "int8_seconds": 0.0019951327703893185
+      },
+      {
+        "gpu": 1,
+        "rows": 1,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0003475082339718938,
+        "int8_seconds": 0.0003266929998062551
+      },
+      {
+        "gpu": 1,
+        "rows": 17,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.03730982274282724,
+        "int8_seconds": 0.0019276465172879398
+      },
+      {
+        "gpu": 1,
+        "rows": 17,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0003476682468317449,
+        "int8_seconds": 0.0003294305060990155
+      },
+      {
+        "gpu": 1,
+        "rows": 64,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.037944020761642605,
+        "int8_seconds": 0.0017965392326004803
+      },
+      {
+        "gpu": 1,
+        "rows": 64,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0003406457253731787,
+        "int8_seconds": 0.0003240102087147534
+      },
+      {
+        "gpu": 1,
+        "rows": 171,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.039022358250804245,
+        "int8_seconds": 0.0018128945375792682
+      },
+      {
+        "gpu": 1,
+        "rows": 171,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.00035884574754163623,
+        "int8_seconds": 0.0003474282566457987
+      },
+      {
+        "gpu": 1,
+        "rows": 512,
+        "tile": 4096,
+        "exact": true,
+        "fp64_seconds": 0.04196290147956461,
+        "int8_seconds": 0.001780184276867658
+      },
+      {
+        "gpu": 1,
+        "rows": 512,
+        "tile": 35,
+        "exact": true,
+        "fp64_seconds": 0.0005715767620131373,
+        "int8_seconds": 0.0005609767395071685
+      }
+    ]
+  }
+}

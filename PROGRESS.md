@@ -337,3 +337,9 @@
 - **Tests run & result** — 30 Python tests and 3 subtests passed. The journal regression check rejects a swapped GPU pair and a peak that differs from the sampled data.
 - **Peak VRAM (GPU 0 / GPU 1)** — Tenspeed's stock arm had reached 11,246 / 11,786 MiB on two cards with 16,311 MiB each. These are interim device-wide measurements.
 - **Next step / Blockers** — At this checkpoint tenspeed had sealed 228 of 696 stock answers. Randy had completed 13 looped supervised updates and 1,379 targets. The locked scores stay sealed until the trained arms finish.
+
+- **Commit / Step** — Phase 5 supervised checkpoint recovery and numerical qualification on Randy.
+- **What changed** — Restored update 30 at 3,905 supervised targets with the original training path. A proposed shortcut shared the stock forward between the anchor and the policy. The matched loss was identical, but the overlay gradients failed the byte-for-byte check. The shortcut was rejected for this run. [Hardware receipt](tests/fixtures/phase5_numerics_asymmetric.json)
+- **Tests run & result** — On one 657-position training example, independent sweeps took 91.88 seconds and the shortcut took 63.21 seconds. A separate integer output-head experiment matched FP64 on ten aligned tiles across both GPUs. Ten unaligned tail checks also passed. The graders on tenspeed, Randy and Fred each accepted all 30 published cases in the two training controls and rejected the incorrect solutions.
+- **Peak VRAM (GPU 0 / GPU 1)** — Registered warm-up reached 14,894 / 10,481 MiB. Both profile rehearsals on main again promoted the passing fixture and retained its identical digest after a canary failure.
+- **Next step / Blockers** — Continue the registered training and sealed stock generation. The integer output-head implementation needs full K3 loss and backward qualification before deployment.
