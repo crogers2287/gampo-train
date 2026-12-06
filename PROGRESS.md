@@ -23,3 +23,9 @@
 - **Tests run & result** — CPU CTest passed, including 16,384 bit-exact FP32 comparisons. CPU and RTX 5060 Ti each matched all 3,145,728 BF16 weights of layer 0 expert 0. Empty and partial CUDA tiles passed. The 45,371,275,429-byte pack matched its published SHA-256 before and after.
 - **Peak VRAM (GPU 0 / GPU 1)** — RTX 5060 Ti PyTorch allocator peaked at 2,686,976 bytes allocated and 23,068,672 reserved. RTX 5070 had 98 MiB free and failed CUDA allocation before any comparison, with no measured test peak.
 - **Blockers / Next step** — Phase 1 remains open. Integrate K1 expert scales into fused forward and input/routing backward, then prove gradient parity. The 5070 needs free memory for its hardware gate.
+
+- **Commit / Step** — Adopt the autonomous execution guide.
+- **What changed** — The supplied five-phase plan authorizes hardware access and continuation after verified gates.
+- **Tests run & result** — Confirmed the guide matches the attachment and the existing checkout starts at the recorded K1 tile checkpoint.
+- **Peak VRAM (GPU 0 / GPU 1)** — No GPU allocation in this step.
+- **Next step / Blockers** — Clear the pending 5070 gate, then test the fused expert forward and backward paths.
