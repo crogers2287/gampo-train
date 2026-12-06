@@ -106,3 +106,14 @@ python tests/check_qwen4_stock.py --pack "$PACK" --stock "$STOCK" --profile "$HW
 The trainer passes the read-only file descriptor of its mapped pack to Basalt and requests one document per native session. Each extra visit gets fresh KV and GDN state. It reads FP32 middle residuals and head inputs and computes the loss using vocabulary tiles in K3. A BF16 replay supplies the adjoint of the frozen blocks downstream of each trainable overlay. Set `bf16_reference=True` when constructing `Qwen4Model` to reproduce the earlier BF16 hidden-state comparison.
 
 On Randy the asymmetric native path used three stages, with layers 0–11 on the 5060 Ti, 12–27 on the 5070 and 28–39 back on the 5060 Ti. The stock peer run used the grouped NVFP4 kernel. The training path selects that same kernel even for a fully resident layer. Changing placement alone in unmodified Basalt changed target scores by up to 0.426323 nats at cut 12 and 0.330956 at reversed cut 28. With the three-stage placement and grouped kernel, the native head inputs matched the stock inputs bit-for-bit on both packs. Through the trainer's public forward and tiled head, maximum drift was 0.00000048 nats on the official pack and 0.00000239 on the deployed pack.
+
+### Split text-verifier drafter comparison
+
+Apply `native/basalt-qwen4-dflash-split.patch` after the training patch in the pinned checkout and rebuild the engine. Run this comparison on a dual-GPU host with the official pack, which includes both drafters. On the asymmetric host set `GAMPO_MIDDLE_ON_GPU1=1` in addition to the grouped NVFP4 setting.
+
+```bash
+GAMPO_GROUPED_NVFP4=1 python tests/check_qwen4_drafters.py \
+  --engine "$GAMPO_BASALT_ENGINE" --basalt-source "$BASALT_SOURCE" --pack "$PACK"
+```
+
+Each drafter must reproduce both continuations from the no-draft verifier, accept at least one draft and reject at least one on each prompt. The test compares a single text slot at context 256. [Randy's T=1 result](../tests/fixtures/qwen4_drafters_asymmetric_t1.json)

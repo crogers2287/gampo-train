@@ -1,0 +1,94 @@
+diff --git a/src/models/qwen4exp/decode/verify/record_layer.cpp b/src/models/qwen4exp/decode/verify/record_layer.cpp
+index 101bbb3..62c2f7f 100644
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -251,7 +251,7 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+     for (size_t k = 0; k < v_.df_layers_.size() && v_.df_taps_ != nullptr; ++k)
+         if (v_.df_layers_[k] + 1 == l)
+             cudaMemcpy2DAsync(v_.df_taps_ + k * N, (size_t) v_.df_ld_ * sizeof(float), v_.mixed_, (size_t) N * sizeof(float),
+-                              (size_t) N * sizeof(float), (size_t) n, cudaMemcpyDeviceToDevice, cs);
++                              (size_t) N * sizeof(float), (size_t) n, cudaMemcpyDefault, cs);
+     if (gs_ring) {
+         if (!read_q8) native_quantize_q8_1(v_.mixed_, v_.xq_, (int) N, n, cs);
+         const int64_t r = l - v_.lb_;
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index 55caad3..b41353e 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -71,12 +71,15 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+         // the pack's block drafter on one card (its taps are read on the card that runs the whole stack), the MTP with
+         // several cards or when --drafter mtp asks for it; --drafter dflash2 also takes the block drafter beside a peer
+         const bool one_card = o.gpus.mode == basalt::program::GpuMode::One;
+-        const bool block = !srcs.dflash2.empty() && o.gpus.mode != basalt::program::GpuMode::Split &&
++        const bool block = !srcs.dflash2.empty() &&
+                            (o.drafter == "dflash2" || (o.drafter.empty() && (one_card || !has_mtp)));
+         if (o.drafter == "dflash2" && !block)
+             return fatal_start_error(o.model + (srcs.dflash2.empty() ? " has no dflash2 section" : ": --drafter dflash2 runs without a layer split"));
+         if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
+-        if (block) o.dflash2 = o.model;
++        if (block) {
++            o.dflash2 = o.model;
++            if (o.gpus.mode == basalt::program::GpuMode::Split) o.short_read = o.max_context;
++        }
+         else if (has_mtp) o.mtp = o.model;
+         // the expert profile: the one --expert-profile names, else the engine's for this model when it has one
+         uint64_t prof_bytes = 0;
+diff --git a/src/models/qwen4exp/load/sessions.cpp b/src/models/qwen4exp/load/sessions.cpp
+index 95e64f5..bdcb4a0 100644
+--- a/src/models/qwen4exp/load/sessions.cpp
++++ b/src/models/qwen4exp/load/sessions.cpp
+@@ -494,7 +494,7 @@ int sessions(Context& context) {
+     }
+     basalt::core::NativeHead native_head;
+     basalt::core::NativeHead mtp_head;   // a layer split: the drafter's copy of the head on CUDA0
+-    if (multi_gpu && mtp_on) {
++    if (multi_gpu && (mtp_on || df_on)) {
+         if (!mtp_head.load(o.native_shards, *context.model_file, g.n_embd, n_vocab, *context.reads, err)) {
+             basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+             return 1;
+diff --git a/src/models/qwen4exp/serve/qfn_session.cpp b/src/models/qwen4exp/serve/qfn_session.cpp
+index f8ef459..0ca9f66 100644
+--- a/src/models/qwen4exp/serve/qfn_session.cpp
++++ b/src/models/qwen4exp/serve/qfn_session.cpp
+@@ -134,6 +134,13 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
+             const QfnSession& s = *static_cast<QfnSession*>(sessions[i]);
+             sb[i] = s.b_; r0[i] = s.r0_; nn[i] = s.kept_; p0[i] = s.pos0_;
+         }
++        if (rt.multi_gpu) {
++            int rows = 0;
++            for (int i = 0; i < n; ++i) rows = std::max(rows, r0[i] + nn[i]);
++            if (cudaMemcpyAsync(rt.dflash2.taps(0), rt.hand_hosts.back(), rows * rt.dflash2.tap_ld() * sizeof(float),
++                                cudaMemcpyHostToDevice, rt.ver.stream()) != cudaSuccess)
++                return {Status::Error, "split DFlash2 tap transfer failed"};
++        }
+         if (!rt.dflash2.commit_window(sb, r0, nn, p0, n, rt.ver.stream(), err)) return {Status::Error, err};
+     }
+     const Clock::time_point c0 = Clock::now();
+diff --git a/src/models/qwen4exp/serve/verify.cpp b/src/models/qwen4exp/serve/verify.cpp
+index 9e998b9..1a32c3e 100644
+--- a/src/models/qwen4exp/serve/verify.cpp
++++ b/src/models/qwen4exp/serve/verify.cpp
+@@ -165,12 +165,21 @@ int QfnEngine::init_verify() {
+     ver.set_cpu_warm(drive.d.pool, drive.d.src);
+     if (!ver.init(wt, g, ss, vh, native_head.loaded() ? &native_head : nullptr, basalt::models::qwen4exp::window_rows(o), err) ||
+         (mtp_on && !mtp.bind(wt, multi_gpu ? &mtp_head : &native_head, ver.final_R_all(), err)) ||
+-        (df_on && !dflash2.bind(&native_head, n_vocab, err))) {
++        (df_on && !dflash2.bind(multi_gpu ? &mtp_head : &native_head, n_vocab, err))) {
+         basalt::log::error("basalt serve", "%s", err.c_str());
+         return 1;
+     }
+     if (df_on) {   // the windows and the prompt chunks write the block drafter's taps
+-        ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);
++        if (multi_gpu) {
++            float* tap_host = nullptr;
++            const size_t bytes = basalt::kernels::kVerifyMaxT * dflash2.tap_ld() * sizeof(float);
++            if (cudaHostAlloc(&tap_host, bytes, cudaHostAllocPortable) != cudaSuccess) return 1;
++            hand_hosts.push_back(tap_host);
++            for (int st = 0; st < n_stages; ++st)
++                stage_ver(st).set_dflash2_taps(tap_host, dflash2.tap_ld(), dflash2.config().targets);
++        } else {
++            ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);
++        }
+         sp.set_dflash2_taps(dflash2.taps(1), dflash2.tap_ld(), basalt::core::Dflash2Drafter::kTapRows, dflash2.config().targets);
+     }
+     if (pipe_on && !ver_b.init(wt, g, ss, vh, native_head.loaded() ? &native_head : nullptr, basalt::models::qwen4exp::window_rows(o), err)) {

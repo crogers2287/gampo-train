@@ -149,3 +149,9 @@
 - **Tests run & result** — With seed 818 and fixed LR 0.01, mean CE went 7.715464 → 7.656361 → 7.611621 → 7.334010 → 6.394102. Gate gradients were 0.1461, 0.1462, 3.2550 and 13.8545. After the first update every active adapter parameter received a nonzero gradient. All ten local unit tests and the CPU CTest passed. [Exact measurements](tests/fixtures/qwen4_overfit_asymmetric.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — PyTorch reserved 1,776,287,744 / 69,206,016 bytes. Device-wide observations during the run reached 14,868 / 10,339 MiB including Basalt. Monitoring began before the first optimizer update.
 - **Next step / Blockers** — Repeat the same check on two 5060 Ti cards. The four-step result validates local learning on this minibatch. The serving cache and speculative bridge still require independent tests.
+
+- **Commit / Step** — Exercise both speculative drafters over an asymmetric three-stage text verifier.
+- **What changed** — Added the native split DFlash2 patch and a greedy comparison against the same verifier with drafting disabled. It gathers the stock layer taps from all three stages before committing the accepted rows. The MTP path uses the final coda residual.
+- **Tests run & result** — On Randy's official pack, all three modes produced identical 24-token and 20-token continuations. DFlash2 accepted 16/27 and 5/13 drafts. MTP accepted 14/18 and 10/13. An initial no-draft run exhausted scratch with auto prefill; explicitly setting a 256-token prefill chunk and 256-token context allowed all three runs to finish.
+- **Peak VRAM (GPU 0 / GPU 1)** — No peak sampler ran for this comparison.
+- **Next step / Blockers** — Validate the same acceptance and rollback paths with an active T=2 overlay and independent middle-layer state.
