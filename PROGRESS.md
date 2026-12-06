@@ -143,3 +143,9 @@
 - **Tests run & result** — The three-stage native hidden rows on Randy matched all eight stock rows bit-for-bit on each pack. Public trainer target errors reached 0.00000239 nats deployed and 0.00000048 official against the existing peer-mode references. The independent native scorer also matched all top-16 rows on the official pack with the asymmetric placement and grouped NVFP4 kernel.
 - **Peak VRAM (GPU 0 / GPU 1)** — T=1 PyTorch reserved 1,207,959,552 / 0 bytes on Randy. The native process used both GPUs in addition to this allocation.
 - **Next step / Blockers** — Validate both profiles on actual T=2 optimization, then finish the serving cache and speculative bridge gates. [Build and reproduction](docs/PHASE-2.md#run-the-quantized-trainer)
+
+- **Commit / Step** — Validate the T=2 straight-through overlay on Randy with four real Adam updates.
+- **What changed** — Added a fixed-minibatch overfit test on eight forced targets. It checks initial stock identity, a strictly descending measured loss, finite active gradients and zero gradient in the unused T=3 slot.
+- **Tests run & result** — With seed 818 and fixed LR 0.01, mean CE went 7.715464 → 7.656361 → 7.611621 → 7.334010 → 6.394102. Gate gradients were 0.1461, 0.1462, 3.2550 and 13.8545. After the first update every active adapter parameter received a nonzero gradient. All ten local unit tests and the CPU CTest passed. [Exact measurements](tests/fixtures/qwen4_overfit_asymmetric.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — PyTorch reserved 1,776,287,744 / 69,206,016 bytes. Device-wide observations during the run reached 14,868 / 10,339 MiB including Basalt. Monitoring began before the first optimizer update.
+- **Next step / Blockers** — Repeat the same check on two 5060 Ti cards. The four-step result validates local learning on this minibatch. The serving cache and speculative bridge still require independent tests.
