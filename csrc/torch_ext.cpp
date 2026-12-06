@@ -140,6 +140,24 @@ at::Tensor op_route_bwd(
     return dlogits;
 }
 
+void check_nvfp4_experts(const at::Tensor& x, const at::Tensor& gate,
+                         const c10::optional<at::Tensor>& up, const at::Tensor& down,
+                         const c10::optional<at::Tensor>& sg, const c10::optional<at::Tensor>& su,
+                         const c10::optional<at::Tensor>& sd, int64_t gf, int64_t uf, int64_t df,
+                         int64_t H, int64_t I, int64_t E) {
+    if (gf != STRATA_FMT_BASALT_NVFP4 && uf != STRATA_FMT_BASALT_NVFP4 && df != STRATA_FMT_BASALT_NVFP4) return;
+    TORCH_CHECK(gf == uf && uf == df && up && sg && su && sd, "expected three NVFP4 projections and scale vectors");
+    TORCH_CHECK(H > 0 && I > 0 && E > 0 && H % 256 == 0 && I % 256 == 0, "invalid NVFP4 expert geometry");
+    for (const auto* weight : {&gate, &*up, &down}) {
+        TORCH_CHECK(weight->device() == x.device() && weight->is_contiguous() && weight->scalar_type() == at::kByte &&
+                    weight->numel() == E * I * (H / 64) * 36, "invalid packed NVFP4 matrix");
+    }
+    for (const auto* scale : {&*sg, &*su, &*sd}) {
+        TORCH_CHECK(scale->device() == x.device() && scale->is_contiguous() && scale->scalar_type() == at::kFloat &&
+                    scale->dim() == 1 && scale->size(0) == E, "expected FP32 NVFP4 scales [E]");
+    }
+}
+
 // K1 forward: returns (y [N, H] bf16, ab [M, 2*I] bf16 or empty if !save_ab)
 std::tuple<at::Tensor, at::Tensor> op_moe_fwd(
     const at::Tensor& x,
@@ -162,6 +180,7 @@ std::tuple<at::Tensor, at::Tensor> op_moe_fwd(
     bool save_ab,
     bool deterministic) {
 
+    check_nvfp4_experts(x, w_gate, w_up, w_dn, s_gate, s_up, s_dn, gate_fmt, up_fmt, dn_fmt, H, I, E);
     auto x_c = x.contiguous();
     auto wr_c = w_route.contiguous();
     auto sa_c = sorted_assign.contiguous();
@@ -241,6 +260,7 @@ std::tuple<at::Tensor, at::Tensor> op_moe_bwd(
     int64_t top_k,
     bool deterministic) {
 
+    check_nvfp4_experts(dy, w_gate, w_up, w_dn, s_gate, s_up, s_dn, gate_fmt, up_fmt, dn_fmt, H, I, E);
     auto dy_c = dy.contiguous();
     auto ab_c = ab.contiguous();
     auto wr_c = w_route.contiguous();

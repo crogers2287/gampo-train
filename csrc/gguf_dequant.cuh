@@ -7,6 +7,7 @@
 #pragma once
 
 #include "strata_train_api.h"
+#include "basalt_nvfp4.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -42,6 +43,7 @@ namespace strata::train {
 // All Ling-3.0-tiny expert dimensions (512, 1024, 1536) are multiples of 256.
 STRATA_HD size_t weight_row_bytes(int fmt, int K) {
     switch (fmt) {
+        case STRATA_FMT_BASALT_NVFP4: return size_t(K / nvfp4_block_values) * nvfp4_block_bytes;
         case STRATA_FMT_INT8_ROW: return (size_t) K;
         case STRATA_FMT_Q8_0:     return (size_t) (K / QK8_0) * sizeof(block_q8_0);
         case STRATA_FMT_Q6_K:     return (size_t) (K / QK_K)  * sizeof(block_q6_K);
@@ -124,7 +126,10 @@ STRATA_HD void dequant_16_f32(
     const uint32_t* STRATA_RESTRICT grid_lut,
     float out[16]) {
 
-    if constexpr (FMT == STRATA_FMT_INT8_ROW) {
+    if constexpr (FMT == STRATA_FMT_BASALT_NVFP4) {
+        const uint8_t* block = row_ptr + size_t(k_start / nvfp4_block_values) * nvfp4_block_bytes;
+        decode_nvfp4_group(block, (k_start / 16) % 4, row_scale_f32, out);
+    } else if constexpr (FMT == STRATA_FMT_INT8_ROW) {
         const int8_t* q = reinterpret_cast<const int8_t*>(row_ptr + k_start);
 #pragma unroll
         for (int j = 0; j < 16; ++j) {

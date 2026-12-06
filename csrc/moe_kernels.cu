@@ -29,6 +29,18 @@ constexpr int MOE_BK        = 32;
 constexpr int MOE_BK_STRIDE = 40;    // 32 + 8 bf16 padding -> 80 bytes/row (16B aligned, bank-conflict-free)
 constexpr int MOE_BN_STRIDE = 136;   // 128 + 8 bf16 padding -> 272 bytes/row (16B aligned, bank-conflict-free)
 
+// NVFP4 trailers are FP32 per expert. INT8_ROW scales are BF16 per output row.
+template<int FMT>
+__device__ __forceinline__ float projection_scale(
+    int runtime_fmt, const void* scales, int expert, size_t row_stride, int row) {
+    const int fmt = FMT < 0 ? runtime_fmt : FMT;
+    if (fmt == STRATA_FMT_BASALT_NVFP4) return static_cast<const float*>(scales)[expert];
+    if (fmt == STRATA_FMT_INT8_ROW) {
+        return __bfloat162float(static_cast<const __nv_bfloat16*>(scales)[expert * row_stride + row]);
+    }
+    return 1.0f;
+}
+
 // Helper: runtime-format dispatch wrapper (used only when FMT == -1, uniform across half-block -> zero divergence).
 template <int FMT>
 __device__ __forceinline__ void dequant_16_dispatch(
@@ -57,6 +69,9 @@ __device__ __forceinline__ void dequant_16_dispatch(
                 break;
             case STRATA_FMT_IQ3_XXS:
                 dequant_16_to_smem_bf16<STRATA_FMT_IQ3_XXS>(row_ptr, row_scale_f32, k_start, grid_xxs, dst_smem);
+                break;
+            case STRATA_FMT_BASALT_NVFP4:
+                dequant_16_to_smem_bf16<STRATA_FMT_BASALT_NVFP4>(row_ptr, row_scale_f32, k_start, nullptr, dst_smem);
                 break;
             case STRATA_FMT_IQ3_S:
                 dequant_16_to_smem_bf16<STRATA_FMT_IQ3_S>(row_ptr, row_scale_f32, k_start, grid_s, dst_smem);
@@ -172,15 +187,8 @@ moe_gu_swiglu_fwd_kernel(
         ? (w_up   + (size_t) e * up_exp_bytes   + (size_t) feat_idx * up_row_bytes)
         : (w_gate + (size_t) e * gate_exp_bytes + (size_t) feat_idx * gate_row_bytes);
 
-    float my_scale = 1.0f;
-    if constexpr (FMT == STRATA_FMT_INT8_ROW || FMT < 0) {
-        if (my_fmt == STRATA_FMT_INT8_ROW) {
-            const __nv_bfloat16* sp = is_up
-                ? (s_up   + (size_t) e * s_up_exp_stride   + feat_idx)
-                : (s_gate + (size_t) e * s_gate_exp_stride + feat_idx);
-            my_scale = __bfloat162float(*sp);
-        }
-    }
+    const float my_scale = projection_scale<FMT>(my_fmt, is_up ? s_up : s_gate, e,
+        is_up ? s_up_exp_stride : s_gate_exp_stride, feat_idx);
 
     // 4 n8 tiles for gate (32 features) + 4 n8 tiles for up (matching 32 features) = 32 FP32 regs!
     float acc_g[4][4] = {};
@@ -362,10 +370,7 @@ moe_down_fwd_kernel(
     const int out_idx     = d0 + w_row_local;
     const uint8_t* my_w_row = w_dn + (size_t) e * dn_exp_bytes + (size_t) out_idx * dn_row_bytes;
 
-    float my_scale = 1.0f;
-    if constexpr (FMT == STRATA_FMT_INT8_ROW) {
-        my_scale = __bfloat162float(s_dn[(size_t) e * H + out_idx]);
-    }
+    const float my_scale = projection_scale<FMT>(FMT, s_dn, e, H, out_idx);
 
     float acc[8][4] = {};
     const int m_base = wm * 16;
@@ -527,7 +532,6 @@ moe_down_bwd_kernel(
     const int wn_chunk = tid & 7;         // 0..7  -> 16*wn_chunk in [0, 16, ..., 112]
     const int col_start = n_col0 + 16 * wn_chunk;
     const uint8_t* w_exp_base = w_dn + (size_t) e * dn_exp_bytes;
-    const __nv_bfloat16* s_exp_base = (FMT == STRATA_FMT_INT8_ROW) ? (s_dn + (size_t) e * H) : nullptr;
 
     float acc[8][4] = {};
     const int m_base = wm * 16;
@@ -549,7 +553,7 @@ moe_down_bwd_kernel(
 
         const int w_row_idx = k0 + wk_local;
         const uint8_t* my_w_row = w_exp_base + (size_t) w_row_idx * dn_row_bytes;
-        const float my_scale = (FMT == STRATA_FMT_INT8_ROW) ? __bfloat162float(s_exp_base[w_row_idx]) : 1.0f;
+        const float my_scale = projection_scale<FMT>(FMT, s_dn, e, H, w_row_idx);
         dequant_16_dispatch<FMT>(FMT, my_w_row, my_scale, col_start, s_grid_xxs, s_grid_s,
                                  &sW[wk_local][16 * wn_chunk]);
         __syncthreads();
@@ -735,9 +739,6 @@ moe_gu_bwd_kernel(
 
     const uint8_t* wg_base = w_gate + (size_t) e * gate_exp_bytes;
     const uint8_t* wu_base = w_up   + (size_t) e * up_exp_bytes;
-    const __nv_bfloat16* sg_base = (gate_fmt == STRATA_FMT_INT8_ROW) ? (s_gate + (size_t) e * s_gate_exp_stride) : nullptr;
-    const __nv_bfloat16* su_base = (up_fmt == STRATA_FMT_INT8_ROW)   ? (s_up   + (size_t) e * s_up_exp_stride)   : nullptr;
-    (void) sg_base; (void) su_base;
 
     float acc[8][4] = {};
     const int m_base = wm * 16;
@@ -753,12 +754,8 @@ moe_gu_bwd_kernel(
         const uint8_t* my_w_row = is_up
             ? (wu_base + (size_t) local_row * up_row_bytes)
             : (wg_base + (size_t) local_row * gate_row_bytes);
-        float my_scale = 1.0f;
-        if constexpr (FMT == STRATA_FMT_INT8_ROW || FMT < 0) {
-            if (cur_fmt == STRATA_FMT_INT8_ROW) {
-                my_scale = __bfloat162float(is_up ? su_base[local_row] : sg_base[local_row]);
-            }
-        }
+        const float my_scale = projection_scale<FMT>(cur_fmt, is_up ? s_up : s_gate, e,
+            is_up ? s_up_exp_stride : s_gate_exp_stride, local_row);
         dequant_16_dispatch<FMT>(cur_fmt, my_w_row, my_scale, col_start, s_grid_xxs, s_grid_s,
                                  &sW[wk_local][16 * wn_chunk]);
         __syncthreads();
@@ -946,6 +943,7 @@ STRATA_TRAIN_API int strata_moe_gu_swiglu_fwd(
         case STRATA_FMT_Q6_K:     LAUNCH_GU_FWD(STRATA_FMT_Q6_K); break;
         case STRATA_FMT_IQ3_XXS:  LAUNCH_GU_FWD(STRATA_FMT_IQ3_XXS); break;
         case STRATA_FMT_IQ3_S:    LAUNCH_GU_FWD(STRATA_FMT_IQ3_S); break;
+        case STRATA_FMT_BASALT_NVFP4:    LAUNCH_GU_FWD(STRATA_FMT_BASALT_NVFP4); break;
         default:                  LAUNCH_GU_FWD(-1); break;
     }
 #undef LAUNCH_GU_FWD
@@ -1014,6 +1012,7 @@ STRATA_TRAIN_API int strata_moe_down_fwd(
             case STRATA_FMT_Q6_K:     LAUNCH_DN_FWD(STRATA_FMT_Q6_K, true); break;
             case STRATA_FMT_IQ3_XXS:  LAUNCH_DN_FWD(STRATA_FMT_IQ3_XXS, true); break;
             case STRATA_FMT_IQ3_S:    LAUNCH_DN_FWD(STRATA_FMT_IQ3_S, true); break;
+            case STRATA_FMT_BASALT_NVFP4:    LAUNCH_DN_FWD(STRATA_FMT_BASALT_NVFP4, true); break;
             default: set_last_error_msg("unsupported dn_fmt"); return -1;
         }
         rc = check_cuda("moe_down_fwd_kernel(det)");
@@ -1029,6 +1028,7 @@ STRATA_TRAIN_API int strata_moe_down_fwd(
             case STRATA_FMT_Q6_K:     LAUNCH_DN_FWD(STRATA_FMT_Q6_K, false); break;
             case STRATA_FMT_IQ3_XXS:  LAUNCH_DN_FWD(STRATA_FMT_IQ3_XXS, false); break;
             case STRATA_FMT_IQ3_S:    LAUNCH_DN_FWD(STRATA_FMT_IQ3_S, false); break;
+            case STRATA_FMT_BASALT_NVFP4:    LAUNCH_DN_FWD(STRATA_FMT_BASALT_NVFP4, false); break;
             default: set_last_error_msg("unsupported dn_fmt"); return -1;
         }
         rc = check_cuda("moe_down_fwd_kernel");
@@ -1090,6 +1090,7 @@ STRATA_TRAIN_API int strata_moe_down_bwd(
         case STRATA_FMT_Q6_K:     LAUNCH_DN_BWD(STRATA_FMT_Q6_K); break;
         case STRATA_FMT_IQ3_XXS:  LAUNCH_DN_BWD(STRATA_FMT_IQ3_XXS); break;
         case STRATA_FMT_IQ3_S:    LAUNCH_DN_BWD(STRATA_FMT_IQ3_S); break;
+        case STRATA_FMT_BASALT_NVFP4:    LAUNCH_DN_BWD(STRATA_FMT_BASALT_NVFP4); break;
         default: set_last_error_msg("unsupported dn_fmt"); return -1;
     }
 #undef LAUNCH_DN_BWD
@@ -1199,6 +1200,7 @@ STRATA_TRAIN_API int strata_moe_gu_bwd(
             case STRATA_FMT_Q6_K:     LAUNCH_GU_BWD(STRATA_FMT_Q6_K, true); break;
             case STRATA_FMT_IQ3_XXS:  LAUNCH_GU_BWD(STRATA_FMT_IQ3_XXS, true); break;
             case STRATA_FMT_IQ3_S:    LAUNCH_GU_BWD(STRATA_FMT_IQ3_S, true); break;
+            case STRATA_FMT_BASALT_NVFP4:    LAUNCH_GU_BWD(STRATA_FMT_BASALT_NVFP4, true); break;
             default:                  LAUNCH_GU_BWD(-1, true); break;
         }
         rc = check_cuda("moe_gu_bwd_kernel(det)");
@@ -1213,6 +1215,7 @@ STRATA_TRAIN_API int strata_moe_gu_bwd(
             case STRATA_FMT_Q6_K:     LAUNCH_GU_BWD(STRATA_FMT_Q6_K, false); break;
             case STRATA_FMT_IQ3_XXS:  LAUNCH_GU_BWD(STRATA_FMT_IQ3_XXS, false); break;
             case STRATA_FMT_IQ3_S:    LAUNCH_GU_BWD(STRATA_FMT_IQ3_S, false); break;
+            case STRATA_FMT_BASALT_NVFP4:    LAUNCH_GU_BWD(STRATA_FMT_BASALT_NVFP4, false); break;
             default:                  LAUNCH_GU_BWD(-1, false); break;
         }
         rc = check_cuda("moe_gu_bwd_kernel");

@@ -29,6 +29,7 @@ enum StrataWeightFormat {
     STRATA_FMT_Q8_0     = 1,  // GGUF block_q8_0    (32 elems / 34 bytes)
     STRATA_FMT_Q6_K     = 2,  // GGUF block_q6_K    (256 elems / 210 bytes)
     STRATA_FMT_IQ3_XXS  = 3,  // GGUF block_iq3_xxs (256 elems / 98 bytes)
+    STRATA_FMT_BASALT_NVFP4 = 5, // 36 bytes per 64 weights, positive FP32 scale per expert/projection
     STRATA_FMT_IQ3_S    = 4,  // GGUF block_iq3_s   (256 elems / 110 bytes)
 };
 

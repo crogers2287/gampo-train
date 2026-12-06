@@ -11,7 +11,10 @@ FMT_Q6_K     = 2
 FMT_IQ3_XXS  = 3
 FMT_IQ3_S    = 4
 
+FMT_BASALT_NVFP4 = 5
+
 FMT_NAMES = {
+    FMT_BASALT_NVFP4: "BASALT_NVFP4",
     FMT_INT8_ROW: "INT8_ROW",
     FMT_Q8_0:     "Q8_0",
     FMT_Q6_K:     "Q6_K",

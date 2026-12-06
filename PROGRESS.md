@@ -35,3 +35,9 @@
 - **Tests run & result** — On the RTX 5070, tests/check_basalt_tile.py --whole-expert matched Basalt on all 3,145,728 BF16 values, with the same gate, up and down hashes as the 5060 Ti.
 - **Peak VRAM (GPU 0 / GPU 1)** — No new GPU 0 allocations. GPU 1 peaked at 2,686,976 allocated and 23,068,672 reserved bytes in PyTorch.
 - **Next step / Blockers** — Test fused MoE forward, input gradient and routing-weight gradient on the real pack.
+
+- **Commit / Step** — Use Basalt NVFP4 projections inside fused K1 forward and backward.
+- **What changed** — Each grouped kernel decodes real per-expert gate, up and down FP32 scales inside the weight tile. The loader stages a single encoded layer; expert weights stay frozen.
+- **Tests run & result** — On the 5060 Ti, compare layer 0 (256 × 2048 × 512, top-8) to FP64 autograd using Basalt-decoded weights. Relative L2 errors for output, input gradient and routing-weight gradient were 0.00354, 0.00289 and 0.00216 in deterministic and fast modes, below 0.012. Deterministic repeats matched bitwise and the isolated document had zero gradients.
+- **Peak VRAM (GPU 0 / GPU 1)** — 724,611,072 allocated and 773,849,088 reserved bytes on logical GPU 0. GPU 1 unused for this check.
+- **Next step / Blockers** — Route Qwen4 tokens into K1 with the normalized softmax top-8 operator.

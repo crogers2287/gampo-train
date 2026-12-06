@@ -64,6 +64,27 @@ def pack_gguf_experts(layer_dict: dict, device="cuda") -> ExpertsPack:
     )
 
 
+def pack_basalt_experts(pack, layer: int, device="cuda") -> ExpertsPack:
+    """Stage one layer as three contiguous byte matrices plus per-expert FP32 scales."""
+    import numpy as np
+
+    weights, scales = {}, {}
+    for role in ("gate", "up", "down"):
+        first = pack.projection(layer, 0, role)
+        matrix = np.empty((pack.experts, *first.blocks.shape), dtype=np.uint8)
+        trailers = np.empty(pack.experts, dtype=np.float32)
+        for expert in range(pack.experts):
+            projection = pack.projection(layer, expert, role)
+            matrix[expert] = projection.blocks
+            trailers[expert] = projection.scale
+        weights[role] = torch.from_numpy(matrix).to(device)
+        scales[role] = torch.from_numpy(trailers).to(device)
+    fmt = _ext.FMT_BASALT_NVFP4
+    return ExpertsPack(weights["gate"], weights["up"], scales["gate"], scales["up"],
+                       weights["down"], scales["down"], fmt, fmt, fmt,
+                       H=pack.hidden, I=pack.intermediate, E=pack.experts)
+
+
 class _FusedMoEExpertsFn(torch.autograd.Function):
     @staticmethod
     def forward(
