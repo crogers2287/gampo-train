@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 is open. Both hardware profiles pass strict T=1 parity on the deployed pack. Randy also passes on the official pack.** The official pack passed the four-update T=2 overfit check on Randy. With the deployed pack on the symmetric rig, the first update increased loss despite finite gradients. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 is open. Both hardware profiles pass strict T=1 parity on both packs.** On the official pack, the four-update T=2 overfit at Adam 0.010 passed on Randy and failed monotonicity on the symmetric rig. The deployed pack also failed monotonicity on the symmetric rig. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -167,3 +167,9 @@
 - **Tests run & result** — On Randy, the zero-step mean loss was 7.822020. At +0.001 it fell to 7.805882 and at −0.001 it rose to 7.827208. At +0.010 it rose to 7.834171. The BF16 model predicted slope −0.14646. The native finite differences changed sign with step size. [All seven objective values](tests/fixtures/qwen4_first_gate_direction_deployed.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — This probe did not record allocator peaks.
 - **Next step / Blockers** — Repeat the four-step smoke at a fixed Adam learning rate of 0.001. The failed 0.010 test stays visible.
+
+- **Commit / Step** — Compare the two hosts on the same immutable official pack.
+- **What changed** — The symmetric host verified the official pack SHA-256 before running the unchanged T=1 and T=2 gates using the same seed and labels as Randy.
+- **Tests run & result** — The largest official T=1 error was 0.0000004768 nats on both hosts. Symmetric T=2 losses were 7.715464, 7.655250, 7.683999, 7.276568 and 6.320886. The monotonicity assertion correctly rejected the second update. All active gradient norms remained finite. [Symmetric official run](tests/fixtures/qwen4_overfit_symmetric_official.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Symmetric PyTorch reservations were 4,194,304 / 1,776,287,744 bytes. Device-wide sampled peaks for the two gates were 12,949 / 13,613 MiB.
+- **Next step / Blockers** — Finish the fixed-rate 0.001 tests and compare the native serving path with the teacher-forced trainer at an active exit gate.

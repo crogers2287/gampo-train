@@ -117,3 +117,16 @@ GAMPO_GROUPED_NVFP4=1 python tests/check_qwen4_drafters.py \
 ```
 
 Each drafter must reproduce both continuations from the no-draft verifier, accept at least one draft and reject at least one on each prompt. The test compares a single text slot at context 256. [Randy's T=1 result](../tests/fixtures/qwen4_drafters_asymmetric_t1.json)
+
+### Quantized overlay backward smoke
+
+`tests/check_qwen4_overfit.py` uses eight fixed teacher-forced labels, seed 818 and rank 16. It checks the zero-gate loss against stock before the first update. It then requires a strict decrease after each of four optimizer updates. It also checks that all active gradients are finite and nonzero once the gate opens, and that the unused T=3 parameters receive zero gradient.
+
+```bash
+python tests/check_qwen4_overfit.py --pack "$PACK" --profile "$HW_PROFILE" \
+  --stock "$STOCK" --lr 0.01 --output overfit.json
+python tests/check_qwen4_direction.py --pack "$PACK" --profile "$HW_PROFILE" \
+  --stock "$STOCK" --output gate-direction.json
+```
+
+The direction probe changes only the four exit gates along the direction of the first Adam proposal. For each point it runs the native coda and scores the selected tokens. Its seven measurements distinguish losses on opposite sides of the initialization and expose sensitivity to update size. The observed changes include activation rounding and discrete routing.
