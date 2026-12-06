@@ -153,6 +153,8 @@ python tests/check_qwen4_runtime.py --pack "$PACK" --stock "$STOCK" \
   --profile "$HW_PROFILE" --engine "$LOOP_ENGINE" --output runtime-check/result.json
 ```
 
+Pass `--dtype bf16` to serialize and score a BF16 overlay through the same native loader. The default is FP32.
+
 The first build passed zero-gate identity on Randy and failed the active-gate comparison. Its rolled score rows and the independent trainer targets are recorded in the [initial comparison](../tests/fixtures/qwen4_native_loop_asymmetric_initial.json).
 
 ### Native activations for BF16 backward replay

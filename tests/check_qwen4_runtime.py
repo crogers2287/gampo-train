@@ -19,7 +19,8 @@ def check(args):
     fixture = json.loads(args.stock.read_text())
     ids = fixture["tokens"]
     torch.manual_seed(818)
-    overlay = LoopOverlay(fixture["base_sha256"], device="cuda:0")
+    dtype = {"fp32": torch.float32, "bf16": torch.bfloat16}[args.dtype]
+    overlay = LoopOverlay(fixture["base_sha256"], device="cuda:0", dtype=dtype)
     flags = [
         str(args.engine), "--serve", "--model", str(args.pack), "--gpu", "0,1",
         "--gpu-mode", "split", "--diag-gpu-cut", "20", "--max-context", "256",
@@ -31,7 +32,7 @@ def check(args):
         os.environ["GAMPO_MIDDLE_ON_GPU1"] = "1"
     else:
         os.environ.pop("GAMPO_MIDDLE_ON_GPU1", None)
-    results = dict(base_sha256=fixture["base_sha256"], profile=args.profile, tokens=ids)
+    results = dict(base_sha256=fixture["base_sha256"], profile=args.profile, tokens=ids, overlay_dtype=args.dtype)
     with BasaltExperts.open(args.pack) as pack, torch.no_grad():
         model = Qwen4Model(pack, profile=args.profile, overlay=overlay)
         for case, passes in (("zero", 2), ("two", 2), ("three", 3), ("bypass", 1)):
@@ -62,4 +63,5 @@ if __name__ == "__main__":
     for name in ("engine", "pack", "stock", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--profile", required=True)
+    parser.add_argument("--dtype", choices=("fp32", "bf16"), default="fp32")
     check(parser.parse_args())
