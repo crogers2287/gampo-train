@@ -161,3 +161,9 @@
 - **Tests run & result** — Worst T=1 error was 0.0000023842 nats. T=2 mean losses were 7.822020, 7.825118, 7.729299, 7.283616 and 6.514674. The original assertion failed at the first update. All expected gradients were finite and the unused third-pass slot stayed zero. [Unfiltered run](tests/fixtures/qwen4_overfit_symmetric_deployed.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — PyTorch reserved 4,194,304 / 1,776,287,744 bytes. Device-wide peak readings at 500 ms intervals during the two gates were 13,153 / 13,869 MiB.
 - **Next step / Blockers** — Compare both profiles on the identical official pack and measure the deployed pack’s native objective on both sides of the proposed first update.
+
+- **Commit / Step** — Measure the true quantized objective around the deployed pack’s first proposed gate update.
+- **What changed** — Added a directional probe for positive and negative steps along the initial Adam gate direction. All evaluations reuse the two frozen middle-pass outputs, run the real coda, and score the same eight labels through tiled K3.
+- **Tests run & result** — On Randy, the zero-step mean loss was 7.822020. At +0.001 it fell to 7.805882 and at −0.001 it rose to 7.827208. At +0.010 it rose to 7.834171. The BF16 model predicted slope −0.14646. The native finite differences changed sign with step size. [All seven objective values](tests/fixtures/qwen4_first_gate_direction_deployed.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — This probe did not record allocator peaks.
+- **Next step / Blockers** — Repeat the four-step smoke at a fixed Adam learning rate of 0.001. The failed 0.010 test stays visible.
