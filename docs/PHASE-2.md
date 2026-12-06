@@ -86,3 +86,23 @@ python tests/check_qwen4_layer_trace.py --pack "$PACK" --stock "$STOCK" \
 Every mixer had cosine above 0.9995 on matched inputs. The FP32 Engram increment reproduced the native increment within relative L2 of 0.00000148 on the deployed pack and 0.00000219 on the official pack. On the official pack, reproducing E4M3 activation encoding in layer 0 reduced the HC mix error from 0.011711 to 0.000598.
 
 Routing amplified those local differences. On the native router inputs, top-eight expert membership agreed in all 312 comparable token-layer pairs per pack. Replaying whole blocks from the native residual changed membership in 12 pairs on the deployed pack and 18 on the official pack. In official layer 1, only position 6 changed experts. Substituting the stock choices and weights at the same trainer FFN input reduced that block's maximum relative L2 from 0.216422 to 0.024144. With all preceding errors carried forward, maximum stream relative L2 reached 0.585722 and 0.461906 respectively. These results attribute part of the observed score drift to activation precision and routing on this sequence. They give no indication of a misplaced Engram, GDN, QSA or HC operation here. [Deployed layer report](../tests/fixtures/qwen4_layers_4dbca9ce.json) · [Official layer report](../tests/fixtures/qwen4_layers_bf55f01d.json)
+
+## Run the quantized trainer
+
+Build the headless training path from Basalt commit `bf55f01d0fcaa512f683524e24eaae744f4209d8`. Set `TRAINER` to the absolute path of this repository and run the following in a clean checkout of Basalt.
+
+```bash
+git switch --detach bf55f01d0fcaa512f683524e24eaae744f4209d8
+git apply "$TRAINER/native/basalt-qwen4-training.patch"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CUDA_ARCHITECTURES=120 -DBASALT_MODELS=qwen4exp
+cmake --build build --target basalt
+export GAMPO_BASALT_ENGINE="$PWD/bin/basalt"
+export GAMPO_EXPERT_PROFILE="$PWD/data/profiles/qwen4exp-40x256.prof"
+cd "$TRAINER"
+python tests/check_qwen4_stock.py --pack "$PACK" --stock "$STOCK" --profile "$HW_PROFILE"
+```
+
+The trainer passes the read-only file descriptor of its mapped pack to Basalt and requests one document per native session. Each extra visit gets fresh KV and GDN state. It reads FP32 middle residuals and head inputs and computes the loss using vocabulary tiles in K3. A BF16 replay supplies the adjoint of the frozen blocks downstream of each trainable overlay. Set `bf16_reference=True` when constructing `Qwen4Model` to reproduce the earlier BF16 hidden-state comparison.
+
+On Randy the asymmetric native path used three stages, with layers 0–11 on the 5060 Ti, 12–27 on the 5070 and 28–39 back on the 5060 Ti. The stock peer run used the grouped NVFP4 kernel. The training path selects that same kernel even for a fully resident layer. Changing placement alone in unmodified Basalt changed target scores by up to 0.426323 nats at cut 12 and 0.330956 at reversed cut 28. With the three-stage placement and grouped kernel, the native head inputs matched the stock inputs bit-for-bit on both packs. Through the trainer's public forward and tiled head, maximum drift was 0.00000048 nats on the official pack and 0.00000239 on the deployed pack.

@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 1 passed on both hardware profiles. Phase 2 is blocked at the T=1 stock parity gate.** The eight-token maximum absolute drift on Randy was 0.298083 nats on the deployed pack and 0.443366 nats on the official one-copy pack. The acceptance limit is 0.0001. Both rigs passed the four-token trainer loop test at T=1, 2 and 3. [Phase 2 evidence and reproduction commands](docs/PHASE-2.md)
+**Phase 1 passed on both profiles. The quantized trainer passed the strict T=1 stock gate on Randy on both packs. Phase 2 is still open.** Maximum errors on eight forced targets were 0.00000048 nats on the official pack and 0.00000239 on the deployed pack, under the 0.0001 limit. The matched-input trace, overlay overfit and native serving gates are tracked below. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -137,3 +137,9 @@
 - **Tests run & result** — On eight native head inputs, deployed/official target errors were 0.00000239/0.00000048 nats. Against an independent weighted CE and top-16-plus-other KL gradient calculation, the worst relative L2 was 0.002072/0.001915. Ignored rows had exactly zero gradient. Both tests ran on Randy.
 - **Peak VRAM (GPU 0 / GPU 1)** — Each head test reserved 1,254,096,896 / 0 bytes on Randy.
 - **Next step / Blockers** — Connect native hidden states on the required layer placements. The head-only Jacobian check covers a component of the backward path. The real T=2 overfit guardrail remains pending.
+
+- **Commit / Step** — Pass the public trainer's strict T=1 stock gate on the asymmetric profile.
+- **What changed** — Added a headless Basalt forward on the same read-only pack inode. It executes the profile's actual layer placement and supplies FP32 states to K3. Each extra pass uses a separately initialized native session and recomputes the frozen BF16 adjoint downstream of learned parameters.
+- **Tests run & result** — The three-stage native hidden rows on Randy matched all eight stock rows bit-for-bit on each pack. Public trainer target errors reached 0.00000239 nats deployed and 0.00000048 official against the existing peer-mode references. The independent native scorer also matched all top-16 rows on the official pack with the asymmetric placement and grouped NVFP4 kernel.
+- **Peak VRAM (GPU 0 / GPU 1)** — T=1 PyTorch reserved 1,207,959,552 / 0 bytes on Randy. The native process used both GPUs in addition to this allocation.
+- **Next step / Blockers** — Validate both profiles on actual T=2 optimization, then finish the serving cache and speculative bridge gates. [Build and reproduction](docs/PHASE-2.md#run-the-quantized-trainer)

@@ -59,18 +59,19 @@ class BasaltExperts:
         """Views are read-only and keep their mapping alive for their own lifetime."""
         with open(path, "rb") as file:
             data = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
-        try:
-            pack = cls(data)
             try:
-                yield pack
+                pack = cls(data)
+                pack.file = file
+                try:
+                    yield pack
+                finally:
+                    pack._data = None
             finally:
-                pack._data = None
-        finally:
-            try:
-                data.close()
-            except BufferError:
-                # An exported NumPy view owns the remaining reference, including on error paths.
-                pass
+                try:
+                    data.close()
+                except BufferError:
+                    # An exported NumPy view owns the remaining reference, including on error paths.
+                    pass
 
     def __init__(self, data):
         self._data = data

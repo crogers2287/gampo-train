@@ -1,0 +1,224 @@
+--- a/src/models/qwen4exp/decode/verify/expert_resources.cpp
++++ b/src/models/qwen4exp/decode/verify/expert_resources.cpp
+@@ -30,6 +30,7 @@
+ namespace basalt::core {
+
+ bool Verifier::tile_layer(int64_t l) const {
++    if (std::getenv("GAMPO_GROUPED_NVFP4") != nullptr) return false;
+     if (!ar_on() || g_ == nullptr || g_->dense() || l < 0) return false;
+     const auto& lay = basalt::kernels::cpu::expert_layout();
+     if (!lay.native || (size_t) l >= lay.fmt.size()) return false;
+--- a/src/models/qwen4exp/load/split.cpp
++++ b/src/models/qwen4exp/load/split.cpp
+@@ -43,7 +43,15 @@
+ }
+
+ bool LayerSplit::split_place(const basalt::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) {
+-    (void) err;
++    if (std::getenv("GAMPO_MIDDLE_ON_GPU1")) {
++        if (devices.size() != 2 || in_.g->n_layers != 40 || in_.g->n_embd != 2048) {
++            err = "middle placement needs two GPUs and 40 Qwen4 layers";
++            return false;
++        }
++        *in_.split_at = {12, 28};
++        *in_.split_devs = {devices[1], devices[0]};
++        return true;
++    }
+     in_.split_at->assign(cut.first.begin() + 1, cut.first.end());
+     in_.split_devs->assign(devices.begin() + 1, devices.end());
+     return true;
+--- a/src/models/qwen4exp/load/sessions.cpp
++++ b/src/models/qwen4exp/load/sessions.cpp
+@@ -17,7 +17,7 @@
+     };
+     int count = 0;
+     if (const cudaError_t e = cudaGetDeviceCount(&count); e != cudaSuccess) return fail("cudaGetDeviceCount", e);
+-    if (device < 1 || device >= count) {
++    if (device < 0 || device >= count) {
+         err = "CUDA" + std::to_string(device) + ": CUDA device is not visible";
+         return false;
+     }
+--- /dev/null
++++ b/include/basalt/models/qwen4exp/train_io.hpp
+@@ -0,0 +1,71 @@
++#pragma once
++#include "basalt/model/adapter.hpp"
++#include <cuda_runtime.h>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <vector>
++
++namespace gampo_train {
++constexpr int hidden = 2048, streams = 4, middle = hidden * streams;
++inline const char* root() { return std::getenv("GAMPO_TRAIN_IO"); }
++inline bool active() { return root() != nullptr; }
++inline int inject_at = -1;
++inline float *input = nullptr, *boundary = nullptr, *head = nullptr;
++
++inline bool capture(float* host, const float* device, int n, cudaStream_t stream) {
++    return cudaMemcpyAsync(host, device, sizeof(float) * n, cudaMemcpyDeviceToHost, stream) == cudaSuccess;
++}
++
++template<class Session, class Settle>
++int forward(Session& session, int max_context, Settle settle) {
++    // One process owns one document and one visit to the middle slice. Each
++    // visit starts with fresh KV, GDN and PLE state and commits every position.
++    namespace fs = std::filesystem;
++    const fs::path dir(root());
++    auto fail = [](const char* msg) { std::fprintf(stderr, "Basalt training forward: %s\n", msg); return 1; };
++    std::ifstream ids(dir / "tokens.i32", std::ios::binary | std::ios::ate);
++    const auto bytes = ids.tellg();
++    if (bytes <= 0 || bytes % sizeof(int32_t) || bytes / sizeof(int32_t) > (size_t)max_context)
++        return fail("invalid document length");
++    std::vector<int32_t> tokens((size_t)bytes / sizeof(int32_t));
++    if (!ids.seekg(0).read(reinterpret_cast<char*>(tokens.data()), bytes)) return fail("short token file");
++    for (int32_t id : tokens) if (id < 0 || id >= 248320) return fail("invalid token ID");
++    const bool input_middle = fs::exists(dir / "middle.f32"), input_coda = fs::exists(dir / "coda.f32");
++    if (input_middle && input_coda) return fail("ambiguous injection");
++    inject_at = input_middle ? 12 : input_coda ? 28 : -1;
++    std::ifstream activation;
++    if (inject_at >= 0) {
++        activation.open(dir / (input_middle ? "middle.f32" : "coda.f32"), std::ios::binary | std::ios::ate);
++        if (activation.tellg() != static_cast<std::streamoff>(tokens.size() * middle * sizeof(float)))
++            return fail("activation dimensions differ from document");
++        activation.seekg(0);
++    }
++    std::ofstream results(dir / "states.f32", std::ios::binary | std::ios::trunc);
++    if (!results || cudaHostAlloc(&input, (2 * middle + hidden) * sizeof(float), cudaHostAllocPortable) != cudaSuccess)
++        return fail("training buffers");
++    boundary = input + middle;
++    head = boundary + middle;
++    basalt::model::ModelSession* slot = &session;
++    int keep = 1;
++    std::string error;
++    auto room = session.kv_back(tokens.size());
++    if (!room.ok()) return fail(room.message.c_str());
++    for (size_t pos = 0; pos < tokens.size(); ++pos) {
++        if (inject_at >= 0 && !activation.read(reinterpret_cast<char*>(input), middle * sizeof(float)))
++            return fail("short activation file");
++        basalt::model::DecodeRequest request;
++        request.tokens = &tokens[pos]; request.n_tokens = 1; request.pos = pos;
++        auto result = session.decode_window(request);
++        if (result.ok()) result = session.decode_kept(&slot, &keep, 1);
++        if (!result.ok()) return fail(result.message.c_str());
++        if (!settle(error)) return fail(error.c_str());
++        if (!results.write(reinterpret_cast<const char*>(boundary), (middle + hidden) * sizeof(float)))
++            return fail("writing hidden states");
++    }
++    results.close();
++    return results ? 0 : fail("closing hidden states");
++}
++}
+--- a/src/models/qwen4exp/serve/qfn_serve.cpp
++++ b/src/models/qwen4exp/serve/qfn_serve.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ // src/models/qwen4exp/serve/qfn_serve.cpp - Flash-Next's engine handed to the shared server: the slots' sessions, the model they
+ // belong to, and the checks that run in place of serving.
+ #include "basalt/core/gpu_mem_info.hpp"
+@@ -183,6 +184,16 @@
+         basalt::log::error("basalt serve", "the qwen4exp adapter is not registered");
+         return 1;
+     }
++    if (gampo_train::active()) {
++        if (o.batch != 1 || stages.empty() || g.n_layers != 40 || g.n_embd != 2048) {
++            basalt::log::error("basalt train", "requires one slot and the Qwen4 two-GPU split");
++            return 1;
++        }
++        auto settle = [this](std::string& error) { return commit_settle(error); };
++        int rc = gampo_train::forward(*started.sessions.front(), o.max_context, settle);
++        at_exit();
++        return rc;
++    }
+     if (o.diag_batch_check) return batch_check(started);
+     warm_solo_graphs();
+     warm_batch_graphs();
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "record.hpp"
+ #include "expert_plan.hpp"
+@@ -65,6 +66,12 @@
+     // the previous layer's FFN write, folded into this layer's first read (a control vector after it has
+     // already applied it)
+     bool pending = l > 0 && !cvec().covers(l - 1);
++    if (gampo_train::active() && l == gampo_train::inject_at) {
++        if (T != 1 || cudaMemcpyAsync(Rt(0), gampo_train::input, HC * N * sizeof(float),
++                                      cudaMemcpyHostToDevice, cs) != cudaSuccess) return false;
++        pending = false;
++        comb_def = false;
++    }
+     if (comb_def && !(dec_hc && pending && !(l == 1 && ple_on))) flush_comb();
+     if (l == 1 && ple_on) {
+         if (!ple_side && v_.ple_dev_ != nullptr && !v_.batch_rec_) {   // --exp ple_dev: no host rows to wait for
+@@ -236,6 +243,8 @@
+             gr_read_group(0, pending, v_.inj2_, v_.inj_);
+         }
+     }
++    if (gampo_train::active() && l == 28 &&
++        !gampo_train::capture(gampo_train::boundary, Rt(0), HC * N, cs)) return false;
+     stamp(l, 1);
+     // the block drafter's taps of layer l - 1: layer l's block input (the hc read's mixed rows), what the drafter was
+     // trained on
+--- a/src/models/qwen4exp/decode/verify/record_head.cpp
++++ b/src/models/qwen4exp/decode/verify/record_head.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "record.hpp"
+ #include "expert_plan.hpp"
+@@ -71,6 +72,8 @@
+                 }
+             }
+         }
++        if (gampo_train::active())
++            return T == 1 && gampo_train::capture(gampo_train::head, v_.head_mixed_, N, cs);
+         if (v_.head_ != nullptr && v_.head_->loaded()) {
+             try {
+                 if (!head_q8) native_quantize_q8_1(v_.head_mixed_, v_.xq_, (int) N, T, cs);
+--- a/src/models/qwen4exp/decode/verify/lifecycle.cpp
++++ b/src/models/qwen4exp/decode/verify/lifecycle.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "basalt/core/device_copy.hpp"
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+@@ -270,7 +271,7 @@
+         head_mixed_ = b.take<float>(T * N); head_inj_ = b.take<float>(HC);
+         sh_gate_ = b.take<float>(T * (uint64_t) g.ffn_width());
+         sh_up_ = b.take<float>(T * (uint64_t) g.ffn_width()); sh_g_ = b.take<float>(T + 4);
+-        head_logits_ = b.take<float>(T * (uint64_t) n_vocab_);
++        head_logits_ = b.take<float>(gampo_train::active() ? 1 : T * (uint64_t) n_vocab_);
+         if (head_ != nullptr && head_->vproxy() != nullptr) {
+             vhead_scratch_ = b.take<uint8_t>(basalt::kernels::q6k_vhead_scratch_bytes());
+             head_from_d_ = b.take<int32_t>(4);
+--- a/src/models/qwen4exp/decode/verify/batch_execution.cpp
++++ b/src/models/qwen4exp/decode/verify/batch_execution.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/models/qwen4exp/train_io.hpp"
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+ #include "diagnostics.hpp"
+@@ -255,7 +256,7 @@
+     // the sampling is queued behind the window's graph before the host waits for it: the picks' launches overlap the graph's
+     // tail instead of following its wait (the stream orders them; a window that fails is discarded whole, its picks with it)
+     const bool tail_sample = le_ >= g.n_layers;
+-    if (tail_sample && !sample_rows(R, err, false)) return false;
++    if (tail_sample && !gampo_train::active() && !sample_rows(R, err, false)) return false;
+     progress_at("verify batch: waiting for the GPU to finish the window", R);
+     const cudaError_t se = cudaStreamSynchronize(cs_);
+     const bool dm_ok = !dm || dm_end(err);
+@@ -265,7 +266,7 @@
+     if (prof_on_) collect_profile();
+     ++windows;
+     if (le_ < g.n_layers) return next_ == nullptr || next_->run_slot_segs(rows, lens, S, tokens, pos, pool, next_user_, out, err);
+-    for (int t = 0; t < R; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
++    for (int t = 0; t < R; ++t) out[t] = gampo_train::active() ? 0 : ((volatile int32_t*) h_out_)[t];
+     progress_at("decode");
+     progress_beat();
+     return true;

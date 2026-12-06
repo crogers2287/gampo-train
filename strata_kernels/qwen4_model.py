@@ -1,5 +1,7 @@
 """Differentiable Qwen4 text stack with bounded per-layer weight staging."""
 
+import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +10,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
+from .basalt_forward import NativeState, native_sweep
 from .basalt_loader import gather_ple, load_basalt_head
 from .loss import fused_lm_head_loss
 from .moe import fused_moe_forward, pack_basalt_experts
@@ -116,7 +119,8 @@ def placement(profile, config):
 class Qwen4Model(nn.Module):
     """Stream frozen blocks from mmap. Checkpoint replay stages the same weights for backward."""
 
-    def __init__(self, pack, *, profile, overlay=None, config=None):
+    def __init__(self, pack, *, profile, overlay=None, config=None, native_engine=None, expert_profile=None,
+                 bf16_reference=False):
         super().__init__()
         if pack.metadata["qwen4exp.block_count"] != 40 or pack.hidden != 2048:
             raise ValueError("expected Qwen4-35B-A3B")
@@ -128,6 +132,12 @@ class Qwen4Model(nn.Module):
         self.layers, self.head_device = placement(profile, config)
         if overlay is not None and overlay.base_sha256 != pack.sha256():
             raise ValueError("overlay base digest differs from the mapped pack")
+        self.profile = profile
+        self.bf16_reference = bf16_reference
+        self.native_engine = Path(native_engine or os.environ.get("GAMPO_BASALT_ENGINE")
+                                  or shutil.which("basalt-strata") or "basalt-strata").resolve()
+        self.expert_profile = Path(expert_profile or os.environ.get("GAMPO_EXPERT_PROFILE")
+                                   or self.native_engine.parents[1] / "data/profiles/qwen4exp-40x256.prof")
         self.pack = pack
         self.overlay = overlay
         self.head = load_basalt_head(pack, self.head_device)
@@ -163,6 +173,11 @@ class Qwen4Model(nn.Module):
             or sum(lengths) != len(ids)
         ):
             raise ValueError("invalid IDs or packed document lengths")
+        if not self.bf16_reference:
+            if self.overlay and (self.overlay.first, self.overlay.last) != (12, 27):
+                raise ValueError("the native Qwen4 loop covers layers 12 through 27")
+            documents = np.split(ids, np.cumsum(lengths)[:-1])
+            return torch.cat([self._native_document(doc, passes) for doc in documents])
         device = self.layers[0]
         emb = self.pack.weight("token_embd.weight").decode(ids, device=device, dtype=torch.bfloat16)
         streams = emb[:, None].expand(-1, 4, -1)
@@ -179,6 +194,37 @@ class Qwen4Model(nn.Module):
                 streams = self.overlay(previous.to(streams.device), streams, step)
         for layer in range(last + 1, 40):
             streams = self._layer(layer, streams, lengths)
+        return self._output_mix(streams)
+
+    def _native_document(self, ids, passes):
+        def sweep(injection=None, at=None):
+            return native_sweep(self.pack, self.native_engine, self.expert_profile, self.profile,
+                                ids, injection=injection, at=at)
+
+        residual, head = sweep()
+        if passes == 1:
+            return head.to(self.head_device)
+        residual = residual.to(self.layers[27])
+        lengths = [len(ids)]
+        for step in range(2, passes + 1):
+            candidate, _ = sweep(residual, 12)
+            candidate = candidate.to(residual.device)
+            if torch.is_grad_enabled() and residual.requires_grad:
+                replay = residual.bfloat16()
+                for layer in range(12, 28):
+                    replay = self._layer(layer, replay, lengths)
+                candidate = NativeState.apply(candidate, replay.float())
+            residual = self.overlay(residual, candidate, step)
+        _, head = sweep(residual, 28)
+        head = head.to(self.head_device)
+        if torch.is_grad_enabled() and residual.requires_grad:
+            replay = residual.bfloat16()
+            for layer in range(28, 40):
+                replay = self._layer(layer, replay, lengths)
+            head = NativeState.apply(head, self._output_mix(replay).float())
+        return head
+
+    def _output_mix(self, streams):
         norm, down, up = self.output_weights
         z = _stream_norm(streams.to(self.head_device), norm).flatten(1).to(torch.bfloat16)
         gate = F.linear(F.silu(F.linear(z, down) / 4), up).sigmoid()
