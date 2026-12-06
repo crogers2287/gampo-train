@@ -1,0 +1,1721 @@
+{
+  "base_sha256": "48b940416767872aa20e604afdbbb42eab41c8ad4381d96a36045d8ebc98410a",
+  "stock_revision": "4dbca9ceb6e9578f4a7b2d20bc2d9c5a25036694",
+  "probe_sha256": "f7dfd16eec6a89f1e292827976ae0f26897017a0ed022e6a02a4503073862403",
+  "tokens": [
+    9707,
+    11,
+    1917,
+    0,
+    40,
+    1079,
+    264,
+    1296,
+    13
+  ],
+  "peak_reserved_bytes": 698351616,
+  "layers": [
+    {
+      "layer": 0,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.999998668737293,
+        "max_rel_l2": 0.0016368919754983786
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999956418709586,
+        "max_rel_l2": 0.0029930881706161793
+      },
+      "matched_hc_inject": {
+        "min_cos": 1.0,
+        "max_rel_l2": 0.009972480401658396
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999550620074692,
+        "max_rel_l2": 0.009480842678236854
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999984,
+        "max_rel_l2": 2.477036199048932e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999919569362881,
+        "max_rel_l2": 0.004010794305194609
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999865003130992,
+        "max_rel_l2": 0.005225520887948898
+      },
+      "matched_block": {
+        "min_cos": 0.9999676320472846,
+        "max_rel_l2": 0.009976547425060078
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999683029128656,
+        "max_rel_l2": 0.009929480599345362
+      }
+    },
+    {
+      "layer": 1,
+      "mixer": "PackedGDN",
+      "matched_ple_update": {
+        "min_cos": 0.9986829175012779,
+        "max_rel_l2": 0.0514679327939187
+      },
+      "matched_ple_output": {
+        "min_cos": 0.9999929822384485,
+        "max_rel_l2": 0.003773207488938369
+      },
+      "fp32_ple_update": {
+        "min_cos": 0.9999999999989303,
+        "max_rel_l2": 1.4710553806161418e-06
+      },
+      "free_input": {
+        "min_cos": 0.9999668447003678,
+        "max_rel_l2": 0.01259002548518398
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999911132458076,
+        "max_rel_l2": 0.004245841643687321
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999988638828,
+        "max_rel_l2": 0.016453615485111324
+      },
+      "matched_mixer": {
+        "min_cos": 0.999950763199361,
+        "max_rel_l2": 0.009937918917537028
+      },
+      "native_residual_identity": {
+        "min_cos": 0.99999999999999,
+        "max_rel_l2": 2.0202480820311056e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999896906224987,
+        "max_rel_l2": 0.004541514648063971
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999653565970106,
+        "max_rel_l2": 0.00832810893822547
+      },
+      "matched_block": {
+        "min_cos": 0.9998741200288026,
+        "max_rel_l2": 0.01686403224116064
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9998746006644349,
+        "max_rel_l2": 0.01655277083713851
+      }
+    },
+    {
+      "layer": 2,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9998695996876724,
+        "max_rel_l2": 0.0164265815056438
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999920601545884,
+        "max_rel_l2": 0.0039876030858873234
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.999999962881819,
+        "max_rel_l2": 0.005981552958852762
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999509668004213,
+        "max_rel_l2": 0.009913007772031171
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999984,
+        "max_rel_l2": 1.0263817524266345e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999924044384929,
+        "max_rel_l2": 0.003903749000786307
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.999978098808296,
+        "max_rel_l2": 0.006622517403932037
+      },
+      "matched_block": {
+        "min_cos": 0.9839163092549017,
+        "max_rel_l2": 0.1787604741198269
+      },
+      "block_router_changed_positions": [
+        5
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999462217508923,
+        "max_rel_l2": 0.010624101983825508
+      }
+    },
+    {
+      "layer": 3,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.9839382600286803,
+        "max_rel_l2": 0.17860970361776746
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999916101650322,
+        "max_rel_l2": 0.004204456513719053
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999982905994514,
+        "max_rel_l2": 0.005121650515947189
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999172628857904,
+        "max_rel_l2": 0.01287116041916504
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999978,
+        "max_rel_l2": 7.759856141703802e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999919676116922,
+        "max_rel_l2": 0.004012380256516625
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999598662067752,
+        "max_rel_l2": 0.009027245820583821
+      },
+      "matched_block": {
+        "min_cos": 0.9714489641463847,
+        "max_rel_l2": 0.23982034457925483
+      },
+      "block_router_changed_positions": [
+        3
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999297582828638,
+        "max_rel_l2": 0.012506975289970272
+      }
+    },
+    {
+      "layer": 4,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9598611616046786,
+        "max_rel_l2": 0.2812002115858099
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999919939034004,
+        "max_rel_l2": 0.004010797206382819
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999996454681309,
+        "max_rel_l2": 0.006557186454519404
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999464640231654,
+        "max_rel_l2": 0.01041158424419263
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999963,
+        "max_rel_l2": 1.0695136265538129e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999928622743732,
+        "max_rel_l2": 0.003786951643878134
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999573329533118,
+        "max_rel_l2": 0.009246656049022993
+      },
+      "matched_block": {
+        "min_cos": 0.9734667907855636,
+        "max_rel_l2": 0.22921061710443724
+      },
+      "block_router_changed_positions": [
+        5
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999389650262895,
+        "max_rel_l2": 0.011279545219103996
+      }
+    },
+    {
+      "layer": 5,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8850630190801525,
+        "max_rel_l2": 0.47129989916252174
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999944306270991,
+        "max_rel_l2": 0.0033380218130035656
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999926010600643,
+        "max_rel_l2": 0.006581943874462983
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999314035844191,
+        "max_rel_l2": 0.011736718318991991
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999956,
+        "max_rel_l2": 1.1449309396545851e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999938225316402,
+        "max_rel_l2": 0.00351724828184856
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999706186966117,
+        "max_rel_l2": 0.007665636151973357
+      },
+      "matched_block": {
+        "min_cos": 0.9999479846359365,
+        "max_rel_l2": 0.010386724896377375
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999484908225925,
+        "max_rel_l2": 0.010382517999671792
+      }
+    },
+    {
+      "layer": 6,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8819088219452242,
+        "max_rel_l2": 0.48240979404542506
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999939098635012,
+        "max_rel_l2": 0.0034920233761180502
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.999999962091677,
+        "max_rel_l2": 0.009123064455224775
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999434889508663,
+        "max_rel_l2": 0.010786123562293493
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999971,
+        "max_rel_l2": 1.4421261058865493e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999941092122442,
+        "max_rel_l2": 0.003547485911370427
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999620956763419,
+        "max_rel_l2": 0.008749652532382036
+      },
+      "matched_block": {
+        "min_cos": 0.9999384216336019,
+        "max_rel_l2": 0.012859982378985321
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999384175299124,
+        "max_rel_l2": 0.012862494369728687
+      }
+    },
+    {
+      "layer": 7,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.8523158240372071,
+        "max_rel_l2": 0.5395557577759906
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999930473002401,
+        "max_rel_l2": 0.0037342480390883466
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999948133442192,
+        "max_rel_l2": 0.00619566309986045
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998522688438537,
+        "max_rel_l2": 0.017210966758711976
+      },
+      "native_residual_identity": {
+        "min_cos": 0.999999999999998,
+        "max_rel_l2": 6.770927425233114e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999944446514012,
+        "max_rel_l2": 0.0033405625368441677
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999739496798935,
+        "max_rel_l2": 0.0072494487560562865
+      },
+      "matched_block": {
+        "min_cos": 0.9999666584174374,
+        "max_rel_l2": 0.008168154235312202
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999672626894454,
+        "max_rel_l2": 0.008104314795582067
+      }
+    },
+    {
+      "layer": 8,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8324541988964258,
+        "max_rel_l2": 0.585721887264512
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999993498071052,
+        "max_rel_l2": 0.0036082876682325816
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999931033355284,
+        "max_rel_l2": 0.004965991572573687
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999312991450753,
+        "max_rel_l2": 0.011721771444822698
+      },
+      "native_residual_identity": {
+        "min_cos": 0.999999999999998,
+        "max_rel_l2": 7.159496553483526e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999939258888263,
+        "max_rel_l2": 0.0035017797564331843
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999817726443447,
+        "max_rel_l2": 0.006039666578728931
+      },
+      "matched_block": {
+        "min_cos": 0.9936208627020264,
+        "max_rel_l2": 0.11310255971293742
+      },
+      "block_router_changed_positions": [
+        2
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999656074087437,
+        "max_rel_l2": 0.008465540887414162
+      }
+    },
+    {
+      "layer": 9,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8306973345943386,
+        "max_rel_l2": 0.5842719491936581
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999993421315265,
+        "max_rel_l2": 0.003632356425985262
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999991905752875,
+        "max_rel_l2": 0.004120534315242645
+      },
+      "matched_mixer": {
+        "min_cos": 0.999925112043842,
+        "max_rel_l2": 0.01224579001034263
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.354948563152267e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999928652033192,
+        "max_rel_l2": 0.0038522913307903295
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999831192789856,
+        "max_rel_l2": 0.005811994325559654
+      },
+      "matched_block": {
+        "min_cos": 0.9999617429537779,
+        "max_rel_l2": 0.00875289138748672
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999622954395111,
+        "max_rel_l2": 0.008686313359484922
+      }
+    },
+    {
+      "layer": 10,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8395887103552853,
+        "max_rel_l2": 0.5687309000858132
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999943145416619,
+        "max_rel_l2": 0.003381458230450591
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999998118864188,
+        "max_rel_l2": 0.007398458093694491
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999350883195188,
+        "max_rel_l2": 0.011671577245287883
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999978,
+        "max_rel_l2": 7.641158214751092e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999938231961807,
+        "max_rel_l2": 0.0035168118962843817
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999836239295542,
+        "max_rel_l2": 0.0057274009363669455
+      },
+      "matched_block": {
+        "min_cos": 0.9941526147977183,
+        "max_rel_l2": 0.10827504079546964
+      },
+      "block_router_changed_positions": [
+        3
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.999956698356114,
+        "max_rel_l2": 0.00932639470820371
+      }
+    },
+    {
+      "layer": 11,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.8501666989273633,
+        "max_rel_l2": 0.550993126376726
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999924729881237,
+        "max_rel_l2": 0.003884483779232776
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999995317582354,
+        "max_rel_l2": 0.006762757748835281
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998226711077293,
+        "max_rel_l2": 0.018869639070631394
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999991,
+        "max_rel_l2": 4.7397583002877386e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999936532783804,
+        "max_rel_l2": 0.003567470177159367
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999828154027482,
+        "max_rel_l2": 0.005872093955778025
+      },
+      "matched_block": {
+        "min_cos": 0.9999639684182233,
+        "max_rel_l2": 0.008506720371413815
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999643082061752,
+        "max_rel_l2": 0.008462160457546108
+      }
+    },
+    {
+      "layer": 12,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8547135918714033,
+        "max_rel_l2": 0.539320735129945
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999931793740762,
+        "max_rel_l2": 0.003707143679098249
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999838804557,
+        "max_rel_l2": 0.004094177593947638
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999152745312982,
+        "max_rel_l2": 0.013667970166736643
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999984,
+        "max_rel_l2": 6.119666365967863e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999933933188534,
+        "max_rel_l2": 0.0036350146002615304
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999716444118932,
+        "max_rel_l2": 0.007581469505901897
+      },
+      "matched_block": {
+        "min_cos": 0.9999577058861189,
+        "max_rel_l2": 0.009202570097163788
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999583171126143,
+        "max_rel_l2": 0.009131066542204554
+      }
+    },
+    {
+      "layer": 13,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8562526834102788,
+        "max_rel_l2": 0.536369512097877
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999932033447968,
+        "max_rel_l2": 0.0036885971244476332
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999460824892,
+        "max_rel_l2": 0.0032280770100931574
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999029640903774,
+        "max_rel_l2": 0.014112520977292075
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999996,
+        "max_rel_l2": 2.7738217008897535e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999929844019178,
+        "max_rel_l2": 0.0037461869099218083
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999686385290018,
+        "max_rel_l2": 0.007919739692173387
+      },
+      "matched_block": {
+        "min_cos": 0.9999629249462978,
+        "max_rel_l2": 0.008654434665537713
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.999962575109292,
+        "max_rel_l2": 0.00871296515529006
+      }
+    },
+    {
+      "layer": 14,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8589165026170875,
+        "max_rel_l2": 0.5308729197434952
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999926697310819,
+        "max_rel_l2": 0.0038300822925703007
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999737886172,
+        "max_rel_l2": 0.0024429167089865165
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999127692351371,
+        "max_rel_l2": 0.013238919251111996
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.695680659539795e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999926099173584,
+        "max_rel_l2": 0.0038477759820497027
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.999965096667168,
+        "max_rel_l2": 0.008737573808221325
+      },
+      "matched_block": {
+        "min_cos": 0.999962411267421,
+        "max_rel_l2": 0.008734666694482083
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999624515925987,
+        "max_rel_l2": 0.00873739548637071
+      }
+    },
+    {
+      "layer": 15,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.8678897191024202,
+        "max_rel_l2": 0.5147160788879523
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999935096841657,
+        "max_rel_l2": 0.0036146473607046098
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999997751899916,
+        "max_rel_l2": 0.003291164990235571
+      },
+      "matched_mixer": {
+        "min_cos": 0.999660942924723,
+        "max_rel_l2": 0.026158592032273963
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 4.156935783054346e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999932702220741,
+        "max_rel_l2": 0.00367935492804102
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999784030767458,
+        "max_rel_l2": 0.006572167334200572
+      },
+      "matched_block": {
+        "min_cos": 0.9999586314773672,
+        "max_rel_l2": 0.009107466907169149
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999585691815924,
+        "max_rel_l2": 0.009114580193835087
+      }
+    },
+    {
+      "layer": 16,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8505635933950545,
+        "max_rel_l2": 0.5407651196820971
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999927393587332,
+        "max_rel_l2": 0.0038111184510766444
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.99999951385071,
+        "max_rel_l2": 0.003957951561209777
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998697810658352,
+        "max_rel_l2": 0.016137693240376394
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 4.026637597956459e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.999992278145252,
+        "max_rel_l2": 0.003934657840912833
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999934002396584,
+        "max_rel_l2": 0.0036350346653798043
+      },
+      "matched_block": {
+        "min_cos": 0.999982013967142,
+        "max_rel_l2": 0.006000291215014776
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999819612473879,
+        "max_rel_l2": 0.006008311026822145
+      }
+    },
+    {
+      "layer": 17,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8566372358262069,
+        "max_rel_l2": 0.5303098058719722
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999918597840809,
+        "max_rel_l2": 0.004039250956902256
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999150474371,
+        "max_rel_l2": 0.0027340784160954906
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998971622080116,
+        "max_rel_l2": 0.014349307049324644
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999997,
+        "max_rel_l2": 2.697550333618441e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999926767167957,
+        "max_rel_l2": 0.003830145457527875
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999854988880514,
+        "max_rel_l2": 0.005387442087450929
+      },
+      "matched_block": {
+        "min_cos": 0.999695883246226,
+        "max_rel_l2": 0.0246762338213005
+      },
+      "block_router_changed_positions": [
+        0
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999724370336334,
+        "max_rel_l2": 0.007431704514674751
+      }
+    },
+    {
+      "layer": 18,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.865218796492359,
+        "max_rel_l2": 0.5142845982442489
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999932752882507,
+        "max_rel_l2": 0.003677655615910938
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999609817339,
+        "max_rel_l2": 0.0025758573545021477
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999145097831031,
+        "max_rel_l2": 0.013099371736890514
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.510837533987295e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999923368718016,
+        "max_rel_l2": 0.003924033963096439
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999806454411759,
+        "max_rel_l2": 0.006221937455421333
+      },
+      "matched_block": {
+        "min_cos": 0.9999745556467503,
+        "max_rel_l2": 0.007185941080263227
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999746557756094,
+        "max_rel_l2": 0.007148199239053306
+      }
+    },
+    {
+      "layer": 19,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.8688298721666059,
+        "max_rel_l2": 0.5072953689801705
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999927029417492,
+        "max_rel_l2": 0.0038208040710998605
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999998918020856,
+        "max_rel_l2": 0.0040812864992365635
+      },
+      "matched_mixer": {
+        "min_cos": 0.9995119663589485,
+        "max_rel_l2": 0.031238531767850564
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999983,
+        "max_rel_l2": 5.98802717372112e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999933072771529,
+        "max_rel_l2": 0.0036586609839778348
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999832312403142,
+        "max_rel_l2": 0.005801841420178875
+      },
+      "matched_block": {
+        "min_cos": 0.9908512924509651,
+        "max_rel_l2": 0.13519443569871933
+      },
+      "block_router_changed_positions": [
+        6
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999487828360999,
+        "max_rel_l2": 0.010127587369982819
+      }
+    },
+    {
+      "layer": 20,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8634690678653938,
+        "max_rel_l2": 0.5227114998393062
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999917052420282,
+        "max_rel_l2": 0.004126630293894293
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999958623684531,
+        "max_rel_l2": 0.005559977686916701
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998552966078981,
+        "max_rel_l2": 0.017023443919332793
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999992,
+        "max_rel_l2": 3.9849779762489333e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999931932608455,
+        "max_rel_l2": 0.00369221502600407
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999911495486744,
+        "max_rel_l2": 0.004208392361271188
+      },
+      "matched_block": {
+        "min_cos": 0.9999763248306925,
+        "max_rel_l2": 0.006904284002497383
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999765670562416,
+        "max_rel_l2": 0.006867961266920265
+      }
+    },
+    {
+      "layer": 21,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.8890456213968316,
+        "max_rel_l2": 0.4722479071653915
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999924130613252,
+        "max_rel_l2": 0.003936156115318449
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999993642101703,
+        "max_rel_l2": 0.0021244546288640828
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999084312707904,
+        "max_rel_l2": 0.01358466082608761
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999996,
+        "max_rel_l2": 2.529832467009086e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.999991771209239,
+        "max_rel_l2": 0.004059436452322785
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999932578357043,
+        "max_rel_l2": 0.003674737483073471
+      },
+      "matched_block": {
+        "min_cos": 0.9999850930865593,
+        "max_rel_l2": 0.005464715337390998
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999848480772671,
+        "max_rel_l2": 0.0055141613095172235
+      }
+    },
+    {
+      "layer": 22,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.893185891902289,
+        "max_rel_l2": 0.46354506871595225
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999931380026832,
+        "max_rel_l2": 0.0037601212440591643
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999998802583289,
+        "max_rel_l2": 0.0030024606192889025
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998951953162242,
+        "max_rel_l2": 0.014724460162446086
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.227362796765868e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999938884837739,
+        "max_rel_l2": 0.0035502372788240163
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999589969519045,
+        "max_rel_l2": 0.009124944626055754
+      },
+      "matched_block": {
+        "min_cos": 0.9999515534565087,
+        "max_rel_l2": 0.009988111431596357
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999525876759003,
+        "max_rel_l2": 0.009834826976697547
+      }
+    },
+    {
+      "layer": 23,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.894110184691745,
+        "max_rel_l2": 0.46133324980755813
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999992976676616,
+        "max_rel_l2": 0.003956698758615084
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999989031641887,
+        "max_rel_l2": 0.00414484808532958
+      },
+      "matched_mixer": {
+        "min_cos": 0.9996717548624108,
+        "max_rel_l2": 0.026271236038929644
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999992,
+        "max_rel_l2": 4.060882473849402e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999918022059497,
+        "max_rel_l2": 0.0040556273026166574
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999813959559222,
+        "max_rel_l2": 0.006101431553104249
+      },
+      "matched_block": {
+        "min_cos": 0.9999675449452551,
+        "max_rel_l2": 0.00836302647155312
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.999967676551837,
+        "max_rel_l2": 0.008328396119548545
+      }
+    },
+    {
+      "layer": 24,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9152870053337918,
+        "max_rel_l2": 0.41132207232714707
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999924817332371,
+        "max_rel_l2": 0.0039004284424794832
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999941832404,
+        "max_rel_l2": 0.0023282001034891564
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999002460895634,
+        "max_rel_l2": 0.014398769936298688
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999987,
+        "max_rel_l2": 6.730634447611515e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999932043341672,
+        "max_rel_l2": 0.003744196762971062
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999830800774923,
+        "max_rel_l2": 0.005817825722352292
+      },
+      "matched_block": {
+        "min_cos": 0.9948322879575089,
+        "max_rel_l2": 0.10153985095017842
+      },
+      "block_router_changed_positions": [
+        7
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999538022978858,
+        "max_rel_l2": 0.009901251236182705
+      }
+    },
+    {
+      "layer": 25,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9141545322925011,
+        "max_rel_l2": 0.4293012919266998
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999925878462428,
+        "max_rel_l2": 0.003852326854624427
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999992640763,
+        "max_rel_l2": 0.0026975861693316738
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999150630648667,
+        "max_rel_l2": 0.01307947775686887
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 4.5801336409032854e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999930262978627,
+        "max_rel_l2": 0.0037612427491110203
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999689958302872,
+        "max_rel_l2": 0.007902675881495637
+      },
+      "matched_block": {
+        "min_cos": 0.9999580330099183,
+        "max_rel_l2": 0.009369979415955031
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999586283460687,
+        "max_rel_l2": 0.009282221614213142
+      }
+    },
+    {
+      "layer": 26,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9217756201838785,
+        "max_rel_l2": 0.39847144263166423
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999992138698841,
+        "max_rel_l2": 0.004136655856441159
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999996999296287,
+        "max_rel_l2": 0.002266791753585431
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999076605583381,
+        "max_rel_l2": 0.013700875001903031
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.9078622528822654e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999925789523381,
+        "max_rel_l2": 0.003940695451110153
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999857569685815,
+        "max_rel_l2": 0.005337220056120877
+      },
+      "matched_block": {
+        "min_cos": 0.9999745649769007,
+        "max_rel_l2": 0.00723541165275799
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999750366696434,
+        "max_rel_l2": 0.0071688491551335455
+      }
+    },
+    {
+      "layer": 27,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.9255268334145242,
+        "max_rel_l2": 0.38819593369048955
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999910453688943,
+        "max_rel_l2": 0.004231931908265594
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999807641510696,
+        "max_rel_l2": 0.007681989014890339
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998177043595405,
+        "max_rel_l2": 0.01915021932393309
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999994,
+        "max_rel_l2": 3.162609077511844e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999935494344238,
+        "max_rel_l2": 0.0035925196686501597
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999871599301681,
+        "max_rel_l2": 0.005071391652626682
+      },
+      "matched_block": {
+        "min_cos": 0.9999736648433083,
+        "max_rel_l2": 0.0072689896509222805
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999738446454369,
+        "max_rel_l2": 0.007245463855154547
+      }
+    },
+    {
+      "layer": 28,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9046896047048927,
+        "max_rel_l2": 0.4289922542278771
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999927600490743,
+        "max_rel_l2": 0.003813069589991398
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999950318840869,
+        "max_rel_l2": 0.003261630277472993
+      },
+      "matched_mixer": {
+        "min_cos": 0.999903602827656,
+        "max_rel_l2": 0.014062806102089443
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999987,
+        "max_rel_l2": 6.376895344429317e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999933728032353,
+        "max_rel_l2": 0.0036597580377302342
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999866556067212,
+        "max_rel_l2": 0.005179200282996174
+      },
+      "matched_block": {
+        "min_cos": 0.9999742655660172,
+        "max_rel_l2": 0.007219114078285478
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999752084809399,
+        "max_rel_l2": 0.007083531445945834
+      }
+    },
+    {
+      "layer": 29,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9214011474660055,
+        "max_rel_l2": 0.3967105733063001
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999992638150015,
+        "max_rel_l2": 0.0038534952443173296
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999993321917,
+        "max_rel_l2": 0.0023737235461060006
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998940713762705,
+        "max_rel_l2": 0.014556461236365446
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.377708274494068e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999934621955098,
+        "max_rel_l2": 0.0036288932982339065
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.999969344999696,
+        "max_rel_l2": 0.007830208470197352
+      },
+      "matched_block": {
+        "min_cos": 0.9989263801951042,
+        "max_rel_l2": 0.046387055612448914
+      },
+      "block_router_changed_positions": [
+        2
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999549570209982,
+        "max_rel_l2": 0.009531584048166935
+      }
+    },
+    {
+      "layer": 30,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9163438934444683,
+        "max_rel_l2": 0.41192149289242136
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999921252559746,
+        "max_rel_l2": 0.003984036190714164
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999913554184807,
+        "max_rel_l2": 0.004557449182147433
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999087393522557,
+        "max_rel_l2": 0.013520130271040544
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999987,
+        "max_rel_l2": 5.130695248759393e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999935061153982,
+        "max_rel_l2": 0.0036212543625376925
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999864490300778,
+        "max_rel_l2": 0.005205950925897088
+      },
+      "matched_block": {
+        "min_cos": 0.9999645769217407,
+        "max_rel_l2": 0.00841702000505076
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999645788642477,
+        "max_rel_l2": 0.008422365575626927
+      }
+    },
+    {
+      "layer": 31,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.9174285074697438,
+        "max_rel_l2": 0.4084563871097681
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999903546860216,
+        "max_rel_l2": 0.0044048248018628165
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999996345101662,
+        "max_rel_l2": 0.005972372811497897
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998340507332484,
+        "max_rel_l2": 0.01830660717057595
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999996,
+        "max_rel_l2": 3.3895236069696845e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999936906727245,
+        "max_rel_l2": 0.0035705432851451955
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999892645413102,
+        "max_rel_l2": 0.004635482065601877
+      },
+      "matched_block": {
+        "min_cos": 0.9999550614645135,
+        "max_rel_l2": 0.00948236376539279
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999551277696865,
+        "max_rel_l2": 0.009473471558345837
+      }
+    },
+    {
+      "layer": 32,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9182431290874968,
+        "max_rel_l2": 0.40904101009247396
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999917715521113,
+        "max_rel_l2": 0.0040596740520177955
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999953063457575,
+        "max_rel_l2": 0.0034973322603358403
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998441555506994,
+        "max_rel_l2": 0.017744315951279666
+      },
+      "native_residual_identity": {
+        "min_cos": 0.999999999999999,
+        "max_rel_l2": 5.463860461959785e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999935902605868,
+        "max_rel_l2": 0.0035829092655268934
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.999986495651837,
+        "max_rel_l2": 0.005197059847005884
+      },
+      "matched_block": {
+        "min_cos": 0.9999679431016889,
+        "max_rel_l2": 0.008009511384041138
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999682225932106,
+        "max_rel_l2": 0.007972240843865334
+      }
+    },
+    {
+      "layer": 33,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9107741130149929,
+        "max_rel_l2": 0.425353827840604
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999907738317697,
+        "max_rel_l2": 0.004346414347271602
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999999978105302,
+        "max_rel_l2": 0.003193669178032704
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999301430315379,
+        "max_rel_l2": 0.011823949517325395
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999991,
+        "max_rel_l2": 4.160895713704558e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.999994064280519,
+        "max_rel_l2": 0.0034797503230753054
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999849333994008,
+        "max_rel_l2": 0.005489399691796983
+      },
+      "matched_block": {
+        "min_cos": 0.9994715319863748,
+        "max_rel_l2": 0.0325410501231125
+      },
+      "block_router_changed_positions": [
+        1
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999692764677681,
+        "max_rel_l2": 0.008005540112620042
+      }
+    },
+    {
+      "layer": 34,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9109856335661732,
+        "max_rel_l2": 0.43111316653538223
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.999992089490688,
+        "max_rel_l2": 0.0040183966123876575
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999976604116119,
+        "max_rel_l2": 0.0028759667289684383
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998993358396789,
+        "max_rel_l2": 0.014430783191645246
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999997,
+        "max_rel_l2": 2.3669794626287658e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999938976987239,
+        "max_rel_l2": 0.003502766026687296
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999643272416695,
+        "max_rel_l2": 0.008453186713416298
+      },
+      "matched_block": {
+        "min_cos": 0.9963327902636298,
+        "max_rel_l2": 0.08561455648465006
+      },
+      "block_router_changed_positions": [
+        7
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999546884502332,
+        "max_rel_l2": 0.009587299684329201
+      }
+    },
+    {
+      "layer": 35,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.9070523599887826,
+        "max_rel_l2": 0.43753690171310605
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999881654236278,
+        "max_rel_l2": 0.004870717734806821
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999985260413651,
+        "max_rel_l2": 0.005033003786542024
+      },
+      "matched_mixer": {
+        "min_cos": 0.9997615589058393,
+        "max_rel_l2": 0.021882792184428488
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999996,
+        "max_rel_l2": 2.6735182053923794e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.999993701690805,
+        "max_rel_l2": 0.003572652368499258
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999708013681027,
+        "max_rel_l2": 0.007642422343431891
+      },
+      "matched_block": {
+        "min_cos": 0.9999622089587082,
+        "max_rel_l2": 0.008725411908242867
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999631537571145,
+        "max_rel_l2": 0.008602325309534843
+      }
+    },
+    {
+      "layer": 36,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9078119954330403,
+        "max_rel_l2": 0.4359667519108371
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999933811301984,
+        "max_rel_l2": 0.003688005306559333
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.999999210172403,
+        "max_rel_l2": 0.0032178663855857927
+      },
+      "matched_mixer": {
+        "min_cos": 0.9999322547950095,
+        "max_rel_l2": 0.011723424211244985
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999986,
+        "max_rel_l2": 1.1417067054515278e-07
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999943524218444,
+        "max_rel_l2": 0.0033699222238559342
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999743402256058,
+        "max_rel_l2": 0.007180366819302769
+      },
+      "matched_block": {
+        "min_cos": 0.9976534113122955,
+        "max_rel_l2": 0.06860706058171367
+      },
+      "block_router_changed_positions": [
+        5
+      ],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999579166033519,
+        "max_rel_l2": 0.009585115225448441
+      }
+    },
+    {
+      "layer": 37,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9153157175133023,
+        "max_rel_l2": 0.42091567515489337
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999917076966371,
+        "max_rel_l2": 0.00408698483216127
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999970817569942,
+        "max_rel_l2": 0.002737122941855079
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998755663004205,
+        "max_rel_l2": 0.015795411205263312
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999991,
+        "max_rel_l2": 4.256954647835625e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999945366072953,
+        "max_rel_l2": 0.00330562720346533
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999517545611216,
+        "max_rel_l2": 0.009833241936484025
+      },
+      "matched_block": {
+        "min_cos": 0.999932397114862,
+        "max_rel_l2": 0.011955913487743558
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999369474255553,
+        "max_rel_l2": 0.011234383546055547
+      }
+    },
+    {
+      "layer": 38,
+      "mixer": "PackedGDN",
+      "free_input": {
+        "min_cos": 0.9289354782172583,
+        "max_rel_l2": 0.4047101576551029
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999935928857465,
+        "max_rel_l2": 0.0035905708929051504
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999974477254376,
+        "max_rel_l2": 0.002285977679512929
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998737112365256,
+        "max_rel_l2": 0.016017353787756514
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999993,
+        "max_rel_l2": 3.9334759902946856e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999951871556105,
+        "max_rel_l2": 0.0031167403732712184
+      },
+      "matched_router_set_changes": 0,
+      "matched_ffn_forced_routes": {
+        "min_cos": 0.9999531313632193,
+        "max_rel_l2": 0.009926157111440088
+      },
+      "matched_block": {
+        "min_cos": 0.9999460967553938,
+        "max_rel_l2": 0.010392691440876279
+      },
+      "block_router_changed_positions": [],
+      "matched_block_forced_routes": {
+        "min_cos": 0.9999455352430945,
+        "max_rel_l2": 0.010437789675237412
+      }
+    },
+    {
+      "layer": 39,
+      "mixer": "PackedQSA",
+      "free_input": {
+        "min_cos": 0.9357476242798616,
+        "max_rel_l2": 0.4102895828743749
+      },
+      "matched_hc_mix": {
+        "min_cos": 0.9999934150473062,
+        "max_rel_l2": 0.0037080984407310167
+      },
+      "matched_hc_inject": {
+        "min_cos": 0.9999961778687214,
+        "max_rel_l2": 0.0032261688438497546
+      },
+      "matched_mixer": {
+        "min_cos": 0.9998129482455737,
+        "max_rel_l2": 0.019374298372464998
+      },
+      "native_residual_identity": {
+        "min_cos": 0.9999999999999987,
+        "max_rel_l2": 6.317982907776873e-08
+      },
+      "matched_ffn_hc": {
+        "min_cos": 0.9999952342698546,
+        "max_rel_l2": 0.0030882690628814507
+      }
+    }
+  ]
+}

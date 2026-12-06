@@ -1,0 +1,90 @@
+--- /dev/null
++++ b/src/models/qwen4exp/decode/verify/gampo_layer_trace.hpp
+@@ -0,0 +1,33 @@
++#pragma once
++#include <cuda_runtime.h>
++#include <cstdio>
++#include <cstdlib>
++#include <vector>
++
++// Single-session, single-token diagnostic on the Qwen4-35B-A3B decode verifier.
++namespace gampo_trace {
++constexpr int N = 2048, HC = 4, L = 40;
++constexpr int width = 11 * N + 2 * HC + 2 * 8;
++constexpr int side = L * width;
++constexpr int count = side + 5 * N + HC;
++inline float* device = nullptr;
++inline bool init() {
++    if (!std::getenv("GAMPO_LAYER_TRACE") || device) return true;
++    return cudaMalloc(&device, count * sizeof(float)) == cudaSuccess;
++}
++inline bool tap(int offset, const void* src, int size, cudaStream_t stream) {
++    return !device || cudaMemcpyAsync(device + offset, src, size * sizeof(float),
++                                     cudaMemcpyDeviceToDevice, stream) == cudaSuccess;
++}
++inline bool emit(int t, int window, cudaStream_t stream) {
++    if (!device) return true;
++    if (t != 0 || window != 1) return false;
++    std::vector<float> row(count);
++    if (cudaMemcpyAsync(row.data(), device, count * sizeof(float), cudaMemcpyDeviceToHost, stream) != cudaSuccess ||
++        cudaStreamSynchronize(stream) != cudaSuccess) return false;
++    auto file = std::fopen(std::getenv("GAMPO_LAYER_TRACE"), "ab");
++    if (!file) return false;
++    const size_t written = std::fwrite(row.data(), sizeof(float), count, file);
++    return std::fclose(file) == 0 && written == count;
++}
++}
+--- a/src/models/qwen4exp/decode/verify/capture.cpp
++++ b/src/models/qwen4exp/decode/verify/capture.cpp
+@@ -3,2 +3,3 @@
+ #include "basalt/core/load_progress.hpp"
++#include "gampo_layer_trace.hpp"
+ #include "basalt/models/qwen4exp/decode/verify.hpp"
+@@ -43,2 +44,3 @@
+     cudaGraphExec_t& exec_t = ar_off_ ? exec_nr_[T] : exec_[T];
++    if (std::getenv("GAMPO_LAYER_TRACE") && (g_->n_embd != 2048 || g_->n_layers != 40 || !gampo_trace::init())) { err = "layer trace geometry/allocation"; return false; }
+     bool& stale_t = ar_off_ ? stale_nr_[T] : stale_[T];
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -1,2 +1,3 @@
+ #include "common.hpp"
++#include "gampo_layer_trace.hpp"
+ #include "record.hpp"
+@@ -104,2 +105,5 @@
+         }
++        if (T == 1 && (!gampo_trace::tap(gampo_trace::side, Rt(0), HC*N, cs) ||
++                       !gampo_trace::tap(gampo_trace::side+HC*N, v_.bo_, N, cs) ||
++                       !gampo_trace::tap(gampo_trace::side+(HC+1)*N, v_.inj2_, HC, cs))) return false;
+         PleWindowArgs pa;
+@@ -238,2 +242,6 @@
+     }
++    const int trace = int(l) * gampo_trace::width;
++    if (T == 1 && (!gampo_trace::tap(trace, Rt(0), HC*N, cs) ||
++                   !gampo_trace::tap(trace+4*N, v_.mixed_, N, cs) ||
++                   !gampo_trace::tap(trace+11*N, v_.inj_, HC, cs))) return false;
+     stamp(l, 1);
+@@ -291,2 +299,3 @@
+     if (ple_side && l == 0 && !ple_fork()) return false;   // after layer 0's middle: no mid chain before layer 1's join
++    if (T == 1 && !gampo_trace::tap(trace+5*N, v_.bo_, N, cs)) return false;
+     stamp(l, 16);
+@@ -345,2 +354,4 @@
+     }
++    if (T == 1 && (!gampo_trace::tap(trace+6*N, Rt(0), HC*N, cs) ||
++                   !gampo_trace::tap(trace+10*N, v_.mixed_, N, cs))) return false;
+     if (g.dense()) return dense_ffn(l, v);   // the feed-forward is a gated MLP: no router, experts or side branch
+@@ -406,2 +417,5 @@
+     }
++    if (T == 1 && (!gampo_trace::tap(trace+11*N+HC, v_.inj2_, HC, cs) ||
++                   !gampo_trace::tap(trace+11*N+2*HC, v_.ids_, K, cs) ||
++                   !gampo_trace::tap(trace+11*N+2*HC+K, v_.w_, K, cs))) return false;
+     if (dm) {   // the tiers, CUDA0's plan, the q8_1 rows and the rings in one launch
+--- a/src/models/qwen4exp/decode/verify/sampling.cpp
++++ b/src/models/qwen4exp/decode/verify/sampling.cpp
+@@ -2,2 +2,3 @@
+ #include "common.hpp"
++#include "gampo_layer_trace.hpp"
+ #include "expert_plan.hpp"
+@@ -168,2 +169,3 @@
+     if (head_screened_ && (!head_exact_again() || cudaStreamSynchronize(cs_) != cudaSuccess)) return false;
++    if (!gampo_trace::emit(t, last_t_, cs_)) return false;
+     return basalt::core::device_copy(host, head_logits_ + (size_t) t * (size_t) n_vocab_, (size_t) n_vocab_ * sizeof(float),

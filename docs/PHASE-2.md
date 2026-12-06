@@ -56,3 +56,33 @@ python tests/check_qwen4_loop.py --pack "$PACK" --sha256 "$BASE_SHA256" \
 ```
 
 The test executes the actual middle layers on every pass. It checks initial identity, changed outputs when each exit gate opens and the T=1 bypass with learned gates. The native incremental runtime, cache slots and speculative bridge require their own tests.
+
+## Replay a layer on the stock inputs
+
+Apply [the layer capture patch](../tests/native/stock-layer-trace.patch) to a separate checkout of the pinned Basalt revision and build its Linux executable. Select the peer-mode verifier and a single scoring session. Set `STOCK` to the matching committed fixture. The diagnostic first verifies all target and top-16 score rows against that fixture. Each of the eight native rows contains separate captures for all 40 layers.
+
+```bash
+capture=$(mktemp -d)
+GAMPO_LAYER_TRACE="$capture/layers.f32" python scripts/score_basalt.py \
+  --engine "$PROBE" --pack "$PACK" --output "$capture/probe.json" \
+  --tokens 9707,11,1917,0,40,1079,264,1296,13 \
+  -- --gpu-mode peer --expert-profile "$PROFILE"
+python tests/check_qwen4_layer_trace.py --pack "$PACK" --stock "$STOCK" \
+  --trace "$capture/layers.f32" --probe-scores "$capture/probe.json" \
+  --output "$capture/layers.json"
+```
+
+`min_cos` is the lowest cosine across the eight token positions. `max_rel_l2` is the largest L2 difference divided by the native row's L2 norm. The four residual streams are compared individually. The free-running residual includes all preceding layers. The matched-input measurements restart a sublayer from its actual native input. The forced-route FFN control also reuses the eight native expert IDs and their weights. The Engram comparison reconstructs the deferred layer-0 residual using Basalt's four injection gates before comparing the layer-1 update.
+
+### Matched-input guardrail on Randy
+
+| Eight forced targets | Deployed min cosine | Deployed max relative L2 | Official min cosine | Official max relative L2 |
+| --- | ---: | ---: | ---: | ---: |
+| GDN layer 0 output | 0.999955 | 0.009481 | 0.999955 | 0.009524 |
+| Engram layer 1 output, four streams | 0.999993 | 0.003773 | 0.999995 | 0.003856 |
+| QSA layer 3 output | 0.999917 | 0.012871 | 0.999912 | 0.013376 |
+| Four-stream attention HC mix, worst layer | 0.999988 | 0.004871 | 0.999685 | 0.027014 |
+
+Every mixer had cosine above 0.9995 on matched inputs. The FP32 Engram increment reproduced the native increment within relative L2 of 0.00000148 on the deployed pack and 0.00000219 on the official pack. On the official pack, reproducing E4M3 activation encoding in layer 0 reduced the HC mix error from 0.011711 to 0.000598.
+
+Routing amplified those local differences. On the native router inputs, top-eight expert membership agreed in all 312 comparable token-layer pairs per pack. Replaying whole blocks from the native residual changed membership in 12 pairs on the deployed pack and 18 on the official pack. In official layer 1, only position 6 changed experts. Substituting the stock choices and weights at the same trainer FFN input reduced that block's maximum relative L2 from 0.216422 to 0.024144. With all preceding errors carried forward, maximum stream relative L2 reached 0.585722 and 0.461906 respectively. These results attribute part of the observed score drift to activation precision and routing on this sequence. They give no indication of a misplaced Engram, GDN, QSA or HC operation here. [Deployed layer report](../tests/fixtures/qwen4_layers_4dbca9ce.json) · [Official layer report](../tests/fixtures/qwen4_layers_bf55f01d.json)
