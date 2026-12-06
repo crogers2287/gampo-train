@@ -17,3 +17,9 @@
 - **Tests run & result** — Four loader tests passed on fred and Randy. The live pack opened with 40 layers and 256 experts per layer. The reader located layer 0 expert 0 at byte 834,666,496 and all three FP32 scales matched the independently read trailer.
 - **Peak VRAM (GPU 0 / GPU 1)** — 0 / 0 bytes allocated by the host-only reader.
 - **Blockers / Next step** — Decode those blocks on Blackwell and compare the BF16 bits against Basalt.
+
+- **Commit / Step** — K1 shared-memory NVFP4 tile parity on Randy.
+- **What changed** — Added CPU and CUDA BF16 decode operators, a 16 × 64 shared-memory tile and a real-pack gate against Basalt's independent C reference. Pinned fixture coordinates, reference revision and output hashes are in docs/PHASE-1.md.
+- **Tests run & result** — CPU CTest passed, including 16,384 bit-exact FP32 comparisons. CPU and RTX 5060 Ti each matched all 3,145,728 BF16 weights of layer 0 expert 0. Empty and partial CUDA tiles passed. The 45,371,275,429-byte pack matched its published SHA-256 before and after.
+- **Peak VRAM (GPU 0 / GPU 1)** — RTX 5060 Ti PyTorch allocator peaked at 2,686,976 bytes allocated and 23,068,672 reserved. RTX 5070 had 98 MiB free and failed CUDA allocation before any comparison, with no measured test peak.
+- **Blockers / Next step** — Phase 1 remains open. Integrate K1 expert scales into fused forward and input/routing backward, then prove gradient parity. The 5070 needs free memory for its hardware gate.

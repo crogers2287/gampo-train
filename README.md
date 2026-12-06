@@ -8,8 +8,7 @@ engine serves, but with backward passes, so adapters and healing runs train agai
 - First target: [inclusionAI/Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) (BailingMoeV3, 8B total /
   1.3B active, 128 experts, top-8).
 - Tested on Windows with CUDA 13.2, MSVC 2022 and PyTorch 2.11 (cu128), on an RTX 4070 Ti SUPER.
-- Also compiled for RTX 50-series (sm_120) but not yet run on one.
-- Other systems are untested.
+- The Linux fork builds both shared libraries for sm_120. An RTX 5060 Ti reproduced the first real Qwen4 NVFP4 expert bit for bit. [Phase 1 measurements and reproduction](docs/PHASE-1.md#first-hardware-checkpoint)
 
 ## Goal
 
@@ -38,7 +37,7 @@ About 4.7 GB of that is fixed: the model with Q3 experts. Most of the rest scale
 | GPU family | arch | status |
 |---|---|---|
 | RTX 40 series | sm_89 | **supported, tested** |
-| RTX 50 series | sm_120 | compiled, not yet run |
+| RTX 50 series | sm_120 | Linux build and NVFP4 expert dequantization verified on RTX 5060 Ti |
 | RTX 30 series, A40 / A100 / A-series workstation | sm_80 / sm_86 | uses the same instructions; needs a build flag and testing (next release) |
 | H100 / H200 (rental) | sm_90, Linux | the V.1 kernels run on Hopper as written; needs the Linux build. Hopper-native kernels (wgmma/TMA) are a later speed-up |
 | DGX Spark / GB10 | sm_121, ARM Linux | should work once there is a Linux build; forks welcome |

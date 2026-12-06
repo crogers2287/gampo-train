@@ -1,12 +1,12 @@
-// csrc/torch_ext.cpp - Native PyTorch TORCH_LIBRARY extension binding strata_train_kernels.dll.
-// Compiled with host MSVC (cl.exe) against PyTorch's ATen/c10 headers (no nvcc / no Python.h required).
-// Load in Python via: torch.ops.load_library(".../strata_train_torch.dll")
-//
+// Host C++ bindings for the strata_train PyTorch operators.
 // Copyright (c) 2026 Strata contributors.
 #include "strata_train_api.h"
+#include "basalt_nvfp4.h"
 
 #include <ATen/ATen.h>
 #include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAGuard.h>
+#include <cmath>
 #include <torch/library.h>
 
 #include <stdexcept>
@@ -24,6 +24,34 @@ void check_rc(int rc, const char* op) {
 
 void* cur_stream(const at::Tensor& t) {
     return static_cast<void*>(c10::cuda::getCurrentCUDAStream(t.device().index()).stream());
+}
+
+at::Tensor op_basalt_nvfp4_decode(const at::Tensor& blocks, double projection_scale) {
+    using namespace strata::train;
+    TORCH_CHECK(blocks.scalar_type() == at::kByte && blocks.dim() >= 1 &&
+                blocks.size(-1) == nvfp4_block_bytes && blocks.is_contiguous(),
+                "expected contiguous uint8 NVFP4 blocks with last dimension 36");
+    const float scale = static_cast<float>(projection_scale);
+    TORCH_CHECK(std::isfinite(scale) && scale > 0, "expected a finite positive FP32 projection scale");
+    auto shape = blocks.sizes().vec();
+    shape.back() = nvfp4_block_values;
+    auto result = at::empty(shape, blocks.options().dtype(at::kBFloat16));
+    const auto count = blocks.numel() / nvfp4_block_bytes;
+    const auto* src = blocks.data_ptr<uint8_t>();
+    auto* out = result.data_ptr<at::BFloat16>();
+    if (blocks.is_cuda()) {
+        c10::cuda::CUDAGuard guard(blocks.device());
+        check_rc(strata_basalt_nvfp4_decode(src, count, scale, out, cur_stream(blocks)), "basalt_nvfp4_decode");
+    } else {
+        for (int64_t block = 0; block < count; ++block) {
+            for (int group = 0; group < 4; ++group) {
+                float values[16];
+                decode_nvfp4_group(src + block * nvfp4_block_bytes, group, scale, values);
+                for (int i = 0; i < 16; ++i) out[block * nvfp4_block_values + 16 * group + i] = values[i];
+            }
+        }
+    }
+    return result;
 }
 
 // K2 forward: returns (idx, w, scores_sel, counts, offsets, sorted_assign, inv_perm, tile_map)
@@ -485,6 +513,7 @@ void op_bf16_gemm_det(
 }  // namespace
 
 TORCH_LIBRARY(strata_train, m) {
+    m.def("basalt_nvfp4_decode(Tensor blocks, float projection_scale) -> Tensor");
     m.def("route_fwd(Tensor logits, Tensor expert_bias, int n_exp, int top_k, int n_group, int topk_group, "
           "float route_scale, int tile_bm) -> (Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor)");
     m.def("route_bwd(Tensor dw, Tensor idx, Tensor w, Tensor scores_sel, int n_exp, float route_scale) -> Tensor");
@@ -510,7 +539,12 @@ TORCH_LIBRARY(strata_train, m) {
     m.def("bf16_gemm_det(Tensor a, Tensor b, Tensor(a!) c, bool trans_b, bool accumulate) -> ()");
 }
 
+TORCH_LIBRARY_IMPL(strata_train, CPU, m) {
+    m.impl("basalt_nvfp4_decode", &op_basalt_nvfp4_decode);
+}
+
 TORCH_LIBRARY_IMPL(strata_train, CUDA, m) {
+    m.impl("basalt_nvfp4_decode", &op_basalt_nvfp4_decode);
     m.impl("route_fwd", &op_route_fwd);
     m.impl("route_bwd", &op_route_bwd);
     m.impl("moe_fwd", &op_moe_fwd);

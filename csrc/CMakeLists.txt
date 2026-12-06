@@ -67,6 +67,7 @@ find_package(CUDAToolkit REQUIRED)
 # Core CUDA kernels
 # ------------------------------------------------------------------------------------------------------------------
 set(KERNEL_SOURCES
+    basalt_nvfp4.cu
     routing_kernels.cu
     moe_kernels.cu
     moe_mmq_fwd.cu

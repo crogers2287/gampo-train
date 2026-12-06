@@ -32,6 +32,10 @@ enum StrataWeightFormat {
     STRATA_FMT_IQ3_S    = 4,  // GGUF block_iq3_s   (256 elems / 110 bytes)
 };
 
+// Decode count contiguous 36-byte Basalt NVFP4 blocks into count * 64 BF16s on the current device.
+STRATA_TRAIN_API int strata_basalt_nvfp4_decode(
+    const uint8_t* blocks, int64_t count, float projection_scale, void* output, void* stream);
+
 // Maximum number of sparse targets per token in K3 loss: 1 CE + 20 KD + 16 Anchor = 37.
 #define STRATA_LOSS_MAX_SPARSE 37
 #define STRATA_LOSS_MAX_KD     20

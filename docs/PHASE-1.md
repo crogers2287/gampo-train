@@ -4,15 +4,15 @@ Start with one independently decoded expert tile from the deployed pack. The fir
 
 ## Inspection baseline
 
-The trainer is at `b7f9534`, with Strata at `3604824` and its llama.cpp at `db1f382`. The upstream CPU math script passes on `fred`. Its current checks cover Ling routing, a frozen-expert gradient identity, tiled loss math, and Python imports. The existing CMake file links Torch through Windows import libraries, the Python loader looks for a DLL, and the existing CPU dequantization test uses ggml as its reference. [Trainer source](https://github.com/tyoung515-svg/InsanelyBiased-Strata-Trainer/tree/b7f953405993f471f21040c16ad948ecd36d88bf)
+The trainer is at `b7f9534`, with Strata at `3604824` and its llama.cpp at `db1f382`. The upstream CPU math script passes on `fred`. Its current checks cover Ling routing, a frozen-expert gradient identity, tiled loss math, and Python imports. The upstream CMake file links Torch through Windows import libraries, the Python loader looks for a DLL, and the existing CPU dequantization test uses ggml as its reference. [Trainer source](https://github.com/tyoung515-svg/InsanelyBiased-Strata-Trainer/tree/b7f953405993f471f21040c16ad948ecd36d88bf)
 
 Randy has CUDA 13.2 at `/usr/local/cuda-13.2`. Its physical GPU 2 is a 5060 Ti with 16,311 MiB and GPU 1 is a 5070 with 12,227 MiB. Both report compute capability 12.0. Set the visible devices by UUID, in that order, to give the trainer logical GPUs 0 and 1. Randy's other two devices are 3090s. The symmetric profile needs a separate hardware run when a second 16 GB 5060 Ti is available.
 
-The reference engine is on Randy at `~/basalt-q4/source`, revision `4dbca9ce`. Its pack is `/mnt/fred-storage/models/Qwen4-35B-A3B-nvfp4-basalt/Qwen4-35B-A3B-NVFP4.basalt`. A read of the header and index confirmed v2, 16 sections and 45,371,275,429 bytes. The adjacent `SHA256SUMS` supplies the expected digest. A full-file checksum is still due. [Pack manifest](https://huggingface.co/kaushikvira/Qwen4-35B-A3B-nvfp4-basalt/blob/main/SHA256SUMS)
+The reference engine is on Randy at `~/basalt-q4/source`, revision `4dbca9ce`. Its pack is `/mnt/fred-storage/models/Qwen4-35B-A3B-nvfp4-basalt/Qwen4-35B-A3B-NVFP4.basalt`. A read of the header and index confirmed v2, 16 sections and 45,371,275,429 bytes. The adjacent `SHA256SUMS` supplies the expected digest. The local SSD copy matched the published SHA-256 before and after the hardware checkpoint (`48b940416767872aa20e604afdbbb42eab41c8ad4381d96a36045d8ebc98410a`). [Pack manifest](https://huggingface.co/kaushikvira/Qwen4-35B-A3B-nvfp4-basalt/blob/main/SHA256SUMS)
 
 | Pack observation | Implementation consequence |
 | --- | --- |
-| `experts.layout` v6 describes 256 blobs per layer, each with separate FP32 gate, up and down scales in its trailer. Basalt decodes a 16-value group with a UE4M3 scale. The low nibbles give elements 0–7 and the high nibbles give elements 8–15. | Validate the three projections independently, including the last expert in the last layer. Use Basalt's CPU row decoder for the unscaled values and apply the matching projection trailer before BF16 rounding. [CPU reference](https://github.com/jesdga95/basalt/blob/4dbca9ce/src/kernels/cpu/ggml/ggml_quants.c#L1525) |
+| `experts.layout` v6 describes 256 blobs per layer, each with separate FP32 gate, up and down scales in its trailer. Basalt decodes a 16-value group with a UE4M3 scale. The low nibbles give elements 0–7 and the high nibbles give elements 8–15. | Validate the three projections independently, including the last expert in the last layer. Use Basalt's CPU row decoder for the micro-block-scaled values and apply the matching projection trailer before BF16 rounding. [CPU reference](https://github.com/jesdga95/basalt/blob/4dbca9ce/src/kernels/cpu/ggml/ggml_quants.c#L1525) |
 | `dense.index` is v3. Sampled attention and shared-expert tensors in `meta.tensors` are Q6_K. The head and PLE table are Q8_0. | Resolve each tensor's backing storage and encoding from the indices. Keep the 21,760,487,424-byte PLE tensor host-mapped and gather only the required rows. |
 | Basalt's `hc8` stores signed int8 codes with FP16 scales per 32 columns. | Give HC8 its own decoder. Validate the requested per-row `dense_i8` and E4M3 `hc_fp8` variants against independently identified fixtures for those formats. |
 | The pack specifies 256 experts, 8 selections and normalized weights. The engine uses softmax with a lower-index tie break. | Compare expert IDs, normalized weights and gradients against the pinned Qwen4 route. |
@@ -28,3 +28,26 @@ The reference implementation defines the container, the HC8 table and the router
 5. **Run K4 and record the hardware verdict.** Require bit-exact dequantization and fixed-order repeatability, zero cross-document gradient leakage, and absolute loss deviation below `1e-4` nats per scored token. Declare dtype-specific tolerances for tensor and gradient tests before running them. Check router gradients and isolated four-stream gate and loop-overlay equations against FP64 finite differences. Repeat model-level gates once the Phase 2 and Phase 3 modules exist. Run Phase 1 unit and kernel parity gates for both hardware profiles and record device UUIDs, toolchain, pack digest and measured peak allocation per device. Use the symmetric 20/20 split for budgeting. On the mixed profile assign layers 12–27 to logical GPU 1 and the prelude, coda, optimizer and tiled loss to logical GPU 0. Measure against each card's actual available memory. Full model placement and end-to-end memory qualification occur in Phase 2.
 
 Phase 2 starts after both hardware runs and all Phase 1 unit and parity gates pass. A profile configuration check can be completed before hardware becomes available and recorded separately from its hardware verdict.
+
+## First hardware checkpoint
+
+On Randy, CUDA 13.2.86 and PyTorch 2.14.0+cu130 built and loaded both libraries with MMQ enabled. The CUDA library contains sm_120 cubins. The 5060 Ti ran the K1 shared-memory tile decoder over layer 0, expert 0 of the published pack. The CPU and GPU each matched a fresh build of Basalt's C reference at revision `4dbca9ceb6e9578f4a7b2d20bc2d9c5a25036694`. The comparison reads the reference bytes independently, applies the gate/up/down FP32 trailer and compares all 16 BF16 bits after round-to-nearest-even.
+
+| Projection | First tile (16 rows × 64) | Whole projection | First tile BF16 SHA-256 |
+| --- | --- | --- | --- |
+| Gate | 0 / 1,024 mismatches | 0 / 1,048,576 | `ce3a8d828960d228222053fad7e75093ff0a80b8c4379c394c4c7d77f6c78fe7` |
+| Up | 0 / 1,024 | 0 / 1,048,576 | `2ce8b6ef0f52dbc8ffede084ed0a324987a822ebea1cee186eaec30e6a2aac72` |
+| Down | 0 / 1,024 | 0 / 1,048,576 | `871956af4a3c026ab920a5c171d6e6de1f00b42d3d9ebd0a4e30dffaa630ccc3` |
+
+The 5060 Ti peaked at 2,686,976 allocated bytes and 23,068,672 reserved bytes in PyTorch's CUDA allocator. Those figures exclude the CUDA context and other processes. The 5070 had 98 MiB free and returned `CUDA_ERROR_OUT_OF_MEMORY` before its first tile launch. Its hardware verdict is pending.
+
+To reproduce on Randy from the built checkout, use the command below. The test compiles the reference in a temporary directory. It stages only the selected expert's weights. The reader opens the pack read-only.
+
+```bash
+CUDA_VISIBLE_DEVICES=GPU-2400080e-509f-71da-cf64-eb3c690ce9c7 OMP_NUM_THREADS=2 \
+  ~/vllm-q4/venv/bin/python tests/check_basalt_tile.py \
+  --pack /mnt/model-ssd/qwen4-35b-a3b-nvfp4-basalt/Qwen4-35B-A3B-NVFP4.basalt \
+  --basalt-source ~/basalt-q4/source --whole-expert
+```
+
+Remaining Phase 1 work includes integrating the tile decoder into fused MoE forward and input/routing backward, expanding the loader beyond routed experts, and passing the Qwen4 K2–K4 and hardware-profile gates. See [STEER.md](../STEER.md) for the phase boundary.

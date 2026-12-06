@@ -5,6 +5,7 @@
 // Copyright (c) 2023-2026 The ggml authors.
 // Copyright (c) 2026 Strata contributors.
 #include "gguf_dequant.cuh"
+#include "basalt_nvfp4.h"
 
 #include <cmath>
 #include <cstdint>
@@ -35,7 +36,7 @@ extern "C" ggml_fp16_t ggml_fp32_to_fp16(float f) {
     return (ggml_fp16_t) (sign | ((uint32_t) exp << 10) | (mant >> 13));
 }
 
-extern "C" float ggml_table_f32_f16[1 << 16] = {};
+extern "C" { float ggml_table_f32_f16[1 << 16] = {}; }
 
 extern "C" void ggml_abort(const char* file, int line, const char* fmt, ...) {
     std::fprintf(stderr, "ggml_abort at %s:%d: %s\n", file, line, fmt);
@@ -112,12 +113,39 @@ bool check_format(const char* name, int K, const uint32_t* lut, RefFn ref_fn, st
     return ok;
 }
 
+// Cover all E2M1 codes, every UE4M3 scale byte and signed-zero results.
+// The pinned ggml reference takes seven-bit scales. Basalt masks the high bit.
+bool check_nvfp4() {
+    static_assert(sizeof(block_nvfp4) == strata::train::nvfp4_block_bytes);
+    block_nvfp4 block{};
+    for (int j = 0; j < 32; ++j) block.qs[j] = uint8_t(((15 - j % 16) << 4) | (j % 16));
+    for (int code = 0; code < 256; ++code) {
+        for (int g = 0; g < 4; ++g) block.d[g] = uint8_t(code + g);
+        auto reference_block = block;
+        for (auto& d : reference_block.d) d &= 127;
+        float reference[64];
+        dequantize_row_nvfp4(&reference_block, reference, 64);
+        const float projection_scale = 0.003174531f;
+        for (auto& v : reference) v *= projection_scale;
+        for (int group = 0; group < 4; ++group) {
+            float actual[16];
+            strata::train::decode_nvfp4_group(reinterpret_cast<const uint8_t*>(&block), group, projection_scale, actual);
+            if (std::memcmp(actual, reference + group * 16, sizeof(actual)) != 0) {
+                std::fprintf(stderr, "NVFP4 bit mismatch: scale case %d group %d\n", code, group);
+                return false;
+            }
+        }
+    }
+    std::puts("[PASS] Basalt NVFP4 micro-blocks: 16,384 FP32 values bit-exact");
+    return true;
+}
+
 }  // namespace
 
 int main() {
     init_fp16_table();
     std::mt19937 rng(20261206);
-    bool ok = true;
+    bool ok = check_nvfp4();
     for (int K : {512, 1536}) {
         ok &= check_format<STRATA_FMT_Q8_0>("Q8_0", K, nullptr,
             [](const void* x, float* y, int64_t k) { dequantize_row_q8_0((const block_q8_0*) x, y, k); }, rng);
