@@ -179,3 +179,9 @@
 - **Tests run & result** — The Linux sm_120 binary built. The T=2 zero gate matched all eight stock targets exactly. With a nonzero exit gate the largest trainer/serving difference was 0.183392 nats. This fails the comparison; Phase 2 remains open. [First run](tests/fixtures/qwen4_native_loop_asymmetric_initial.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — Peak device-wide readings over the comparison were 14,826 / 10,299 MiB at 500 ms sampling intervals.
 - **Next step / Blockers** — Compare the two L27 residuals and the merged overlay output on the same inputs to locate the first discrepancy. Defer rollouts until the active-overlay verifier passes.
+
+- **Commit / Step** — Compare the two middle visits and the merged residual on Randy.
+- **What changed** — Captured all 4 × 2,048 FP32 residual values at each of eight token positions from an incremental verifier and from independent document sweeps. Both used the official pack and the same saved 0.15-gate overlay.
+- **Tests run & result** — The largest row-relative L2 differences were 4.72e-9 on the first L27 exit, 3.82e-9 on the second and 7.23e-8 after the overlay. The largest absolute difference at the coda input was 9.54e-7. The separate 0.183392-nat score disagreement remains open. [Per-row results and capture digests](tests/fixtures/qwen4_native_loop_boundaries_asymmetric.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — This residual capture did not sample device memory.
+- **Next step / Blockers** — Compare the coda and head using the exact saved incremental residual as input to the headless verifier.
