@@ -40,6 +40,7 @@ About 4.7 GB of that is fixed: the model with Q3 experts. Most of the rest scale
 | RTX 40 series | sm_89 | **supported, tested** |
 | RTX 50 series | sm_120 | compiled, not yet run |
 | RTX 30 series, A40 / A100 / A-series workstation | sm_80 / sm_86 | uses the same instructions; needs a build flag and testing (next release) |
+| H100 / H200 (rental) | sm_90, Linux | the V.1 kernels run on Hopper as written; needs the Linux build. Hopper-native kernels (wgmma/TMA) are a later speed-up |
 | DGX Spark / GB10 | sm_121, ARM Linux | should work once there is a Linux build; forks welcome |
 | V100, T4, RTX 20 series | sm_70 / sm_75 | no BF16 tensor cores: needs an FP16 tensor-core path (planned) |
 | P40, P100, GTX 10 series | sm_60 / sm_61 | no tensor cores: needs an int8 (dp4a) / FP32 path (planned). The P40's 24 GB and fast int8 make it a good target. |
@@ -136,8 +137,11 @@ redesigned loop (V3) under the same matched-control rules.
 2. **Older server cards.**
    - An FP16 tensor-core path (V100, T4, RTX 20).
    - An int8 dp4a / FP32 path (P40, P100).
-3. **More platforms.** A Linux build, then ARM Linux (DGX Spark / GB10).
-4. **More models** beyond Ling-3.0-tiny, starting with other MoE models served by Strata.
+3. **More platforms.** A Linux build (which also unlocks rented H100/H200s), then ARM Linux (DGX Spark / GB10). Later:
+   Hopper-native kernels for rentals.
+4. **More models** beyond Ling-3.0-tiny: kernels for any expert size and count, starting with other MoE models
+   served by Strata. On big rented cards, 3-bit experts leave room for larger models, bigger batches, or two matched
+   runs side by side.
 5. **More training methods.** LoRA and partial unfreezing on the attention and shared experts, anchored to the stock
    model, under the same matched-control rules.
 6. **Planner UI.** Choose a model, card, quant and method, and see the VRAM and time estimate before running. It will
