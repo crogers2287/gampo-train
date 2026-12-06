@@ -7,6 +7,7 @@ from .basalt_loader import BasaltExperts
 from .basalt_pin import file_sha256, verify_engine
 from .qwen4_rollouts import (
     completion,
+    encode_prompt,
     pack_tokenizer,
     rollout_context,
     rollout_engine,
@@ -56,9 +57,9 @@ def score_arm(
     *,
     adapter=False,
 ):
-    verify_engine(engine, role="stock" if role == "stock" else "loop")
+    verify_engine(engine, role="matched" if adapter else "stock" if role == "stock" else "loop")
     tok = pack_tokenizer(pack, Path(profile_path).parents[2])
-    encoded = [tok.encode(t["prompt"]) for _, t in tasks]
+    encoded = [encode_prompt(tok, t) for _, t in tasks]
     cap = decoding["max_new_tokens"]
     room = rollout_context(max(map(len, encoded)), cap)
     journal = folder / (role + ".jsonl")

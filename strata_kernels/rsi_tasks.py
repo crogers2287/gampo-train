@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 CHECK_FIELDS = {
+    "lcb_python": ("source",),
     "python_stdio": ("cases",),
     "python_integer_expression": ("cases",),
     "json_value": ("expected",),
@@ -56,7 +57,7 @@ def task_record(row):
         raise ValueError("empty task identity or prompt")
     if "cases" in out and (not isinstance(out["cases"], list) or not out["cases"]):
         raise ValueError("no verifier cases")
-    for k in ("stop", "response_format", "function_name", "output_comparison"):
+    for k in ("stop", "response_format", "function_name", "output_comparison", "chat"):
         if k in row:
             out[k] = row[k]
     return out

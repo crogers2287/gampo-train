@@ -170,7 +170,9 @@ class Qwen4Model(nn.Module):
             return checkpoint(apply, x, use_reentrant=False, preserve_rng_state=False)
         return apply(x)
 
-    def hidden(self, ids, lengths, passes=1):
+    def hidden(self, ids, lengths, passes=1, *, single_pass_adapter=False):
+        if single_pass_adapter and (passes != 1 or self.overlay is None):
+            raise ValueError("matched control requires a single pass and an overlay")
         if passes not in (1, 2, 3) or (passes > 1 and self.overlay is None):
             raise ValueError("extra passes require a loop overlay")
         ids = np.asarray(ids)
@@ -189,7 +191,7 @@ class Qwen4Model(nn.Module):
             if self.overlay and (self.overlay.first, self.overlay.last) != (12, 27):
                 raise ValueError("the native Qwen4 loop covers layers 12 through 27")
             documents = np.split(ids, np.cumsum(lengths)[:-1])
-            return torch.cat([self._native_document(doc, passes) for doc in documents])
+            return torch.cat([self._native_document(doc, passes, single_pass_adapter) for doc in documents])
         device = self.layers[0]
         emb = self.pack.weight("token_embd.weight").decode(ids, device=device, dtype=torch.bfloat16)
         streams = emb[:, None].expand(-1, 4, -1)
@@ -204,11 +206,13 @@ class Qwen4Model(nn.Module):
                 streams = self._layer(layer, streams, lengths)
             if step > 1:
                 streams = self.overlay(previous.to(streams.device), streams, step)
+        if single_pass_adapter:
+            streams = self.overlay(streams, streams, 2)
         for layer in range(last + 1, 40):
             streams = self._layer(layer, streams, lengths)
         return self._output_mix(streams)
 
-    def _native_document(self, ids, passes):
+    def _native_document(self, ids, passes, single_pass_adapter=False):
         def sweep(injection=None, at=None, record=False):
             return native_sweep(self.pack, self.native_engine, self.expert_profile, self.profile,
                                 ids, injection=injection, at=at, record_replay=record)
@@ -229,11 +233,11 @@ class Qwen4Model(nn.Module):
             return NativeState.apply(native.to(replay.device), replay.float())
 
         residual, head = sweep()
-        if passes == 1:
+        if passes == 1 and not single_pass_adapter:
             return head.to(self.head_device)
         residual = residual.to(self.layers[27])
-        for step in range(2, passes + 1):
-            candidate = visit(residual, 12, 28).to(residual.device)
+        for step in range(2, 3 if single_pass_adapter else passes + 1):
+            candidate = residual if single_pass_adapter else visit(residual, 12, 28).to(residual.device)
             slot = step - 2
             residual = refine_native(residual, candidate, self.overlay.down[slot], self.overlay.up[slot],
                                      self.overlay.step[slot], self.overlay.exit_gate[slot])
@@ -245,8 +249,8 @@ class Qwen4Model(nn.Module):
         gate = F.linear(F.silu(F.linear(z, down) / 4), up).sigmoid()
         return (z * gate).view(-1, 4, 2048).mean(1)
 
-    def forward(self, ids, lengths, labels, *, passes=1, anchor=None, token_logprobs=False):
-        hidden = self.hidden(ids, lengths, passes)
+    def forward(self, ids, lengths, labels, *, passes=1, anchor=None, token_logprobs=False, single_pass_adapter=False):
+        hidden = self.hidden(ids, lengths, passes, single_pass_adapter=single_pass_adapter)
         return fused_lm_head_loss(
             hidden,
             self.head,

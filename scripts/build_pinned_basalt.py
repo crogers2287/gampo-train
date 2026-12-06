@@ -44,7 +44,7 @@ def main():
         origin = str(Path(origin).resolve())
     run("git", "-C", source, "fetch", "--no-tags", "--depth=1", origin, lock["build_revision"])
     run("git", "-C", source, "checkout", "--detach", lock["build_revision"])
-    for role in ("stock", "loop"):
+    for role in ("stock", "loop", "matched"):
         cfg = [
             "cmake",
             "-S",
@@ -65,6 +65,11 @@ def main():
                     f"-DGAMPO_LOOP_LIBRARY={library}",
                 ]
             )
+        if role == "matched":
+            extra = NATIVE / lock["matched_patch"]
+            if file_sha256(extra) != lock["matched_patch_sha256"]:
+                p.error("the matched adapter patch differs from its lock")
+            run("git", "-C", source, "apply", extra)
         run(*cfg)
         run("cmake", "--build", build, "--target", "basalt")
         binary = output / f"{role}-basalt"
@@ -73,8 +78,10 @@ def main():
             revision=lock["build_revision"],
             role=role,
             sha256=file_sha256(binary),
-            patch_sha256=lock["patch_sha256"] if role == "loop" else None,
+            patch_sha256=lock["patch_sha256"] if role in ("loop", "matched") else None,
         )
+        if role == "matched":
+            stamp["matched_patch_sha256"] = lock["matched_patch_sha256"]
         binary.with_name(binary.name + ".build.json").write_text(
             json.dumps(stamp, indent=2) + "\n"
         )

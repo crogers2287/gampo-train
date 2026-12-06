@@ -17,17 +17,20 @@ def verify_engine(path, *, role="loop"):
     path = Path(path).resolve(strict=True)
     lock = json.loads(LOCK.read_text())
     digest = file_sha256(path)
-    if any(digest == rig[role] for rig in lock["qualified_binaries"].values()):
+    if any(digest == rig.get(role) for rig in lock["qualified_binaries"].values()):
         return digest
     receipt = path.with_name(path.name + ".build.json")
     if receipt.is_file():
         stamp = json.loads(receipt.read_text())
-        if stamp == dict(
+        expected = dict(
             revision=lock["build_revision"],
             role=role,
             sha256=digest,
-            patch_sha256=lock["patch_sha256"] if role == "loop" else None,
-        ):
+            patch_sha256=lock["patch_sha256"] if role in ("loop", "matched") else None,
+        )
+        if role == "matched":
+            expected["matched_patch_sha256"] = lock["matched_patch_sha256"]
+        if role in ("stock", "loop", "matched") and stamp == expected:
             return digest
     raise ValueError(
         f"{path} has no matching {role} build for locked Basalt {lock['build_revision']}"

@@ -1,6 +1,7 @@
 """Linux stdio judge. Each case runs in a fresh syscall-filtered Python worker."""
 
 import ctypes
+from decimal import Decimal, InvalidOperation
 import errno
 import importlib
 import io
@@ -87,13 +88,13 @@ def _restrict():
 
 
 def _worker(ready_fd):
-    code, stdin = json.load(sys.stdin)
+    code, stdin, output_cap = json.load(sys.stdin)
     for name in _MODULES:
         importlib.import_module(name)
     sys.stdin = io.TextIOWrapper(io.BytesIO(stdin.encode("utf-8")), encoding="utf-8")
     resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
     resource.setrlimit(resource.RLIMIT_AS, (256 << 20, 256 << 20))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (_OUTPUT_CAP, _OUTPUT_CAP))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (output_cap, output_cap))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_NOFILE, (8, 8))
     _restrict()
@@ -102,7 +103,31 @@ def _worker(ready_fd):
     exec(compile(code, "<solution>", "exec"), {"__name__": "__main__"})
 
 
-def run_cases(code, cases):
+def output_matches(actual, expected, comparison):
+    if comparison == "lines":
+        return actual.splitlines() == expected.splitlines()
+    if comparison == "json":
+        try:
+            return json.loads(actual) == json.loads(expected)
+        except (ValueError, RecursionError):
+            return False
+    if comparison != "lcb":
+        raise ValueError("unknown output comparison")
+    got = [line.strip() for line in actual.strip().split("\n")]
+    want = [line.strip() for line in expected.strip().split("\n")]
+    if len(got) != len(want):
+        return False
+    for left, right in zip(got, want):
+        if left != right:
+            try:
+                if list(map(Decimal, left.split())) != list(map(Decimal, right.split())):
+                    return False
+            except InvalidOperation:
+                return False
+    return True
+
+
+def run_cases(code, cases, *, comparison="lines"):
     if not cases or any(
         not isinstance(c, dict)
         or not isinstance(c.get("stdin"), str)
@@ -113,8 +138,7 @@ def run_cases(code, cases):
     if not code.strip() or len(code.encode()) > 65536:
         return False
     for case in cases:
-        if len(case["stdout"].encode()) >= _OUTPUT_CAP:
-            raise ValueError("expected output exceeds the judge limit")
+        output_cap = max(_OUTPUT_CAP, 2 * len(case["stdout"].encode()) + 4096)
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as output:
             # Only the one current input goes to the worker. Expected values
             # remain in the parent for the final stdout comparison.
@@ -132,7 +156,7 @@ def run_cases(code, cases):
                     os.close(write_fd)
                     write_fd = -1
                     try:
-                        proc.communicate(json.dumps([code, case["stdin"]]).encode(), timeout=5)
+                        proc.communicate(json.dumps([code, case["stdin"], output_cap]).encode(), timeout=5)
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait()
@@ -141,11 +165,11 @@ def run_cases(code, cases):
                     if proc.returncode:
                         return False
                 output.seek(0)
-                result = output.read(_OUTPUT_CAP)
-                if len(result) >= _OUTPUT_CAP:
+                result = output.read(output_cap)
+                if len(result) >= output_cap:
                     return False
                 try:
-                    if result.decode("utf-8").splitlines() != case["stdout"].splitlines():
+                    if not output_matches(result.decode("utf-8"), case["stdout"], comparison):
                         return False
                 except UnicodeDecodeError:
                     return False

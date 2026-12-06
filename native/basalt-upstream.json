@@ -39,5 +39,7 @@
       "loop": "c30ce94c57d1c336be3b66c610aade0635a1282eba313fb2f9a336a94e5d7fde",
       "stock": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
     }
-  }
+  },
+  "matched_patch": "basalt-matched-adapter-a8c99e07.patch",
+  "matched_patch_sha256": "d9cf406a9c5bce9cfd43ad56382a956efe5c44f033d720d8cf88032e20a9eeea"
 }

@@ -307,3 +307,9 @@
 - **Tests run & result** — 22 Python tests and 3 subtests, 6 Rust tests and CPU dequant CTest passed. The full dry-run promoted one fixture, then rejected a canary regression and retained the identical active digest. Separate restart-failure and incomplete-comparison checks passed. A clean CUDA 13.2 rebuild produced both pinned engine binaries and provenance receipts.
 - **Peak VRAM (GPU 0 / GPU 1)** — Dry-run used CPU only. Live readiness probes returned ready for both Randy engines and tenspeed Qwen. The timer remains uninstalled.
 - **Next step / Blockers** — Freeze the LiveCodeBench v6 Hard split and validate a genuine single-pass matched adapter before training and scoring the three arms.
+
+- **Commit / Step** — Phase 5 split, real matched adapter, sandboxed judging and preregistered comparison.
+- **What changed** — Froze 200 training and 150 held-out LiveCodeBench v6 Hard tasks from six verified shards, 24 canaries, the 2M-token supervised budget and paired GRPO protocol. The matched native engine executes one pass and reports zero extra middle verifier stages. [Protocol and commands](docs/PHASE-5.md)
+- **Tests run & result** — 27 Python tests and 3 subtests passed. On Randy, the first matched supervised update had gradient norm 0.04281 and the first four matched behavior scores differed from K3 by at most 1.61e-6 nats. The accepted-solution corpus rebuilt with identical SHA-256. Real stock generation started on tenspeed.
+- **Peak VRAM (GPU 0 / GPU 1)** — Device-wide samplers are attached to the matched smoke and stock evaluation. Completed per-arm measurements will accompany the ledger.
+- **Next step / Blockers** — Complete matched hardware validation, the paired warm-up and reward updates, then judge all locked samples.

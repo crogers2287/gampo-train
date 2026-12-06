@@ -19,13 +19,22 @@ def pack_tokenizer(pack, basalt_source):
     return module.Tokenizer.from_metadata(pack.metadata)
 
 
+def encode_prompt(tokenizer, task):
+    if not task.get("chat"):
+        return tokenizer.encode(task["prompt"])
+    # Pinned Basalt qwen4_golden.json, one user turn, reasoning effort off.
+    prefix = "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n<|im_start|>user\n"
+    suffix = "<|im_end|>\n<|im_start|>assistant\n<think></think>"
+    return tokenizer.encode(prefix, parse_special=True) + tokenizer.encode(task["prompt"]) + tokenizer.encode(suffix, parse_special=True)
+
+
 def rollout_context(prompt_tokens, max_new_tokens):
     # The pinned Basalt serve admission check reserves eight positions after the reply.
     return max(256, prompt_tokens + max_new_tokens + 8)
 
 
 @contextmanager
-def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2):
+def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2, single_pass_adapter=False):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
@@ -57,6 +66,10 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
         "--expert-profile",
         str(expert_profile),
     ]
+    if single_pass_adapter:
+        if passes != 1 or overlay is None:
+            raise ValueError("single-pass adapter requires a T=1 overlay")
+        flags.append("--single-pass-adapter")
     if overlay is not None:
         flags.extend(["--loop-overlay", str(overlay), "--loop-passes", str(passes)])
     elif passes != 1:
@@ -151,6 +164,9 @@ def _integer(node, x):
 
 def verify(task, text):
     kind = task["verifier_type"]
+    if kind == "lcb_python":
+        from eval.lcb_hard import judge
+        return judge(task, text)
     if kind == "repo_patch":
         from .repo_verifier import run_patch
         return run_patch(task, text)

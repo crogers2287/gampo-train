@@ -16,7 +16,7 @@ from .basalt_loader import BasaltExperts
 from .basalt_pin import verify_engine
 from .qwen4_model import Qwen4Model
 from .qwen4_overlay import LoopOverlay
-from .qwen4_rollouts import completion, pack_tokenizer, rollout_context, rollout_engine, sample, verify
+from .qwen4_rollouts import completion, encode_prompt, pack_tokenizer, rollout_context, rollout_engine, sample, verify
 
 
 def sft_examples(path, tokenizer, context):
@@ -35,7 +35,7 @@ def sft_examples(path, tokenizer, context):
                 prompt = []
                 response = tokenizer.encode(row["text"])
             else:
-                prompt = tokenizer.encode(row["prompt"])
+                prompt = encode_prompt(tokenizer, row)
                 response = tokenizer.encode(row["response"])
             ids = prompt + response
             labels = [-100] * max(0, len(prompt) - 1) + ids[max(len(prompt), 1) :]
@@ -87,7 +87,7 @@ class Optimizer:
         return norm
 
 
-def objective(model, ids, labels, beta, *, old=None, advantage=None):
+def objective(model, ids, labels, beta, *, old=None, advantage=None, single_pass_adapter=False):
     labels = torch.tensor(labels, device=model.head_device)
     positions = (labels >= 0).nonzero().flatten()
     if not len(positions):
@@ -95,7 +95,8 @@ def objective(model, ids, labels, beta, *, old=None, advantage=None):
     with torch.no_grad():
         stock = model.hidden(ids, [len(ids)], passes=1)
         anchor = native_anchor(model.pack, stock, positions)
-    scores, _, kl = model(ids, [len(ids)], labels, passes=2, token_logprobs=True, anchor=anchor)
+    scores, _, kl = model(ids, [len(ids)], labels, passes=1 if single_pass_adapter else 2,
+                          token_logprobs=True, anchor=anchor, single_pass_adapter=single_pass_adapter)
     selected = scores[positions]
     anchor_mean = kl / len(selected)
     drift = None
@@ -136,7 +137,7 @@ def train_sft(model, tokenizer, optimizer, args, config, context, accum, log):
             break
         rows = []
         for ids, labels, count in batch:
-            loss, row = objective(model, ids, labels, recipe["anchor_kl_beta"])
+            loss, row = objective(model, ids, labels, recipe["anchor_kl_beta"], single_pass_adapter=args.single_pass_adapter)
             (loss * (count / used)).backward()
             rows.append(row)
         norm = optimizer.step()
@@ -167,7 +168,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
     with open(args.rlvr_data, encoding="utf-8") as f, TemporaryDirectory(dir=args.run_dir) as tmp:
         for line in islice((s for s in f if s.strip()), limit):
             task = json.loads(line)
-            prompt = tokenizer.encode(task["prompt"])
+            prompt = encode_prompt(tokenizer, task)
             count = min(cap, context - len(prompt))
             if not prompt or count < 1:
                 raise ValueError("RLVR prompt leaves no room for a completion")
@@ -183,6 +184,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
                 snapshot,
                 rollout_context(len(prompt), count),
                 args.run_dir / "rollouts.log",
+                passes=1 if args.single_pass_adapter else 2, single_pass_adapter=args.single_pass_adapter,
             ) as engine:
                 for i in range(group):
                     seed = args.seed + group * steps + i
@@ -210,7 +212,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
             for item, a in zip(records, adv):
                 ids = prompt + item["tokens"]
                 labels = [-100] * (len(prompt) - 1) + item["tokens"]
-                loss, row = objective(model, ids[:-1], labels, beta, old=item["old_logprobs"], advantage=a)
+                loss, row = objective(model, ids[:-1], labels, beta, old=item["old_logprobs"], advantage=a, single_pass_adapter=args.single_pass_adapter)
                 (loss * ((1 - mix) / group)).backward()
                 item.update(advantage=a, metrics=row)
             policy_anchor_norm = (
@@ -227,7 +229,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
                     example = next(replay, None)
                 if example is None:
                     raise ValueError("replay corpus contains no next-token targets")
-                loss, replay_row = objective(model, *example, beta)
+                loss, replay_row = objective(model, *example, beta, single_pass_adapter=args.single_pass_adapter)
                 (mix * loss).backward()
             norm = optimizer.step()
             steps += 1
@@ -250,6 +252,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--single-pass-adapter", action="store_true")
     parser.add_argument("--mode", choices=("sft", "rlvr"), required=True)
     for name in ("config", "run-dir", "out-overlay"):
         parser.add_argument("--" + name, type=Path, required=True)
@@ -301,8 +304,8 @@ def main(argv=None):
         )
         model = Qwen4Model(pack, profile=args.hw_profile, overlay=overlay, config=hardware_file)
         verify_engine(model.native_engine)
-        if args.mode == "rlvr" and Path(args.loop_engine).resolve() != model.native_engine:
-            verify_engine(args.loop_engine)
+        if args.mode == "rlvr":
+            verify_engine(args.loop_engine, role="matched" if args.single_pass_adapter else "loop")
         tokenizer = pack_tokenizer(pack, args.basalt_source or model.expert_profile.parents[2])
         recipe = config["stage1_sft_warmup" if args.mode == "sft" else "stage2_nightly_rlvr"]
         if (
