@@ -4,8 +4,8 @@ import sys
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kernels._ext import ops
-from kernels.routing import qwen4_route_and_pack
+from strata_kernels._ext import ops
+from strata_kernels.routing import qwen4_route_and_pack
 
 
 def main():

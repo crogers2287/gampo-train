@@ -9,8 +9,8 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kernels.basalt_loader import BasaltExperts, load_q8_head
-from kernels.loss import fused_lm_head_loss
+from strata_kernels.basalt_loader import BasaltExperts, load_q8_head
+from strata_kernels.loss import fused_lm_head_loss
 from check_basalt_tile import build_reference
 
 

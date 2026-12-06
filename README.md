@@ -86,7 +86,7 @@ cmake -S csrc -B csrc/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DPython3_EXECUTABLE="$(command -v python)"
 cmake --build csrc/build -j 6
 ctest --test-dir csrc/build --output-on-failure
-python -c 'from kernels._ext import ops; print(ops().route_fwd)'
+python -c 'from strata_kernels._ext import ops; print(ops().route_fwd)'
 ```
 
 The libraries are `csrc/build/bin/libstrata_train_kernels.so` and `libstrata_train_torch.so`.

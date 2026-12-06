@@ -12,8 +12,8 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kernels._ext import ops
-from kernels.basalt_loader import BasaltExperts
+from strata_kernels._ext import ops
+from strata_kernels.basalt_loader import BasaltExperts
 
 
 # Independent coordinates for the pack identified in docs/PHASE-1.md.

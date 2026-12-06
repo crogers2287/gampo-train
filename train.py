@@ -61,7 +61,7 @@ def chunk_loss(m, h, labels, kd, s, e):
 def pack_loss(m, ids, labels, kd, seg, grad=True, chunk=1024, zero_msg=False, T=None,
               loss_kernel="ref", deterministic=False, anchor=None):
     if loss_kernel == "fused":
-        from kernels.loss import fused_pack_loss
+        from strata_kernels.loss import fused_pack_loss
         return fused_pack_loss(m, ids, labels, kd, seg, grad=grad, zero_msg=zero_msg, T=T,
                                anchor=anchor, deterministic=deterministic)
     ctx = M.Ctx(seg, "cuda")

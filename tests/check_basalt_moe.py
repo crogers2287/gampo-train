@@ -9,8 +9,8 @@ import torch
 import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kernels.basalt_loader import BasaltExperts
-from kernels.moe import fused_moe_experts, pack_basalt_experts
+from strata_kernels.basalt_loader import BasaltExperts
+from strata_kernels.moe import fused_moe_experts, pack_basalt_experts
 from check_basalt_tile import build_reference, reference_bits
 
 

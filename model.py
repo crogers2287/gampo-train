@@ -201,7 +201,7 @@ class MoE(nn.Module):
         if _EXPERTS is not None:
             e = _EXPERTS[il]
             if "gate_raw" in e:                  # native GGUF blocks (Q8_0 / Q6_K / IQ3_XXS / IQ3_S)
-                from kernels.moe import pack_gguf_experts
+                from strata_kernels.moe import pack_gguf_experts
                 self.is_native_gguf = True
                 self.experts_pack = pack_gguf_experts(e, device="cuda")
                 self.gu_q = self.experts_pack.w_gate   # alias for frozen-base probe compatibility
@@ -248,13 +248,13 @@ class MoE(nn.Module):
 
     def _get_experts_pack(self):
         if self.experts_pack is None:
-            from kernels.moe import pack_int8_experts
+            from strata_kernels.moe import pack_int8_experts
             self.experts_pack = pack_int8_experts(self.gu_q, self.gu_s, self.dn_q, self.dn_s)
         return self.experts_pack
 
     def forward(self, x, logit_delta=None):
         if MoE.kernel_mode == "fused" or self.is_native_gguf:
-            from kernels.moe import fused_moe_forward
+            from strata_kernels.moe import fused_moe_forward
             y = fused_moe_forward(
                 x,
                 self.router,
@@ -426,7 +426,7 @@ class LingLoop(nn.Module):
         if experts and str(experts).lower().endswith(".gguf"):
             if moe_kernel != "fused":
                 raise ValueError("Native .gguf experts require --moe-kernel fused")
-            from kernels.gguf_loader import load_gguf_routed_experts
+            from strata_kernels.gguf_loader import load_gguf_routed_experts
             _EXPERTS = load_gguf_routed_experts(experts, N_LAYERS)
         else:
             _EXPERTS = torch.load(experts, weights_only=False) if experts else None

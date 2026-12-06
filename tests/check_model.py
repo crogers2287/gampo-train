@@ -96,7 +96,7 @@ def main():
     c3 = Ctx([256], dev)
     h = m.hidden(ids3, c3, T=2, grad=True)
     if a.loss_kernel == "fused":
-        from kernels.loss import fused_lm_head_loss
+        from strata_kernels.loss import fused_lm_head_loss
         labels3 = torch.full((ids3.shape[1],), -100, dtype=torch.long, device=dev)
         labels3[:-1] = ids3[0, 1:]
         ce3, _ = fused_lm_head_loss(h[0], m.lm_head, labels3, deterministic=a.deterministic)

@@ -19,10 +19,10 @@ sys.path.insert(0, str(ROOT))
 import model as M
 import train as T_mod
 from data import packs, collate
-from kernels import _ext
-from kernels.routing import fused_route_and_pack
-from kernels.moe import fused_moe_experts, mmq_moe_forward_eval, pack_gguf_experts
-from kernels.gguf_loader import load_gguf_routed_experts
+from strata_kernels import _ext
+from strata_kernels.routing import fused_route_and_pack
+from strata_kernels.moe import fused_moe_experts, mmq_moe_forward_eval, pack_gguf_experts
+from strata_kernels.gguf_loader import load_gguf_routed_experts
 
 
 def bench_arm(arm: str, moe_kernel: str, loss_kernel: str, deterministic: bool,

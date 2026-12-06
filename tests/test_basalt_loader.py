@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kernels.basalt_loader import BasaltExperts
+from strata_kernels.basalt_loader import BasaltExperts
 
 
 ALIGN = 2 << 20

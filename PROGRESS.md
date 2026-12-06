@@ -65,3 +65,9 @@
 - **Tests run & result** — CPU CTest passed all int8 and E4M3FN codes at four scales. On Randy, sampled dense, HC, head and IQ4_NL Engram rows matched independent reads bit for bit. Full-head K3 selected log probabilities differed by at most 1.26e-6, Anchor KL by 1.99e-6 and hidden gradients by 0.00244 relative L2.
 - **Peak VRAM (GPU 0 / GPU 1)** — 1,084,626,944 bytes allocated and 1,105,199,104 reserved on Randy’s 5060 Ti. GPU 1 unused for this test.
 - **Next step / Blockers** — Verify the Qwen4 sequence mixers and gated residual derivatives with document boundaries.
+
+- **Commit / Step** — Resolve the Python package-name collision with Hugging Face Kernels.
+- **What changed** — Moved trainer bindings to `strata_kernels` and updated the trainer, tests and documented imports. Qwen4 Transformers and flash-linear-attention can now import their own `kernels` dependency in the same interpreter.
+- **Tests run & result** — Loaded the Strata CUDA op, Hugging Face Device, Qwen4ExpTextAttention and FLA’s gated-delta operator together on Randy. Four loader checks and all CPU math tests passed. The release ledger build passed on fred.
+- **Peak VRAM (GPU 0 / GPU 1)** — No tensor workload measured in this import and CPU regression check.
+- **Next step / Blockers** — Exercise the imported mixers on real packed Qwen4 weights.

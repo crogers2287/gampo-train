@@ -227,11 +227,11 @@ def test_k3_loss_math():
 
 def test_python_imports():
     """Verify the kernels modules import cleanly on CPU without initializing CUDA."""
-    import kernels  # noqa: F401
-    import kernels.routing  # noqa: F401
-    import kernels.moe  # noqa: F401
-    import kernels.loss  # noqa: F401
-    import kernels.gguf_loader  # noqa: F401
+    import strata_kernels  # noqa: F401
+    import strata_kernels.routing  # noqa: F401
+    import strata_kernels.moe  # noqa: F401
+    import strata_kernels.loss  # noqa: F401
+    import strata_kernels.gguf_loader  # noqa: F401
     print("[PASS] kernels package imports cleanly without touching CUDA")
 
 

@@ -25,11 +25,11 @@ sys.path.insert(0, str(ROOT))
 import model as M
 import train as T_mod
 from data import packs, collate
-from kernels import _ext
-from kernels.routing import fused_route_and_pack
-from kernels.moe import fused_moe_experts, pack_int8_experts, pack_gguf_experts, mmq_moe_forward_eval
-from kernels.loss import fused_lm_head_loss
-from kernels.gguf_loader import load_gguf_routed_experts, dequantize_gguf_expert_ref
+from strata_kernels import _ext
+from strata_kernels.routing import fused_route_and_pack
+from strata_kernels.moe import fused_moe_experts, pack_int8_experts, pack_gguf_experts, mmq_moe_forward_eval
+from strata_kernels.loss import fused_lm_head_loss
+from strata_kernels.gguf_loader import load_gguf_routed_experts, dequantize_gguf_expert_ref
 
 LAYERS = (1, 11, 23)
 
