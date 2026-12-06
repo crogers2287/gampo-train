@@ -6,7 +6,7 @@ After=network.target
 Type=oneshot
 User=root
 WorkingDirectory=/opt/basalt-strata-rsi
-ExecStart=/usr/bin/python3 /opt/basalt-strata-rsi/scripts/rsi_orchestrator.py --config /opt/basalt-strata-rsi/configs/rsi_config.yaml --hw-profile 5060ti_16gb_plus_5070_12gb
+ExecStart=/usr/bin/python3 /opt/basalt-strata-rsi/scripts/rsi_orchestrator.py --config /opt/basalt-strata-rsi/basalt_strata_rsi_handoff/configs/rsi_config.yaml --hw-profile 5060ti_16gb_plus_5070_12gb
 # Guarantee Basalt restarts even if the orchestrator fails or times out
 ExecStopPost=/bin/systemctl start basalt.service
 TimeoutStartSec=10800

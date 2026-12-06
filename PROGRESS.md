@@ -301,3 +301,9 @@
 - **Tests run & result** — SFT gradient norm 0.03916. The second reward group passed one of four generated answers, produced a finite total gradient norm of 0.02395, and matched behavior log probabilities within 1.91e-6 nats. Both updated standalone BF16 files saved and reloaded exactly on the immutable official pack.
 - **Peak VRAM (GPU 0 / GPU 1)** — 12,925 / 13,906 MiB on tenspeed during SFT and RLVR. Randy's corresponding short-run peaks were 14,848 / 10,349 MiB and full-length backward peaks were 14,918 / 10,603 MiB.
 - **Next step / Blockers** — Begin Phase 4 curation, matched scoring, atomic promotion and fail-rollback dry-runs. The timer is uninstalled on both rigs.
+
+- **Commit / Step** — Phase 4 nightly promotion and rollback gate.
+- **What changed** — Verified daily curation and replay, native paired evaluation, Rust coding ledger, isolated repository checks, serialized atomic publication and restart recovery. Details in [PHASE-4.md](docs/PHASE-4.md).
+- **Tests run & result** — 22 Python tests and 3 subtests, 6 Rust tests and CPU dequant CTest passed. The full dry-run promoted one fixture, then rejected a canary regression and retained the identical active digest. Separate restart-failure and incomplete-comparison checks passed. A clean CUDA 13.2 rebuild produced both pinned engine binaries and provenance receipts.
+- **Peak VRAM (GPU 0 / GPU 1)** — Dry-run used CPU only. Live readiness probes returned ready for both Randy engines and tenspeed Qwen. The timer remains uninstalled.
+- **Next step / Blockers** — Freeze the LiveCodeBench v6 Hard split and validate a genuine single-pass matched adapter before training and scoring the three arms.

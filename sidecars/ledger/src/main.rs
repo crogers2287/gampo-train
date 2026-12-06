@@ -16,6 +16,7 @@
 //!  * Same LR across different designs is noted: a control with an untuned LR made the loop look 0.014 better.
 
 mod model;
+mod coding;
 
 use model::*;
 use std::path::PathBuf;
@@ -43,6 +44,10 @@ fn main() -> ExitCode {
     let Some(cmd) = pos.first().cloned() else { print_help(); return ExitCode::from(2); };
     let rest: Vec<String> = pos[1..].to_vec();
     match cmd.as_str() {
+        "coding" if rest.len() == 1 => match coding::report(&rest[0]) {
+            Ok(value) => { println!("{}", value); ExitCode::SUCCESS }
+            Err(error) => { eprintln!("invalid coding comparison: {error}"); ExitCode::from(2) }
+        },
         "runs" | "report" => {
             let roots: Vec<PathBuf> = if rest.is_empty() { vec![PathBuf::from("runs")] } else { rest.iter().map(PathBuf::from).collect() };
             let runs = load_roots(&roots);

@@ -151,10 +151,30 @@ def _integer(node, x):
 
 def verify(task, text):
     kind = task["verifier_type"]
+    if kind == "repo_patch":
+        from .repo_verifier import run_patch
+        return run_patch(task, text)
     if kind == "python_stdio":
         from .python_verifier import run_cases
 
         return run_cases(text, task["cases"])
+    if kind == "exact_text":
+        return text.strip() == task["expected"]
+    if kind == "json_schema":
+        import jsonschema
+        schema = task["schema"]
+        def external_ref(v):
+            if isinstance(v, dict):
+                return any(k in ("$ref", "$dynamicRef") and not str(x).startswith("#") or external_ref(x) for k,x in v.items())
+            return isinstance(v,list) and any(external_ref(x) for x in v)
+        if external_ref(schema):
+            raise ValueError("external schema reference in task")
+        jsonschema.Draft202012Validator.check_schema(schema)
+        try:
+            value = json.loads(text)
+        except (ValueError, RecursionError):
+            return False
+        return jsonschema.Draft202012Validator(schema).is_valid(value)
     if kind == "json_value":
         if "expected" not in task:
             raise ValueError("JSON task needs an expected value")

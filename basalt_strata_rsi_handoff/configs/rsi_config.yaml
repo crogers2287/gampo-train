@@ -9,6 +9,9 @@ paths:
   replay_anchor: "/var/lib/basalt-rsi/replay_anchor.jsonl"
   holdout_suite: "/var/lib/basalt-rsi/eval/hidden_holdout.jsonl"
   canary_suite: "/var/lib/basalt-rsi/eval/canary.jsonl"
+  loop_engine: "/opt/basalt-strata-rsi/native/qualified/loop-basalt"
+  stock_engine: "/opt/basalt-strata-rsi/native/qualified/stock-basalt"
+  expert_profile: "/opt/basalt-strata-rsi/native/qualified/source/data/profiles/qwen4exp-40x256.prof"
   ledger_bin: "./sidecars/ledger/target/release/ledger"
   runs_dir: "/var/lib/basalt-rsi/runs"
 
