@@ -39,7 +39,7 @@ On Randy, CUDA 13.2.86 and PyTorch 2.14.0+cu130 built and loaded both libraries 
 | Up | 0 / 1,024 | 0 / 1,048,576 | `2ce8b6ef0f52dbc8ffede084ed0a324987a822ebea1cee186eaec30e6a2aac72` |
 | Down | 0 / 1,024 | 0 / 1,048,576 | `871956af4a3c026ab920a5c171d6e6de1f00b42d3d9ebd0a4e30dffaa630ccc3` |
 
-The 5060 Ti peaked at 2,686,976 allocated bytes and 23,068,672 reserved bytes in PyTorch's CUDA allocator. Those figures exclude the CUDA context and other processes. The 5070 had 98 MiB free and returned `CUDA_ERROR_OUT_OF_MEMORY` before its first tile launch. Its hardware verdict is pending.
+The 5060 Ti peaked at 2,686,976 allocated bytes and 23,068,672 reserved bytes in PyTorch's CUDA allocator. Those figures exclude the CUDA context and other processes. The initial 5070 run had 98 MiB free. After unloading the resident Qwen4 model, the RTX 5070 matched all three complete projections with the same allocator peaks. The resident model returned to ready state afterward.
 
 To reproduce on Randy from the built checkout, use the command below. The test compiles the reference in a temporary directory. It stages only the selected expert's weights. The reader opens the pack read-only.
 

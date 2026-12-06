@@ -29,3 +29,9 @@
 - **Tests run & result** — Confirmed the guide matches the attachment and the existing checkout starts at the recorded K1 tile checkpoint.
 - **Peak VRAM (GPU 0 / GPU 1)** — No GPU allocation in this step.
 - **Next step / Blockers** — Clear the pending 5070 gate, then test the fused expert forward and backward paths.
+
+- **Commit / Step** — Close the 5070 NVFP4 decode gate.
+- **What changed** — Unloaded only the idle Qwen4 model on Randy via llama-swap, ran the hardware test, then reloaded the model and verified ready state.
+- **Tests run & result** — On the RTX 5070, tests/check_basalt_tile.py --whole-expert matched Basalt on all 3,145,728 BF16 values, with the same gate, up and down hashes as the 5060 Ti.
+- **Peak VRAM (GPU 0 / GPU 1)** — No new GPU 0 allocations. GPU 1 peaked at 2,686,976 allocated and 23,068,672 reserved bytes in PyTorch.
+- **Next step / Blockers** — Test fused MoE forward, input gradient and routing-weight gradient on the real pack.
