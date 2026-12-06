@@ -7,11 +7,15 @@ from types import SimpleNamespace
 
 import torch
 
-from strata_kernels.qwen4_rollouts import completion, sample, verify
+from strata_kernels.qwen4_rollouts import completion, rollout_context, sample, verify
 from strata_kernels.qwen4_training import Optimizer, advantages, policy_loss, sft_examples
 
 
 class TrainingControls(unittest.TestCase):
+    def test_long_rollout_admission(self):
+        self.assertEqual(rollout_context(151, 2048), 2207)
+        self.assertEqual(rollout_context(8, 8), 256)
+
     def test_group_advantages_and_clipped_policy_gradient(self):
         a = advantages([1, 0, 0, 1])
         torch.testing.assert_close(torch.tensor(a), torch.tensor([1.0, -1.0, -1.0, 1.0]))

@@ -19,6 +19,11 @@ def pack_tokenizer(pack, basalt_source):
     return module.Tokenizer.from_metadata(pack.metadata)
 
 
+def rollout_context(prompt_tokens, max_new_tokens):
+    # The pinned Basalt serve admission check reserves eight positions after the reply.
+    return max(256, prompt_tokens + max_new_tokens + 8)
+
+
 @contextmanager
 def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2):
     env = os.environ.copy()

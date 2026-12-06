@@ -6,10 +6,6 @@
     "tag": "v0.7.0",
     "revision": "bf55f01d0fcaa512f683524e24eaae744f4209d8"
   },
-  "evaluation_pr": {
-    "number": 1356,
-    "head": "2108fe7fb0bcc55c331d3d9baec112431b4b282c"
-  },
   "reviewed_prs": {
     "1161": "ecb51af3855689338516ceeb2944c1bc69c49d16",
     "1219": "cd0f4b9b628916f52b8460f92456ee3448bd9ad2",
@@ -25,6 +21,23 @@
     "1627": "94716cc459fbb937a276c8454fd4819fa7c874d0",
     "1641": "782f901071726a45fb98f0f38f5e2477d55f0db7",
     "1642": "74eb605e273398d8a43c7035e3b8e51ef0f30a9e",
-    "1669": "a76e2d939bb52fd7bc86ce9c97fb1f4414dbf942"
+    "1669": "a76e2d939bb52fd7bc86ce9c97fb1f4414dbf942",
+    "1356": "2108fe7fb0bcc55c331d3d9baec112431b4b282c"
+  },
+  "patch": "basalt-qwen4-a8c99e07.patch",
+  "patch_sha256": "b3257eacdd98da79f1aeaad81f5818dfd23053de1618695f6065dbe224ba29f0",
+  "excluded_prs": [
+    1356,
+    1468
+  ],
+  "qualified_binaries": {
+    "5060ti_16gb_plus_5070_12gb": {
+      "loop": "ed6e7fc9eb7c48f67aa74e17a822141e7566e17d896f62cb71207d3e03934a7d",
+      "stock": "da68aa0d8420845e63ffcca216e7391d50698d2845289f2db4b95946021677c1"
+    },
+    "dual_5060ti_16gb": {
+      "loop": "c30ce94c57d1c336be3b66c610aade0635a1282eba313fb2f9a336a94e5d7fde",
+      "stock": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+    }
   }
 }

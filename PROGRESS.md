@@ -283,3 +283,9 @@
 - **Tests run & result** — On Randy the second four-answer group had one verified pass and three failures, policy-plus-anchor gradient norm 0.02134, and worst behavior-score difference 1.69e-6 nats. The candidate saved and reloaded exactly. On the symmetric rig, loss fell at all four updates to 6.395014 and both drafters reproduced the verifier's tokens. All 36 warmed responses matched. Release/main/PR #1468 ran at 79.28 / 79.08 / 79.07 tokens/s. The PR increased startup time.
 - **Peak VRAM (GPU 0 / GPU 1)** — Randy training reached 14,848 / 10,349 MiB. The complete symmetric parity and benchmark window reached 15,308 / 13,621 MiB.
 - **Next step / Blockers** — Repeat the supervised and verifier-reward checkpoint smoke on the symmetric rig. The nightly and held-out gates remain open.
+
+- **Commit / Step** — Lock training to Basalt `a8c99e072946458da9744423202cb2d3795cefa9` and exercise production-length rollout admission.
+- **What changed** — The build helper fetches the exact commit, verifies the trainer patch digest, and records each output hash. Training checks the native and rollout executables against the lock. PR #1356 and PR #1468 are excluded. The memory probe uses four sampled coding trajectories and checkpointed backward on a real trajectory.
+- **Tests run & result** — The exact checkout accepted the patch, an unqualified executable was rejected, 19 trainer tests and three subtests passed, and CPU CTest passed. A first 2,048-token request exposed Basalt's eight-position admission reserve. After fixing it in the trainer and probe, Randy generated real 2,048-token continuations.
+- **Peak VRAM (GPU 0 / GPU 1)** — The first admission attempt reached 13,908 / 9,259 MiB. Longer backward measurements are recorded separately when complete.
+- **Next step / Blockers** — Collect the length-dependent device-wide peaks and the second rig's reward-checkpoint evidence before Phase 4.

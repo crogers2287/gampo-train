@@ -1,5 +1,7 @@
 # Basalt upstream qualification
 
+Training is locked to upstream commit `a8c99e072946458da9744423202cb2d3795cefa9` plus the trainer’s recorded patch. The stock control uses the same upstream commit. PRs #1356 and #1468 are excluded. Both qualified hardware binaries are recorded by SHA-256. For a fresh build, use `python scripts/build_pinned_basalt.py BUILD_DIRECTORY --source LOCAL_BASALT_REPO`. The builder checks out the revision into an empty directory and writes a receipt for each executable.
+
 Run the read-only check from the trainer checkout. It compares the pinned build to the current Basalt default branch, reports the latest release and lists relevant open PR heads. With `--check` it exits nonzero if source or build inputs have changed, the histories have diverged, or the file comparison is truncated.
 
 ```bash

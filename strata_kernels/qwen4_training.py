@@ -13,9 +13,10 @@ import yaml
 
 from .basalt_head import native_anchor
 from .basalt_loader import BasaltExperts
+from .basalt_pin import verify_engine
 from .qwen4_model import Qwen4Model
 from .qwen4_overlay import LoopOverlay
-from .qwen4_rollouts import completion, pack_tokenizer, rollout_engine, sample, verify
+from .qwen4_rollouts import completion, pack_tokenizer, rollout_context, rollout_engine, sample, verify
 
 
 def sft_examples(path, tokenizer, context):
@@ -180,7 +181,7 @@ def train_rlvr(model, tokenizer, optimizer, args, config, context, log):
                 model.expert_profile,
                 args.hw_profile,
                 snapshot,
-                max(256, len(prompt) + count + 2),
+                rollout_context(len(prompt), count),
                 args.run_dir / "rollouts.log",
             ) as engine:
                 for i in range(group):
@@ -299,6 +300,9 @@ def main(argv=None):
             else LoopOverlay(digest, device="cuda:0", rank=arch["adapter_rank"], dtype=dtype)
         )
         model = Qwen4Model(pack, profile=args.hw_profile, overlay=overlay, config=hardware_file)
+        verify_engine(model.native_engine)
+        if args.mode == "rlvr" and Path(args.loop_engine).resolve() != model.native_engine:
+            verify_engine(args.loop_engine)
         tokenizer = pack_tokenizer(pack, args.basalt_source or model.expert_profile.parents[2])
         recipe = config["stage1_sft_warmup" if args.mode == "sft" else "stage2_nightly_rlvr"]
         if (
