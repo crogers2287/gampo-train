@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phase 2 is open. Both hardware profiles pass strict T=1 parity on both packs.** On the official pack, the four-update T=2 overfit at Adam 0.010 passed on Randy and failed monotonicity on the symmetric rig. The deployed pack also failed monotonicity on the symmetric rig. [Phase 2 evidence](docs/PHASE-2.md)
+**Phase 2 is open.** On both hardware profiles and both packs, the public T=1 trainer meets the 0.0001-nat stock gate. On the official pack Randy passed all four T=2 updates at both fixed Adam rates. The symmetric rig had one increasing step at each rate. The live verifier also differs from the trainer with an active overlay. [Phase 2 evidence](docs/PHASE-2.md)
 
 ## Phase 1 checkpoints
 
@@ -185,3 +185,9 @@
 - **Tests run & result** — The largest row-relative L2 differences were 4.72e-9 on the first L27 exit, 3.82e-9 on the second and 7.23e-8 after the overlay. The largest absolute difference at the coda input was 9.54e-7. The separate 0.183392-nat score disagreement remains open. [Per-row results and capture digests](tests/fixtures/qwen4_native_loop_boundaries_asymmetric.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — This residual capture did not sample device memory.
 - **Next step / Blockers** — Compare the coda and head using the exact saved incremental residual as input to the headless verifier.
+
+- **Commit / Step** — Complete the fixed Adam 0.001 T=2 trials on both hardware profiles and both packs.
+- **What changed** — Reused the prior minibatch, seed, optimizer, gradient checks and strict per-update loss assertion. The fixture contains all four trials, including the failures.
+- **Tests run & result** — Official mean CE on Randy fell 7.715464 → 7.710784 → 7.703415 → 7.701391 → 7.676787. On the symmetric rig it went 7.715464 → 7.710784 → 7.669290 → 7.679340 → 7.655415, failing update three. Both deployed-pack trials failed update two. The expected gradients were finite throughout and the unused T=3 slot had zero gradient. [Per-update loss and gradient norms](tests/fixtures/qwen4_overfit_lr_0001.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — Across the 500 ms monitoring windows, Randy reached 15,112 / 10,525 MiB and the symmetric rig reached 13,153 / 13,869 MiB. Randy’s window also covered the subsequent initial-gradient probe.
+- **Next step / Blockers** — Test the native-activation BF16 replay on the original minibatch and learning rate. Phase 3 remains gated on both-profile overfit and the serving checks.
