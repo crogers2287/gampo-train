@@ -1,6 +1,6 @@
 """K3 + K4: Fused vocab-tiled lm_head + CE + top-20 KD + optional top-16 stock-anchor KL.
 
-Never allocates a [chunk, 157184] float32 logits tensor; skips all positions with no label, KD, or anchor target.
+Streams vocabulary tiles and skips all positions with no label, KD, or anchor target.
 """
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
                 kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc, sparse_logits,
             )
             ctx.cfg = (v_tile, c_tile, deterministic)
-        return ce_vec.sum(), kd_vec.sum(), anc_vec.sum()
+        return ce_vec, kd_vec.sum(), anc_vec.sum()
 
     @staticmethod
     def backward(ctx, grad_ce, grad_kd, grad_anc):
@@ -129,20 +129,17 @@ class _FusedLmHeadLossFn(torch.autograd.Function):
         ) = ctx.saved_tensors
         v_tile, c_tile, deterministic = ctx.cfg
 
-        ce_scale = float(grad_ce.item()) if grad_ce is not None else 0.0
         kd_scale = float(grad_kd.item()) if grad_kd is not None else 0.0
         anc_scale = float(grad_anc.item()) if grad_anc is not None else 0.0
 
         C_tot, H = h_c.shape
         V = lm_head.shape[0]
         dev = h_c.device
-        if ce_scale == 0.0 and kd_scale == 0.0 and anc_scale == 0.0:
-            return (torch.zeros_like(h_c),) + (None,) * 11
 
         ops = _ext.ops()
         c_q, uniq_ids, uniq_deltas, n_uniq = ops.loss_sparse_bwd_coeffs(
             row_max, row_sum, labels_act, kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc,
-            sparse_logits, ce_scale, kd_scale, anc_scale
+            sparse_logits, 0.0, kd_scale, anc_scale, grad_ce.contiguous() if grad_ce is not None else None
         )
 
         dh_f32 = torch.zeros((C_tot, H), dtype=torch.float32, device=dev)
@@ -183,6 +180,7 @@ def fused_lm_head_loss(
     deterministic: bool = False,
     v_tile: int = 4096,
     c_tile: int = 512,
+    return_token_logprobs: bool = False,
 ):
     """Fused K3 output-layer + loss skipping all inactive positions.
 
@@ -194,10 +192,16 @@ def fused_lm_head_loss(
       anchor:   optional (pos [A], ids [A, 16], lps [A, 16]) — stock-anchor top-16 KL targets
 
     Returns:
-      (ce_sum, kd_sum) if anchor is None else (ce_sum, kd_sum, anc_sum)
+      (ce_sum, kd_sum) if anchor is None else (ce_sum, kd_sum, anc_sum).
+      With return_token_logprobs, the first result is a differentiable [T] selected-token
+      log probability vector. Ignored positions have zero value and zero CE derivative.
     """
     T = h.shape[0]
     dev = h.device
+    if v_tile <= 0 or c_tile <= 0:
+        raise ValueError("tile dimensions must be positive")
+    if lm_head.shape[0] == 248320 and v_tile >= 248320:
+        raise ValueError("Qwen4 loss requires vocabulary tiling")
     active = labels != -100
 
     kd_mask_full = None
@@ -215,7 +219,8 @@ def fused_lm_head_loss(
     active_idx = active.nonzero(as_tuple=False).squeeze(-1)
     if active_idx.numel() == 0:
         zero = h.new_zeros((), dtype=torch.float32) + (h.sum().float() * 0.0 if h.requires_grad else 0.0)
-        return (zero, zero) if anchor is None else (zero, zero, zero)
+        first = zero.expand(T) if return_token_logprobs else zero
+        return (first, zero) if anchor is None else (first, zero, zero)
 
     C = active_idx.numel()
     # Map full-pack position -> compact index in [0, C)
@@ -251,9 +256,13 @@ def fused_lm_head_loss(
         h_act, lm_head, labels_act, kd_ids_c, kd_lps_c, has_kd_c,
         anc_ids_c, anc_lps_c, has_anc_c, v_tile, c_tile, deterministic
     )
+    if return_token_logprobs:
+        result = ce.new_zeros(T).index_copy(0, active_idx, -ce)
+    else:
+        result = ce.sum()
     if anchor is None:
-        return ce, kl_val
-    return ce, kl_val, anc_val
+        return result, kl_val
+    return result, kl_val, anc_val
 
 
 def fused_pack_loss(m, ids, labels, kd, seg, grad=True, zero_msg=False, T=None, anchor=None, deterministic=False):

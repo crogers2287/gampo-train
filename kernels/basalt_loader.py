@@ -74,7 +74,10 @@ class BasaltExperts:
         sections = _sections(data)
         self._start, length = sections["experts"]
         pos, size = sections["meta"]
-        kv = json.loads(data[pos:pos + size])["gguf_kv"]
+        meta = json.loads(data[pos:pos + size])
+        self._gguf = sections.get("gguf")
+        self._tensors = meta.get("tensors", {})
+        kv = meta["gguf_kv"]
         if kv["general.architecture"] != "qwen4exp":
             raise ValueError("expected qwen4exp pack")
         layers, self.experts, self.hidden, self.intermediate = (
@@ -109,6 +112,22 @@ class BasaltExperts:
         if any(left + span > right for left, right in zip(offsets, offsets[1:])):
             raise ValueError("overlapping expert layers")
 
+    def q8_blocks(self, name):
+        """Borrow a read-only [rows, columns/32, 34] view of a dense Q8_0 matrix."""
+        if self._data is None:
+            raise ValueError("pack is closed")
+        entry = self._tensors[name]
+        if self._gguf is None or (entry["type"], entry["type_id"]) != ("Q8_0", 8):
+            raise ValueError(f"expected a GGUF Q8_0 tensor for {name}")
+        cols, rows = entry["shape"]
+        offset = entry["offset"]
+        size = rows * (cols // 32) * 34
+        base, length = self._gguf
+        if (min(cols, rows) < 1 or cols % 32 or offset < 0 or
+                size != entry["bytes"] or offset + size > length):
+            raise ValueError(f"invalid Q8_0 range for {name}")
+        return np.frombuffer(self._data, np.uint8, size, base + offset).reshape(rows, cols // 32, 34)
+
     def projection(self, layer, expert, role):
         if self._data is None:
             raise ValueError("pack is closed")
@@ -123,3 +142,22 @@ class BasaltExperts:
         rows, cols = (self.hidden, self.intermediate) if role == "down" else (self.intermediate, self.hidden)
         blocks = np.frombuffer(self._data, np.uint8, self._projection_bytes, offset)
         return ExpertProjection(offset, scales[slot], blocks.reshape(rows, cols // 64, 36))
+
+
+def decode_q8_rows(blocks):
+    """Decode only the supplied rows from a GGUF Q8_0 block view to FP32."""
+    scales = blocks[..., :2].view("<f2").astype(np.float32)
+    return (blocks[..., 2:].view(np.int8) * scales).reshape(len(blocks), blocks.shape[1] * 32)
+
+
+def load_q8_head(pack, device, rows_per_copy=512):
+    """Stage the frozen BF16 head once, decoding bounded host row slices."""
+    import torch
+    if rows_per_copy <= 0:
+        raise ValueError("expected a positive number of rows per copy")
+    blocks = pack.q8_blocks("output.weight")
+    head = torch.empty((len(blocks), blocks.shape[1] * 32), dtype=torch.bfloat16, device=device)
+    for start in range(0, len(blocks), rows_per_copy):
+        rows = blocks[start:start + rows_per_copy]
+        head[start:start + len(rows)].copy_(torch.from_numpy(decode_q8_rows(rows)).to(torch.bfloat16))
+    return head

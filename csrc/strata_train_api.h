@@ -322,6 +322,33 @@ STRATA_TRAIN_API int strata_loss_sparse_eval(
     int device_index,
     void* stream);
 
+STRATA_TRAIN_API int strata_loss_sparse_eval_rows(
+    const float* row_max,
+    const float* row_sum,
+    const int32_t* labels,
+    const int32_t* kd_ids,
+    const float* kd_lps,
+    const uint8_t* has_kd,
+    const int32_t* anc_ids,
+    const float* anc_lps,
+    const uint8_t* has_anc,
+    const float* sparse_logits,
+    const float* ce_rows,
+    float ce_scale,
+    float kd_scale,
+    float anc_scale,
+    float* lse_out,
+    float* ce_out,
+    float* kd_out,
+    float* anc_out,
+    float* c_q_out,
+    int32_t* uniq_ids_out,
+    float* uniq_deltas_out,
+    int32_t* n_uniq_out,
+    int C,
+    int device_index,
+    void* stream);
+
 // Convert recomputed logits_tile [C, V_tile] fp32 -> dz_tile [C, V_tile] bf16 = bf16(c_q * exp(z - lse) + delta)
 // with sparse deltas fused in fp32 before bf16 rounding (zero catastrophic cancellation).
 STRATA_TRAIN_API int strata_loss_bwd_probs_tile(

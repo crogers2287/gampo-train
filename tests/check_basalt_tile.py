@@ -23,11 +23,11 @@ PROJECTION_BYTES = 589_824
 TRAILER = bytes.fromhex("49926439499264396218a63900000000")
 
 
-def build_reference(source, directory):
+def build_reference(source, directory, symbol="dequantize_row_nvfp4"):
     library = Path(directory) / "basalt_reference.so"
     subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-I", str(source / "include"),
                     str(source / "src/kernels/cpu/ggml/ggml_quants.c"), "-lm", "-o", str(library)], check=True)
-    decode = ctypes.CDLL(str(library)).dequantize_row_nvfp4
+    decode = getattr(ctypes.CDLL(str(library)), symbol)
     decode.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64]
     decode.restype = None
     return decode

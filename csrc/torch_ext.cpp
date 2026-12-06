@@ -465,7 +465,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> op_loss_sparse_bwd_co
     const at::Tensor& sparse_logits,
     double ce_scale,
     double kd_scale,
-    double anc_scale) {
+    double anc_scale,
+    const c10::optional<at::Tensor>& ce_rows) {
 
     const int64_t C = row_max.size(0);
     auto dev = row_max.device();
@@ -477,7 +478,12 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> op_loss_sparse_bwd_co
     auto uniq_deltas = at::empty({C, STRATA_LOSS_MAX_SPARSE}, f32);
     auto n_uniq      = at::empty({C}, i32);
 
-    int rc = strata_loss_sparse_eval(
+    if (ce_rows) {
+        TORCH_CHECK(ce_rows->device() == dev && ce_rows->scalar_type() == at::kFloat &&
+            ce_rows->is_contiguous() && ce_rows->dim() == 1 && ce_rows->numel() == C,
+            "expected one contiguous FP32 CE derivative per active token");
+    }
+    int rc = strata_loss_sparse_eval_rows(
         row_max.data_ptr<float>(),
         row_sum.data_ptr<float>(),
         labels.data_ptr<int32_t>(),
@@ -488,6 +494,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> op_loss_sparse_bwd_co
         anc_lps.has_value() ? anc_lps->data_ptr<float>()   : nullptr,
         has_anc.has_value() ? has_anc->data_ptr<uint8_t>() : nullptr,
         sparse_logits.data_ptr<float>(),
+        ce_rows ? ce_rows->data_ptr<float>() : nullptr,
         (float) ce_scale, (float) kd_scale, (float) anc_scale,
         nullptr, nullptr, nullptr, nullptr,
         c_q.data_ptr<float>(),
@@ -567,7 +574,7 @@ TORCH_LIBRARY(strata_train, m) {
           "-> (Tensor, Tensor, Tensor, Tensor)");
     m.def("loss_sparse_bwd_coeffs(Tensor row_max, Tensor row_sum, Tensor labels, Tensor? kd_ids, Tensor? kd_lps, "
           "Tensor? has_kd, Tensor? anc_ids, Tensor? anc_lps, Tensor? has_anc, Tensor sparse_logits, "
-          "float ce_scale, float kd_scale, float anc_scale) -> (Tensor, Tensor, Tensor, Tensor)");
+          "float ce_scale, float kd_scale, float anc_scale, Tensor? ce_rows=None) -> (Tensor, Tensor, Tensor, Tensor)");
     m.def("loss_bwd_probs_tile(Tensor logits_tile, Tensor lse, Tensor c_q, Tensor uniq_ids, Tensor uniq_deltas, "
           "Tensor n_uniq, Tensor(a!) dz_tile_bf16, int v0) -> ()");
     m.def("bf16_gemm_det(Tensor a, Tensor b, Tensor(a!) c, bool trans_b, bool accumulate) -> ()");

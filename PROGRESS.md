@@ -47,3 +47,9 @@
 - **Tests run & result** — Randy’s 5060 Ti passed independent FP64 comparisons, directional finite differences, empty and tied rows, 129-token tile splitting and permutation inversion.
 - **Peak VRAM (GPU 0 / GPU 1)** — 2,284,544 bytes allocated on the 5060 Ti. GPU 1 unused for this test.
 - **Next step / Blockers** — Test K3 selected-token log probabilities, Anchor KL and gradients over the real 248,320-row output head.
+
+- **Commit / Step** — K3 selected-token log probabilities, CE and Anchor KL on the real output head.
+- **What changed** — Mapped the immutable Q8_0 head and staged its BF16 weights in bounded row copies. K3 accepts per-token policy derivatives and accumulates Anchor KL in the same tiled backward. Existing summed-loss callers retain their API.
+- **Tests run & result** — Randy passed CTest, independent GGML head row comparisons and the production-shape loss gate. Maximum selected log-probability and aggregate KL errors against the streamed FP64 reference were 1.50e-6 and 7.47e-7. Relative hidden-gradient errors were 0.00204 deterministic and 0.00244 fast. Masked gradients were zero and deterministic reruns matched bitwise.
+- **Peak VRAM (GPU 0 / GPU 1)** — 1,084,626,944 bytes allocated and 1,105,199,104 reserved on the 5060 Ti, including the independent reference. GPU 1 unused.
+- **Next step / Blockers** — Check deterministic packed causality and the remaining dense and four-stream weight encodings.

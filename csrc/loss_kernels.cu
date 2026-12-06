@@ -138,6 +138,7 @@ loss_sparse_eval_kernel(
     const float* __restrict__ anc_lps,
     const uint8_t* __restrict__ has_anc,
     const float* __restrict__ sparse_logits,
+    const float* __restrict__ ce_rows,
     float ce_scale,
     float kd_scale,
     float anc_scale,
@@ -168,6 +169,7 @@ loss_sparse_eval_kernel(
     float ce_val = 0.0f;
     const int32_t y = labels[t];
     if (y >= 0) {
+        if (ce_rows) ce_scale = ce_rows[t];
         ce_val = lse - sl[0];
         if (ce_scale != 0.0f) {
             c_q += ce_scale;
@@ -487,6 +489,46 @@ STRATA_TRAIN_API int strata_loss_online_lse_tile(
     return check_cuda("loss_online_lse_tile_kernel");
 }
 
+STRATA_TRAIN_API int strata_loss_sparse_eval_rows(
+    const float* row_max,
+    const float* row_sum,
+    const int32_t* labels,
+    const int32_t* kd_ids,
+    const float* kd_lps,
+    const uint8_t* has_kd,
+    const int32_t* anc_ids,
+    const float* anc_lps,
+    const uint8_t* has_anc,
+    const float* sparse_logits,
+    const float* ce_rows,
+    float ce_scale,
+    float kd_scale,
+    float anc_scale,
+    float* lse_out,
+    float* ce_out,
+    float* kd_out,
+    float* anc_out,
+    float* c_q_out,
+    int32_t* uniq_ids_out,
+    float* uniq_deltas_out,
+    int32_t* n_uniq_out,
+    int C,
+    int device_index,
+    void* stream) {
+
+    using namespace strata::train;
+    int rc = ensure_device(device_index);
+    if (rc != 0) return rc;
+    if (C <= 0) return 0;
+
+    const int blocks = (C + 127) / 128;
+    loss_sparse_eval_kernel<<<blocks, 128, 0, static_cast<cudaStream_t>(stream)>>>(
+        row_max, row_sum, labels, kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc,
+        sparse_logits, ce_rows, ce_scale, kd_scale, anc_scale,
+        lse_out, ce_out, kd_out, anc_out, c_q_out, uniq_ids_out, uniq_deltas_out, n_uniq_out, C);
+    return check_cuda("loss_sparse_eval_kernel");
+}
+
 STRATA_TRAIN_API int strata_loss_sparse_eval(
     const float* row_max,
     const float* row_sum,
@@ -512,18 +554,10 @@ STRATA_TRAIN_API int strata_loss_sparse_eval(
     int C,
     int device_index,
     void* stream) {
-
-    using namespace strata::train;
-    int rc = ensure_device(device_index);
-    if (rc != 0) return rc;
-    if (C <= 0) return 0;
-
-    const int blocks = (C + 127) / 128;
-    loss_sparse_eval_kernel<<<blocks, 128, 0, static_cast<cudaStream_t>(stream)>>>(
-        row_max, row_sum, labels, kd_ids, kd_lps, has_kd, anc_ids, anc_lps, has_anc,
-        sparse_logits, ce_scale, kd_scale, anc_scale,
-        lse_out, ce_out, kd_out, anc_out, c_q_out, uniq_ids_out, uniq_deltas_out, n_uniq_out, C);
-    return check_cuda("loss_sparse_eval_kernel");
+    return strata_loss_sparse_eval_rows(row_max, row_sum, labels, kd_ids, kd_lps, has_kd,
+        anc_ids, anc_lps, has_anc, sparse_logits, nullptr, ce_scale, kd_scale, anc_scale,
+        lse_out, ce_out, kd_out, anc_out, c_q_out, uniq_ids_out, uniq_deltas_out, n_uniq_out,
+        C, device_index, stream);
 }
 
 STRATA_TRAIN_API int strata_loss_bwd_probs_tile(
