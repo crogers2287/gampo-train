@@ -233,3 +233,9 @@
 - **Tests run & result** — At an active T=2 exit gate the symmetric verifier emitted 24 and 20 tokens. MTP reproduced both continuations with 13/18 and 10/11 accepted. DFlash2 reproduced both with 16/29 and 5/17 accepted. Randy loaded a BF16 safetensors overlay and matched the independent trainer within 9.54e-7 nats at T=2 and 1.91e-6 at T=3. Its zero-gate and bypass comparisons were exact. [Symmetric drafter results](tests/fixtures/qwen4_drafters_symmetric_t2.json) · [BF16 storage results](tests/fixtures/qwen4_native_loop_asymmetric_bf16.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — The full symmetric operator, runtime and speculative series reached 12,947 / 13,569 MiB. Randy's storage run shares its monitoring window with the legacy-pack comparison.
 - **Next step / Blockers** — Verify the final combined forward and backward on the symmetric rig.
+
+- **Commit / Step** — Check native-loop inference against the older Q8_0-head serving pack on Randy.
+- **What changed** — Captured verifier and K3 target scores for an FP32 overlay saved against the deployed pack's own SHA-256.
+- **Tests run & result** — The eight-token maximum errors were 1.91e-6 nats for zero-gate T=2, 1.43e-6 for active T=2 and T=3, and 1.91e-6 for the T=1 bypass. The separate backward smoke uses the official dense_i8/hc_fp8 pack. [Legacy-pack runtime comparison](tests/fixtures/qwen4_native_loop_asymmetric_deployed.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The monitoring window covering the official BF16 and deployed FP32 runs reached 15,068 / 10,411 MiB.
+- **Next step / Blockers** — The symmetric official-pack integrated overfit is running.
