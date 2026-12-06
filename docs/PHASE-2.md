@@ -142,3 +142,9 @@ python tests/check_qwen4_runtime.py --pack "$PACK" --stock "$STOCK" \
 ```
 
 The first build passed zero-gate identity on Randy and failed the active-gate comparison. Its rolled score rows and the independent trainer targets are recorded in the [initial comparison](../tests/fixtures/qwen4_native_loop_asymmetric_initial.json).
+
+### Native activations for BF16 backward replay
+
+On the `phase2/native-activation-replay` branch, apply `native/basalt-qwen4-replay.patch` after the training patch and rebuild Basalt. The same stock and overfit commands above exercise this version. A gradient-enabled visit captures the two mixed inputs, two four-stream residuals and the selected expert IDs and weights per layer. Each replayed Jacobian uses those forward values. K2 differentiates the normalized probabilities within the native top-eight set. K3 continues to score the real quantized head.
+
+For eight tokens the coda tape occupies about 7.76 MiB of temporary storage. It is memory-mapped on the host and released with the autograd graph. The plain T=1 path and inference-only sweeps omit the tape. This branch is an experiment with the backward approximation.

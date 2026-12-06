@@ -1,0 +1,101 @@
+diff --git a/include/basalt/models/qwen4exp/train_io.hpp b/include/basalt/models/qwen4exp/train_io.hpp
+index 7f41288..5a309fe 100644
+--- a/include/basalt/models/qwen4exp/train_io.hpp
++++ b/include/basalt/models/qwen4exp/train_io.hpp
+@@ -13,6 +13,14 @@ constexpr int hidden = 2048, streams = 4, middle = hidden * streams;
+ inline const char* root() { return std::getenv("GAMPO_TRAIN_IO"); }
+ inline bool active() { return root() != nullptr; }
+ inline int inject_at = -1;
++constexpr int replay_width = 10 * hidden + 16;
++inline int replay_start = 0, replay_end = 0;
++inline float* replay = nullptr;
++inline bool tap(int layer, int offset, const void* src, size_t bytes, cudaStream_t stream) {
++    if (!replay || layer < replay_start || layer >= replay_end) return true;
++    return cudaMemcpyAsync(replay + (layer - replay_start) * replay_width + offset,
++                           src, bytes, cudaMemcpyDeviceToHost, stream) == cudaSuccess;
++}
+ inline float *input = nullptr, *boundary = nullptr, *head = nullptr;
+
+ inline bool capture(float* host, const float* device, int n, cudaStream_t stream) {
+@@ -43,6 +51,18 @@ int forward(Session& session, int max_context, Settle settle) {
+             return fail("activation dimensions differ from document");
+         activation.seekg(0);
+     }
++    std::ofstream tape;
++    size_t tape_values = 0;
++    if (std::getenv("GAMPO_REPLAY_TAPE")) {
++        if (inject_at != 12 && inject_at != 28) return fail("replay requires a middle or coda input");
++        replay_start = inject_at;
++        replay_end = inject_at == 12 ? 28 : 40;
++        tape_values = (replay_end - replay_start) * replay_width + middle;
++        if (cudaHostAlloc(&replay, tape_values * sizeof(float), cudaHostAllocPortable) != cudaSuccess)
++            return fail("replay tape buffer");
++        tape.open(dir / "replay.f32", std::ios::binary | std::ios::trunc);
++        if (!tape) return fail("opening replay tape");
++    }
+     std::ofstream results(dir / "states.f32", std::ios::binary | std::ios::trunc);
+     if (!results || cudaHostAlloc(&input, (2 * middle + hidden) * sizeof(float), cudaHostAllocPortable) != cudaSuccess)
+         return fail("training buffers");
+@@ -62,10 +82,13 @@ int forward(Session& session, int max_context, Settle settle) {
+         if (result.ok()) result = session.decode_kept(&slot, &keep, 1);
+         if (!result.ok()) return fail(result.message.c_str());
+         if (!settle(error)) return fail(error.c_str());
++        if (replay && !tape.write(reinterpret_cast<const char*>(replay), tape_values * sizeof(float)))
++            return fail("writing replay tape");
+         if (!results.write(reinterpret_cast<const char*>(boundary), (middle + hidden) * sizeof(float)))
+             return fail("writing hidden states");
+     }
+     results.close();
+-    return results ? 0 : fail("closing hidden states");
++    if (replay) tape.close();
++    return results && (!replay || tape) ? 0 : fail("closing hidden states or replay tape");
+ }
+ }
+diff --git a/src/models/qwen4exp/decode/verify/record_head.cpp b/src/models/qwen4exp/decode/verify/record_head.cpp
+index de3a751..70697d4 100644
+--- a/src/models/qwen4exp/decode/verify/record_head.cpp
++++ b/src/models/qwen4exp/decode/verify/record_head.cpp
+@@ -72,6 +72,8 @@ bool Verifier::WindowRecorder::head() {
+                 }
+             }
+         }
++        if (gampo_train::replay && gampo_train::replay_end == 40 &&
++            !gampo_train::capture(gampo_train::replay + 12*gampo_train::replay_width, Rt(0), HC*N, cs)) return false;
+         if (gampo_train::active())
+             return T == 1 && gampo_train::capture(gampo_train::head, v_.head_mixed_, N, cs);
+         if (v_.head_ != nullptr && v_.head_->loaded()) {
+diff --git a/src/models/qwen4exp/decode/verify/record_layer.cpp b/src/models/qwen4exp/decode/verify/record_layer.cpp
+index 101bbb3..a84cd1e 100644
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -243,8 +243,12 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             gr_read_group(0, pending, v_.inj2_, v_.inj_);
+         }
+     }
++    if (gampo_train::replay && l == 28 && gampo_train::replay_end == 28 &&
++        !gampo_train::capture(gampo_train::replay + 16*gampo_train::replay_width, Rt(0), HC*N, cs)) return false;
+     if (gampo_train::active() && l == 28 &&
+         !gampo_train::capture(gampo_train::boundary, Rt(0), HC * N, cs)) return false;
++    if (!gampo_train::tap(l, 0, Rt(0), HC*N*4, cs) ||
++        !gampo_train::tap(l, 4*N, v_.mixed_, N*4, cs)) return false;
+     stamp(l, 1);
+     // the block drafter's taps of layer l - 1: layer l's block input (the hc read's mixed rows), what the drafter was
+     // trained on
+@@ -352,6 +356,8 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             gr_read_group(1, true, v_.inj_, v_.inj2_);
+         }
+     }
++    if (!gampo_train::tap(l, 5*N, Rt(0), HC*N*4, cs) ||
++        !gampo_train::tap(l, 9*N, v_.mixed_, N*4, cs)) return false;
+     if (g.dense()) return dense_ffn(l, v);   // the feed-forward is a gated MLP: no router, experts or side branch
+     if (sh_fork) {
+         cudaEventRecord(v_.ev_fork_, cs);
+@@ -413,6 +419,8 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+             route_tail_skip(v_.ids_, v_.w_, held, n * (int) K, (int) K, v_.route_tail_skip_, (int) g.n_expert,
+                             v_.dm_->route_counts, cs);
+     }
++    if (!gampo_train::tap(l, 10*N, v_.ids_, K*4, cs) ||
++        !gampo_train::tap(l, 10*N+K, v_.w_, K*4, cs)) return false;
+     if (dm) {   // the tiers, CUDA0's plan, the q8_1 rows and the rings in one launch
+         DmRouteArgs ra;
+         ra.ids = v_.ids_; ra.x = xm; ra.n_tok = n; ra.k = (int) K; ra.n_embd = (int) N;

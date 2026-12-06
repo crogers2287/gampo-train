@@ -205,6 +205,7 @@ def fused_moe_forward(
     topk_group: int = 4,
     route_scale: float = 2.5,
     deterministic: bool = False,
+    native_route=None,
 ) -> torch.Tensor:
     """End-to-end K2 + K1 fused routed MoE forward (differentiable w.r.t. x and router/logit_delta)."""
     B, T, H = x.shape
@@ -215,7 +216,7 @@ def fused_moe_forward(
     if experts.gate_fmt == _ext.FMT_BASALT_NVFP4:
         if expert_bias is not None or top_k != 8:
             raise ValueError("Qwen4 uses an unbiased top-8 router")
-        route = qwen4_route_and_pack(logits)
+        route = qwen4_route_and_pack(logits, native_route)
     else:
         route = fused_route_and_pack(logits, expert_bias, n_exp=experts.E, top_k=top_k,
                                      n_group=n_group, topk_group=topk_group, route_scale=route_scale)

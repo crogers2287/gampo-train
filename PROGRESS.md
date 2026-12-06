@@ -185,3 +185,9 @@
 - **Tests run & result** — The largest row-relative L2 differences were 4.72e-9 on the first L27 exit, 3.82e-9 on the second and 7.23e-8 after the overlay. The largest absolute difference at the coda input was 9.54e-7. The separate 0.183392-nat score disagreement remains open. [Per-row results and capture digests](tests/fixtures/qwen4_native_loop_boundaries_asymmetric.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — This residual capture did not sample device memory.
 - **Next step / Blockers** — Compare the coda and head using the exact saved incremental residual as input to the headless verifier.
+
+- **Commit / Step** — Replay the BF16 backward path on the native block inputs and selected experts.
+- **What changed** — Added an experimental capture from the headless engine and a memory-mapped backward replay for gradients through the coda and repeated middle layers. Every active block receives the actual native residuals, mixed inputs, expert IDs and probabilities.
+- **Tests run & result** — Both Linux sm_120 builds completed. The selected-softmax Jacobian matched PyTorch FP64 autograd on an independent routing tensor within 1e-14 absolute error. On Randy the deployed pack produced initial gate gradients of 0.02410, −0.05048, −0.05577 and −0.02943. Matching the native states changed the gradient magnitudes and preserved all four signs. [First native-matched gradient](tests/fixtures/qwen4_native_replay_first_gradient_deployed.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — The directional diagnostic did not separately measure device peaks.
+- **Next step / Blockers** — Evaluate four fixed Adam updates on both hardware profiles using the official pack and the existing monotonicity assertion.

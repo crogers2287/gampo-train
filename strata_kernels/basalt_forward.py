@@ -21,7 +21,7 @@ class NativeState(torch.autograd.Function):
         return None, upstream
 
 
-def native_sweep(pack, engine, expert_profile, profile, ids, *, injection=None, at=None):
+def native_sweep(pack, engine, expert_profile, profile, ids, *, injection=None, at=None, record_replay=False):
     if at not in (None, 12, 28) or (injection is None) != (at is None):
         raise ValueError("expected a base sweep or a residual at layer 12 or 28")
     if profile not in ("dual_5060ti_16gb", "5060ti_16gb_plus_5070_12gb"):
@@ -43,6 +43,9 @@ def native_sweep(pack, engine, expert_profile, profile, ids, *, injection=None, 
             )
         env = os.environ.copy()
         env.update(GAMPO_TRAIN_IO=name, GAMPO_GROUPED_NVFP4="1")
+        env.pop("GAMPO_REPLAY_TAPE", None)
+        if record_replay:
+            env["GAMPO_REPLAY_TAPE"] = "1"
         env.pop("GAMPO_MIDDLE_ON_GPU1", None)
         if profile == "5060ti_16gb_plus_5070_12gb":
             env["GAMPO_MIDDLE_ON_GPU1"] = "1"
@@ -59,8 +62,18 @@ def native_sweep(pack, engine, expert_profile, profile, ids, *, injection=None, 
                 log.seek(max(0, log.tell() - 3500))
                 raise RuntimeError(f"Basalt hidden-state run failed ({completed.returncode})\n"
                                    + log.read().decode(errors="replace"))
+        if record_replay:
+            layers = {12: 16, 28: 12}[at]
+            width = 10 * 2048 + 16
+            # Linux keeps the mapped inode alive after TemporaryDirectory unlinks it.
+            # Only the layer currently being replayed is copied to the GPU.
+            tape = np.memmap(tmp / "replay.f32", mode="c", dtype="<f4",
+                             shape=(len(ids), layers * width + 8192))
+            block_rows = torch.from_numpy(tape[:, :-8192].reshape(len(ids), layers, width))
+            final = torch.from_numpy(tape[:, -8192:].reshape(len(ids), 4, 2048))
         rows = np.fromfile(tmp / "states.f32", "<f4").reshape(len(ids), 10240)
         if not np.isfinite(rows).all():
             raise FloatingPointError("nonfinite native residual")
     values = torch.from_numpy(rows)
-    return values[:, :8192].reshape(-1, 4, 2048), values[:, 8192:]
+    result = values[:, :8192].reshape(-1, 4, 2048), values[:, 8192:]
+    return (*result, (block_rows, final)) if record_replay else result

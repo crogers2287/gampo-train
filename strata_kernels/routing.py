@@ -67,8 +67,11 @@ def fused_route_and_pack(
 
 class _Qwen4Top8(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, logits):
-        idx, weights = _ext.ops().qwen4_top8(logits.contiguous())
+    def forward(ctx, logits, native):
+        if native is None:
+            idx, weights = _ext.ops().qwen4_top8(logits.contiguous())
+        else:
+            idx, weights = native
         ctx.save_for_backward(idx, weights)
         ctx.mark_non_differentiable(idx)
         return idx, weights
@@ -78,12 +81,12 @@ class _Qwen4Top8(torch.autograd.Function):
         ids, weights = ctx.saved_tensors
         # Normalization over selected experts cancels the full-softmax denominator.
         grad = weights * (dw - (dw * weights).sum(dim=1, keepdim=True))
-        return dw.new_zeros((dw.size(0), 256)).scatter_(1, ids.long(), grad)
+        return dw.new_zeros((dw.size(0), 256)).scatter_(1, ids.long(), grad), None
 
 
-def qwen4_route_and_pack(logits):
+def qwen4_route_and_pack(logits, native=None):
     """Normalized top-8 and stable on-device assignment/worklist for 64-row K1 tiles."""
-    ids, weights = _Qwen4Top8.apply(logits)
+    ids, weights = _Qwen4Top8.apply(logits, native)
     flat = ids.flatten()
     sorted_ids, perm = torch.sort(flat, stable=True)
     ranks = torch.arange(flat.numel(), device=logits.device, dtype=torch.int32)
