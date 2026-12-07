@@ -403,3 +403,5 @@ The public benchmark now requests Randy’s 196,608-token window and tenspeed’
 
 
 **Repeated output now counts as a failure.** Two passes repeated a 375-token code passage and three passes repeated a 302-token math passage. Replaying the guard against recorded output caught both and spared all 39 naturally graded attempts on the first two arms. The rule keeps long answers uncapped while they continue producing changing text. [Failure rule and controlled experiment](docs/BARE-LOOP-20.md#repetition-failures-and-the-longer-history-experiment)
+
+**Repetition fix tested on both original failures.** With a 512-token lookback, three-pass AIME I #7 finished and submitted 381 (key 396). Two-pass C/Python repeated a three-character fragment at least 1,366 times. The live guard ended that attempt at 3,841 tokens in 81.9 seconds and recorded a failure before executing a command. Both experiments held the model, seed, other sampler settings and expert placement fixed. The longer history alone fixed neither grade. [Token counts, timing and trajectory hashes](docs/quick20-repetition-replay.json)

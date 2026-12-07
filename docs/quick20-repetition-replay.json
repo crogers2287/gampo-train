@@ -1,0 +1,160 @@
+{
+  "seed": 818,
+  "mode": "non-thinking",
+  "sampling": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repetition_penalty": 1.01
+  },
+  "guard": {
+    "min_copies": 8,
+    "min_characters": 4096,
+    "max_period": 4096
+  },
+  "comparisons": [
+    {
+      "task": "2026-I-07",
+      "expert_cache_slots_by_stage": [
+        2048,
+        809,
+        2048,
+        522
+      ],
+      "attempts": [
+        {
+          "penalty_last_n": 64,
+          "passed": false,
+          "exit_status": "RepeatedOutput",
+          "operator_stopped": true,
+          "seconds": 449.55,
+          "tokens": 18658,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 148,
+            "input_processed": 148,
+            "regular": 18658,
+            "thinking": 0,
+            "control": 0
+          },
+          "repetition": {
+            "period_characters": 760,
+            "consecutive_copies": 8,
+            "matched_characters": 6080,
+            "detected_at": 9344,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096
+            }
+          },
+          "trajectory_sha256": "bedd8dd337e8df7d9fab5e8e8ec42424876cef4296724b9be7e34e1f4c4b0287",
+          "stream_sha256": "9b48eec6c784b44a4c3d10721805b591dd92d3decfc5bf38bc194e6c2ab66736"
+        },
+        {
+          "penalty_last_n": 512,
+          "passed": false,
+          "exit_status": "Submitted",
+          "operator_stopped": false,
+          "seconds": 370.78,
+          "tokens": 14927,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 148,
+            "input_processed": 148,
+            "thinking": 0,
+            "regular": 14925,
+            "control": 2
+          },
+          "repetition": null,
+          "trajectory_sha256": "a7d8a4bf22add1ea8839f17732e0e76e6294f716db5a4dbc1c4c2d4c2f93d14e",
+          "stream_sha256": "ef311a5c4ad601f7e2dffcd9e37c1f7598f6209fe81cc5ec7e586a3e63483fac",
+          "submitted": 381
+        }
+      ],
+      "passes": 3,
+      "context": 262144,
+      "hardware": "dual_5060ti_16gb"
+    },
+    {
+      "task": "polyglot-c-py",
+      "expert_cache_slots_by_stage": [
+        2838,
+        14,
+        2048,
+        522
+      ],
+      "attempts": [
+        {
+          "penalty_last_n": 64,
+          "passed": false,
+          "exit_status": "RepeatedOutput",
+          "operator_stopped": true,
+          "seconds": 1637.24,
+          "tokens": 75076,
+          "turns": 4,
+          "windows": 4,
+          "usage": {
+            "first_input": 207,
+            "input_processed": 7475,
+            "thinking": 0,
+            "regular": 75073,
+            "control": 3
+          },
+          "repetition": {
+            "period_characters": 1120,
+            "consecutive_copies": 8,
+            "matched_characters": 8960,
+            "detected_at": 7424,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096
+            }
+          },
+          "trajectory_sha256": "dadaffbc3f57e0de3929f50865338bc6a3059a8d42a7070f099711affb56a950",
+          "stream_sha256": "9a42be1921d23bf8d2c9c36f43fd4f3318682e0bae257c0fb24859bd824abdbe"
+        },
+        {
+          "penalty_last_n": 512,
+          "passed": false,
+          "exit_status": "RepeatedOutput",
+          "operator_stopped": false,
+          "seconds": 81.92,
+          "tokens": 3841,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 207,
+            "input_processed": 207,
+            "thinking": 0,
+            "regular": 3841,
+            "control": 0
+          },
+          "repetition": {
+            "period_characters": 3,
+            "consecutive_copies": 1366,
+            "matched_characters": 4098,
+            "detected_at": 3840,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096
+            }
+          },
+          "trajectory_sha256": "f21e470dfb82edc73200184ac17f357dba86bf1513b4ed32c282ebce85f181da",
+          "stream_sha256": "3f8241f13c89625d34e3c6e1f927928cfe61ab353b6d30e5f6cc622a12781acc"
+        }
+      ],
+      "passes": 2,
+      "context": 262144,
+      "hardware": "dual_5060ti_16gb"
+    }
+  ],
+  "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+  "engine_sha256": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e"
+}

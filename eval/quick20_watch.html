@@ -448,6 +448,17 @@
               if (x?.reason) {
                 cell.append(el("small", x.reason, "reason"));
               }
+              const replay = s.history_replay?.arms.find((b) => b.passes === a.passes);
+              const grade = replay?.scores[id];
+              if (grade || replay?.task === id) {
+                const history = s.history_replay.run_config.penalty_last_n;
+                const label = grade
+                  ? (grade.passed === null ? "Unfinished" : grade.passed ? "Pass" : "Fail") + " · " + duration(grade.seconds) +
+                    " · " + grade.tokens.toLocaleString() + " tokens" + (grade.reason ? " · " + grade.reason : "")
+                  : (phase[replay.phase] || replay.phase) +
+                    (replay.tokens ? " · " + replay.tokens.toLocaleString() + " tokens" : "");
+                cell.append(el("small", history + "-token history · " + label, "reason"));
+              }
               tr.append(cell);
             });
             return tr;
