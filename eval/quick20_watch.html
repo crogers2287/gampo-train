@@ -300,6 +300,10 @@
         document.querySelector("#scope").textContent = s.run_config?.tasks
           ? "AIME replay · No answer-token limit"
           : "16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit";
+        if (s.run_config?.problem_time_limit_seconds)
+          document.querySelector("#scope").append(
+            " · " + s.run_config.problem_time_limit_seconds / 60 + " min per problem"
+          );
         if (s.run_config?.sampling) {
           const {mode, sampling} = s.run_config;
           document.querySelector("#sampling").textContent =
@@ -443,7 +447,9 @@
                   x.usage.first_input +
                   " initial prompt tokens · " +
                   x.usage.input_processed +
-                  " input tokens processed in all windows · " +
+                  (x.usage.input_processed_complete === false
+                    ? " confirmed input tokens before worker stopped · "
+                    : " input tokens processed in all windows · ") +
                   x.usage.control +
                   " control tokens";
               }

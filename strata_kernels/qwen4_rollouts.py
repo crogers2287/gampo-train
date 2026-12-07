@@ -9,6 +9,8 @@ import operator
 import os
 from pathlib import Path
 import subprocess
+import threading
+import time
 
 
 def pack_tokenizer(pack, basalt_source):
@@ -119,9 +121,43 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
             proc.stdout.close()
 
 
+@contextmanager
+def _generation_deadline(proc, deadline):
+    if deadline is None:
+        yield None
+        return
+    done = threading.Event()
+    forced = threading.Event()
+
+    def stop_at_deadline():
+        if done.wait(max(0, deadline - time.monotonic())):
+            return
+        # Basalt clears stale STOPs when it admits GEN. Retry until DONE, even
+        # when the deadline coincides with admission or there is no output yet.
+        while not done.is_set():
+            if time.monotonic() >= deadline + 2:
+                forced.set()
+                proc.kill()
+                proc.wait()
+                return
+            try:
+                os.write(proc.stdin.fileno(), b"STOP\n")
+            except OSError:
+                return
+            done.wait(0.25)
+
+    watchdog = threading.Thread(target=stop_at_deadline)
+    watchdog.start()
+    try:
+        yield forced
+    finally:
+        done.set()
+        watchdog.join()
+
+
 def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
            min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, frequency_penalty=0.0, penalty_last_n=0,
-           progress=None, on_tokens=None):
+           progress=None, on_tokens=None, deadline=None, on_prompt_read=None):
     if not prompt_ids or count < 1 or not 0 <= temperature <= 2:
         raise ValueError("invalid prompt, generation length or temperature")
     if not (0 < top_p <= 1 and type(top_k) is int and top_k >= 0 and 0 <= min_p <= 1
@@ -138,6 +174,11 @@ def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
         f"{frequency}penalty_last_n={penalty_last_n} seed={seed} logprobs=0 {ids}\n"
     )
     proc.stdin.flush()
+    with _generation_deadline(proc, deadline) as forced:
+        return _read_sample(proc, count, progress, on_tokens, deadline, on_prompt_read, forced)
+
+
+def _read_sample(proc, count, progress, on_tokens, deadline, on_prompt_read, forced):
     tokens, logprobs = [], []
     pending = None
     for line in proc.stdout:
@@ -160,13 +201,21 @@ def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
             logprobs.append(pending[1])
             pending = None
         elif fields[0] == "DONE":
-            if pending or not 0 < len(tokens) <= count:
+            cancelled = (deadline is not None and time.monotonic() >= deadline
+                         and len(fields) > 5 and fields[5] == "cancel")
+            if pending or len(tokens) > count or (not tokens and not cancelled):
                 raise RuntimeError("incomplete Basalt trajectory")
+            if on_prompt_read is not None:
+                on_prompt_read(int(fields[8]) + int(fields[14]))
             if on_tokens is not None and len(tokens) % 128:
                 on_tokens(len(tokens), tokens[-(len(tokens) % 128):])
             return tokens, logprobs
         elif fields[0] == "ERR":
             raise RuntimeError(line.rstrip())
+    if forced is not None and forced.is_set():
+        if on_tokens is not None and len(tokens) % 128:
+            on_tokens(len(tokens), tokens[-(len(tokens) % 128):])
+        return tokens, logprobs
     raise RuntimeError("Basalt exited during generation")
 
 

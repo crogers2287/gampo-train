@@ -148,10 +148,10 @@
     }
   },
   "selection": "2026 AIME I and II problems 7, 8, 9, 11, 12, 13, 14, 15; scores verified across both answer-key sources before generation.",
-  "terminal_time_limit_seconds": 0,
+  "problem_time_limit_seconds": 900,
   "terminal_command_seconds": 25,
   "harness": "mini-swe-agent",
   "harness_version": "2.4.6",
   "harness_revision": "a83fcae82d2a08f0ee0c688f9d137b3566c097f8",
-  "generation_stop": "model_eos"
+  "generation_stop": "model_eos_or_repetition_or_problem_deadline"
 }

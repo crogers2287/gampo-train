@@ -1,9 +1,12 @@
 """Serve the registered reasoning-test arms over a private stdio connection."""
 
 import argparse
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import sys
+import signal
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -52,11 +55,13 @@ def generate_until_eos(prompt, context, eos_ids, generate, *, stopped=None):
         prefix = prompt + recent
         count = capacity - len(prefix)
         ids = generate(prefix, count, len(output))
-        if not ids or len(ids) > count:
+        if len(ids) > count:
             raise RuntimeError("invalid native continuation length")
         output.extend(ids)
         windows += 1
-        if ids[-1] in eos_ids or (stopped is not None and stopped()):
+        if stopped is not None and stopped():
+            return output, windows
+        if ids and ids[-1] in eos_ids:
             return output, windows
         if len(ids) < count:
             raise RuntimeError(
@@ -162,9 +167,8 @@ def main(args):
         folder = args.out / args.arm
         folder.mkdir(exist_ok=True)
         setup_status(f"Loading the {passes}-pass model onto both GPUs")
-        with (
-            monitor(folder),
-            rollout_engine(
+        def engine():
+            return rollout_engine(
                 args.engine,
                 args.pack,
                 args.expert_profile,
@@ -181,8 +185,10 @@ def main(args):
                 expected_eos_ids=eos_ids,
                 read_chunk=rules["prefill_chunk"],
                 short_read=rules["short_read_tokens"],
-            ) as proc,
-        ):
+            )
+
+        with monitor(folder), ExitStack() as runtime:
+            proc = runtime.enter_context(engine())
             if raw:
                 trace = log.read_text()
                 if (
@@ -209,6 +215,12 @@ def main(args):
                 req = json.loads(line)
                 if req == "quit":
                     break
+                if req == "reload" and proc is None:
+                    proc = runtime.enter_context(engine())
+                    send(dict(ready=True))
+                    continue
+                remaining = min(req["remaining_seconds"], rules["problem_time_limit_seconds"])
+                deadline = time.monotonic() + remaining
                 prompt = encode_dialog(encoder, tok, req["messages"], thinking)
                 if len(prompt) + 8 >= context:
                     send(dict(overflow=len(prompt)))
@@ -218,9 +230,13 @@ def main(args):
                 guard = RepetitionGuard()
                 repetition = None
 
+                def record_input(count):
+                    nonlocal processed_input
+                    processed_input += count
+
                 def generate(prefix, count, offset):
-                    nonlocal processed_input, repetition
-                    processed_input += len(prefix)
+                    if time.monotonic() >= deadline:
+                        return []
                     if offset:
                         send(dict(emitted=offset, refill_tokens=len(prefix)))
                     def observe(n, tokens):
@@ -247,18 +263,29 @@ def main(args):
                         **sampling,
                         penalty_last_n=rules["penalty_last_n"],
                         on_tokens=observe,
+                        deadline=deadline,
+                        on_prompt_read=record_input,
                     )
                     return ids
 
                 ids, windows = generate_until_eos(
-                    prompt, context, eos_ids, generate, stopped=lambda: repetition is not None
+                    prompt, context, eos_ids, generate,
+                    stopped=lambda: repetition is not None or time.monotonic() >= deadline,
                 )
                 visible, usage = split_output(ids, open_think, close_think, eos_ids, thinking)
+                stop_reason = "repetition" if repetition else "timeout" if time.monotonic() >= deadline else "eos"
+                reload_needed = proc.poll() == -signal.SIGKILL and time.monotonic() >= deadline
+                if reload_needed:
+                    # Unwind the killed process without sending QUIT to a closed pipe.
+                    error = TimeoutError("Basalt did not acknowledge STOP")
+                    runtime.__exit__(type(error), error, None)
+                    proc = None
                 send(
                     dict(
-                        text=tok.decode(visible),
+                        text=tok.decode(visible) if stop_reason == "eos" else "",
                         tokens=len(ids),
-                        stop_reason="repetition" if repetition else "eos",
+                        stop_reason=stop_reason,
+                        reload_needed=reload_needed,
                         repetition=repetition,
                         windows=windows,
                         usage=dict(

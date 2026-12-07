@@ -88,6 +88,10 @@ def verify_trajectory(folder, trial, rules):
         stream = folder / (trial["id"] + ".stream.jsonl")
         if stream.exists() and first_stream_repetition(stream, trial["repetition"].get("policy", GUARD_POLICY)) != trial["repetition"]:
             raise ValueError(f"repetition differs from the saved stream: {stream}")
+    if trial.get("exit_status") == "TimeExceeded" and (
+        trial["text"] != "" or config["agent"]["wall_time_limit_seconds"] != rules["problem_time_limit_seconds"]
+    ):
+        raise ValueError(f"timeout differs from the registered problem deadline: {path}")
     return dict(trajectory_sha256=file_sha256(path), exit_status=info["exit_status"])
 
 
@@ -118,13 +122,27 @@ def backend(command, arm, folder, rules, mode, observe=False, penalty_last_n=Non
                 proc.stdin.write(json.dumps(req) + "\n")
                 proc.stdin.flush()
 
-            def ask(messages, prior_tokens):
-                write(dict(messages=messages, observe=observe))
+            reload_needed = False
+
+            def ready():
+                nonlocal reload_needed
+                if reload_needed:
+                    activity(folder, "loading")
+                    write("reload")
+                    if receive() != {"ready": True}:
+                        raise RuntimeError("backend did not reload after the deadline")
+                    reload_needed = False
+
+            def ask(messages, prior_tokens, deadline):
+                nonlocal reload_needed
+                write(dict(messages=messages, observe=observe,
+                           remaining_seconds=max(0, deadline - time.monotonic())))
                 state = json.loads((folder / "activity.json").read_text())
                 first_chunk = None
                 while True:
                     answer = receive()
                     if "emitted" not in answer:
+                        reload_needed = answer.get("reload_needed", False)
                         return answer
                     now = time.time()
                     count = answer["emitted"]
@@ -177,7 +195,7 @@ def backend(command, arm, folder, rules, mode, observe=False, penalty_last_n=Non
             if dest.exists() and json.loads(dest.read_text()) != stamp:
                 raise ValueError("backend changed during resume")
             atomic(dest, stamp)
-            yield ask
+            yield ask, ready
             write("quit")
             atomic(folder / "peak.json", receive()["vram"])
             # A remote backend can restore its normal inference service on exit.
@@ -211,10 +229,10 @@ def run_arm(arm, command, args, rules, data, ids):
     rows = []
     activity(folder, "loading")
     observe = bool(getattr(args, "paired_aime", None) or getattr(args, "trace_output", False))
-    session = nullcontext(None) if done else backend(
+    session = nullcontext((None, None)) if done else backend(
         command, arm, folder, rules, args.mode, observe, getattr(args, "penalty_last_n", None)
     )
-    with session as ask:
+    with session as (ask, ready):
         for task in ids:
             dest = folder / (task + ".json")
             trace = folder / (task + ".traj.json")
@@ -225,8 +243,10 @@ def run_arm(arm, command, args, rules, data, ids):
             if not fresh:
                 trial = json.loads(dest.read_text())
             else:
+                ready()
                 if observe:
                     (folder / (task + ".stream.jsonl")).write_text("")
+                deadline = time.monotonic() + rules["problem_time_limit_seconds"]
                 times = dict(started=activity(folder, "running", task))
                 atomic(timing_file, times)
                 if math:
@@ -239,7 +259,7 @@ def run_arm(arm, command, args, rules, data, ids):
                         "\n\nSolve the problem. You may show your work. "
                         "End with a separate line in the form Final: NNN, with your three-digit answer."
                     )
-                    trial = run_agent(prompt, ask, rules, AnswerSheet(), trace)
+                    trial = run_agent(prompt, ask, rules, AnswerSheet(), trace, deadline=deadline)
                 else:
 
                     def start_grading():
@@ -254,13 +274,15 @@ def run_arm(arm, command, args, rules, data, ids):
                         args.pytest,
                         ask,
                         trace,
+                        deadline=deadline,
                         on_grade=start_grading,
                     )
                 trial.update(id=task, suite="aime" if math else "terminal")
             evidence = verify_trajectory(folder, trial, rules)
             interrupted = trial["exit_status"] == "OperatorInterrupted"
             repeated = trial["exit_status"] == "RepeatedOutput"
-            if repeated:
+            timed_out = trial["exit_status"] == "TimeExceeded"
+            if repeated or timed_out:
                 trial["passed"] = False
             elif math and not interrupted:
                 guess = final_integer(trial["text"])
@@ -303,7 +325,7 @@ def run_arm(arm, command, args, rules, data, ids):
             row["windows"] = trial["windows"]
             if repeated:
                 row["repetition"] = trial["repetition"]
-            elif math and not interrupted:
+            elif math and not interrupted and not timed_out:
                 row["parsed"] = trial["parsed"]
             rows.append(row | evidence)
             verdict = "UNFINISHED" if interrupted else ("PASS" if trial["passed"] else "FAIL")
@@ -377,6 +399,7 @@ def run_registered(args):
     run_config = dict(
         mode=args.mode, sampling=rules["sampling_profiles"][args.mode],
         penalty_last_n=rules["penalty_last_n"], protocol=file_sha256(PROTOCOL),
+        problem_time_limit_seconds=rules["problem_time_limit_seconds"],
     )
     paired = getattr(args, "paired_aime", None)
     if paired:

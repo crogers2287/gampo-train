@@ -361,7 +361,7 @@ def test_repetition_failure_keeps_last_call_usage_and_submits_no_answer(tmp_path
     from eval.quick20 import verify_trajectory
 
     rules = json.loads((Path(__file__).resolve().parents[1] / "eval/quick20.json").read_text())
-    def ask(messages, prior_tokens):
+    def ask(messages, prior_tokens, deadline):
         return dict(text="Final: 123", tokens=2048, windows=1, stop_reason="repetition",
                     usage=dict(first_input=100, input_processed=100, regular=2048, thinking=0, control=0),
                     repetition=dict(period_characters=600, consecutive_copies=8))
@@ -374,6 +374,102 @@ def test_repetition_failure_keeps_last_call_usage_and_submits_no_answer(tmp_path
     )
     with pytest.raises(ValueError, match="differs from the saved stream"):
         verify_trajectory(tmp_path, result | dict(id="example", suite="aime"), rules)
+
+
+@pytest.mark.parametrize("partial", [0, 3])
+def test_deadline_stops_even_a_silent_native_request_and_drains_before_next(partial):
+    import subprocess
+    import sys
+    import time
+    from strata_kernels.qwen4_rollouts import sample
+
+    worker = """
+import sys
+assert input().startswith('GEN ')
+for _ in range(int(sys.argv[1])):
+    print('P 7 -0.25\\nT 7', flush=True)
+assert input() == 'STOP'
+print(f'DONE {sys.argv[1]} 1 0 0 cancel 0 0 0 0 0 0 0 0 0 0 0', flush=True)
+for line in sys.stdin:
+    if line.startswith('GEN '):
+        print('P 9 -0.1\\nT 9\\nDONE 1 1 0 0 stop', flush=True)
+        break
+"""
+    with subprocess.Popen([sys.executable, "-u", "-c", worker, str(partial)],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+        try:
+            reads = []
+            deadline = time.monotonic() + 0.2
+            ids, _ = sample(proc, [1], 1000, 818, deadline=deadline, on_prompt_read=reads.append)
+            assert deadline <= time.monotonic() < deadline + 3
+            assert ids == [7] * partial and reads == [0]
+            assert sample(proc, [2], 1, 818)[0] == [9]
+        finally:
+            proc.kill()
+
+
+def test_problem_deadline_is_shared_by_tool_calls_and_rejects_late_actions(tmp_path):
+    pytest.importorskip("minisweagent")
+    from types import SimpleNamespace
+    from eval import quick20_mini as mini
+    from eval.quick20 import PROTOCOL
+    from eval.quick20_watch import failure_reason
+
+    rules = json.loads(PROTOCOL.read_text())
+    assert rules["problem_time_limit_seconds"] == 900
+    deadlines, commands = [], []
+    class Shell:
+        config = SimpleNamespace(timeout=28)
+        def serialize(self):
+            return {"info": {"config": {"environment_type": "test-shell"}}}
+        def get_template_vars(self):
+            return {}
+        def execute(self, action, timeout):
+            commands.append(action["command"])
+            assert 0 < timeout <= 28
+            return {"output": "ok", "returncode": 0}
+
+    def ask(messages, prior, deadline):
+        deadlines.append(deadline)
+        return dict(text="```bash\necho test\n```", tokens=5, windows=1,
+                    stop_reason="timeout" if prior else "eos",
+                    usage=dict(first_input=3, input_processed=3, regular=5, thinking=0, control=0))
+    result = mini.run_agent("task", ask, rules, Shell(), tmp_path / "trace.json")
+    assert len(deadlines) == 2 and deadlines[0] == deadlines[1]
+    assert len(commands) == 1 and result["text"] == ""
+    assert result["tokens"] == result["usage"]["regular"] == 10
+    assert result["exit_status"] == "TimeExceeded"
+    assert failure_reason(result | {"passed": False}) == "Time limit reached"
+
+
+def test_deadline_kills_an_unresponsive_worker_and_keeps_emitted_tokens():
+    import signal
+    import subprocess
+    import sys
+    import time
+    from strata_kernels.qwen4_rollouts import sample
+
+    worker = "import time; input(); print('P 7 -0.25\\nT 7', flush=True); time.sleep(10)"
+    with subprocess.Popen([sys.executable, "-u", "-c", worker], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as proc:
+        deadline = time.monotonic() + 0.2
+        ids, _ = sample(proc, [1], 1000, 818, deadline=deadline)
+        assert proc.returncode == -signal.SIGKILL and ids == [7]
+        assert time.monotonic() < deadline + 5
+
+
+def test_terminal_command_gets_only_remaining_time_and_late_submission_fails(monkeypatch):
+    pytest.importorskip("minisweagent")
+    from types import SimpleNamespace
+    from eval import quick20_mini as mini
+    clock = iter([100.25, 101.01])
+    monkeypatch.setattr(mini, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    def late_command(action, timeout):
+        assert timeout == 0.75
+        raise mini.Submitted({"role": "exit", "content": "finished"})
+    env = SimpleNamespace(config=SimpleNamespace(timeout=28), execute=late_command)
+    with pytest.raises(mini.TimeExceeded):
+        mini.TimedEnvironment(env, 101).execute({"command": "test"})
 
 
 def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypatch):
