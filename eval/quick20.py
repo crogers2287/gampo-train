@@ -85,6 +85,9 @@ def verify_trajectory(folder, trial, rules):
     if trial.get("exit_status") == "RepeatedOutput":
         if not trial.get("repetition") or trace["messages"][-1]["extra"].get("repetition") != trial["repetition"]:
             raise ValueError(f"missing repetition evidence: {path}")
+        stream = folder / (trial["id"] + ".stream.jsonl")
+        if stream.exists() and first_stream_repetition(stream) != trial["repetition"]:
+            raise ValueError(f"repetition differs from the saved stream: {stream}")
     return dict(trajectory_sha256=file_sha256(path), exit_status=info["exit_status"])
 
 

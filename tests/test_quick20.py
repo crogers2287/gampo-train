@@ -333,6 +333,11 @@ def test_repetition_failure_keeps_last_call_usage_and_submits_no_answer(tmp_path
     assert result["exit_status"] == "RepeatedOutput" and result["text"] == ""
     assert result["turns"] == 1 and result["usage"]["regular"] == 2048
     assert verify_trajectory(tmp_path, result | dict(id="example", suite="aime"), rules)
+    (tmp_path / "example.stream.jsonl").write_text(
+        json.dumps(dict(prior_tokens=0, emitted=2048, excerpt="A changing response.")) + "\n"
+    )
+    with pytest.raises(ValueError, match="differs from the saved stream"):
+        verify_trajectory(tmp_path, result | dict(id="example", suite="aime"), rules)
 
 
 def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypatch):
