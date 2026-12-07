@@ -267,3 +267,24 @@ def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypat
     assert list(result["arms"]) == ["base", "bare_loop"]
     assert result["changes"]["one_to_two"]["lost"] == selected
     assert result["third_pass_selection"] is None
+
+
+def test_bare_three_pass_can_reserve_room_for_both_primary_gpu_stages(tmp_path):
+    import sys
+    from strata_kernels.qwen4_rollouts import rollout_engine
+
+    engine = tmp_path / "engine"
+    engine.write_text(
+        f"#!{sys.executable}\nimport sys\n"
+        "args = sys.argv[1:]\n"
+        "assert args[args.index('--vram-reserve-mib')+1] == '5120'\n"
+        "assert args[args.index('--peer-reserve-mib')+1] == '4096'\n"
+        "assert args[args.index('--max-context')+1] == '262144'\n"
+        "print('READY 262144 stop', flush=True)\n"
+        "assert input() == 'QUIT'\n"
+    )
+    engine.chmod(0o700)
+    with rollout_engine(engine, "pack", "profile", "dual_5060ti_16gb", None, 262144,
+                        tmp_path / "native.log", passes=3, bare_loop=True,
+                        reserve_mib=5120, peer_reserve_mib=4096):
+        pass

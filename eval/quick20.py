@@ -101,7 +101,7 @@ def backend(command, arm, folder, rules, mode, observe=False):
                     if "excerpt" in answer:
                         path = folder / (state["task"] + ".stream.jsonl")
                         with path.open("a") as log:
-                            print(json.dumps(dict(time=now, **answer)), file=log)
+                            print(json.dumps(dict(time=now, prior_tokens=prior_tokens, **answer)), file=log)
                     atomic(
                         folder / "activity.json",
                         state | dict(tokens=prior_tokens + answer["emitted"]),
@@ -169,7 +169,7 @@ def run_arm(arm, command, args, rules, data, ids):
     )
     rows = []
     activity(folder, "loading")
-    observe = bool(getattr(args, "paired_aime", None))
+    observe = bool(getattr(args, "paired_aime", None) or getattr(args, "trace_output", False))
     session = nullcontext(None) if done else backend(command, arm, folder, rules, args.mode, observe)
     with session as ask:
         for task in ids:
@@ -447,6 +447,7 @@ if __name__ == "__main__":
         p.add_argument("--" + field, type=Path, required=True)
     for field in ["terminal", "python", "pytest"]:
         p.add_argument("--" + field, type=Path)
+    p.add_argument("--trace-output", action="store_true", help="Save timestamped model output as each answer is generated")
     p.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())

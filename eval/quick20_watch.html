@@ -297,7 +297,9 @@
         if (!r.ok) throw Error();
         const s = await r.json();
         document.querySelector("#third").hidden = s.arms.length < 3;
-        if (s.run_config?.tasks) document.querySelector("#scope").textContent = "AIME replay · No answer-token limit";
+        document.querySelector("#scope").textContent = s.run_config?.tasks
+          ? "AIME replay · No answer-token limit"
+          : "16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit";
         if (s.run_config?.sampling) {
           const {mode, sampling} = s.run_config;
           document.querySelector("#sampling").textContent =

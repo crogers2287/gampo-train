@@ -102,6 +102,12 @@ def main(args):
         args.out.mkdir(exist_ok=True, parents=True)
         profile = arm["hardware"]
         context = rules["context_by_hardware"][profile]
+        peer_reserve = rules["loop_reserve_mib"] if raw else None
+        primary_reserve = peer_reserve
+        if passes == 3:
+            # Two stages allocate expert caches on GPU 0. The first must leave
+            # the second some space above the reserve used by the split stages.
+            primary_reserve += 1024
         log = args.out / (args.arm + ".log")
         log.write_text("")
         control = encode_prompt(
@@ -141,7 +147,7 @@ def main(args):
             overlay=None,
             trained_parameters=0,
             placement="registered_middle" if raw else "stock",
-            loop_reserve_mib=rules["loop_reserve_mib"] if raw else None,
+            loop_reserve_mib=primary_reserve,
             expert_kernels="stock",
             engine=file_sha256(args.engine),
             stock=stock,
@@ -151,6 +157,8 @@ def main(args):
             sampling=sampling,
             penalty_last_n=rules["penalty_last_n"],
         )
+        if primary_reserve != peer_reserve:
+            stamp["peer_reserve_mib"] = peer_reserve
         folder = args.out / args.arm
         folder.mkdir(exist_ok=True)
         setup_status(f"Loading the {passes}-pass model onto both GPUs")
@@ -167,7 +175,8 @@ def main(args):
                 passes=stamp["passes"],
                 bare_loop=raw,
                 stock_placement=not raw,
-                reserve_mib=rules["loop_reserve_mib"] if raw else None,
+                reserve_mib=primary_reserve,
+                peer_reserve_mib=peer_reserve,
                 stock_expert_kernels=True,
                 expected_eos_ids=eos_ids,
                 read_chunk=rules["prefill_chunk"],
