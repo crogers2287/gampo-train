@@ -96,3 +96,7 @@ python3 eval/run_3arm_eval.py seal --arm stock --manifest "$OUT/manifest.json" -
 During supervised training the output head sums products of signed 8-bit integers across 2,048 dimensions. The largest possible sum fits in a signed 32-bit integer. The trainer can compute these sums on the GPU’s integer matrix units and apply the original two FP32 scales in the same order. The immutable pack and pinned Basalt engine are unchanged.
 
 On a real 657-token coding example with 171 supervised positions, both implementations gave byte-identical target log probabilities, anchor IDs and probabilities, KL, objective and hidden-state gradients. The timed block included anchor selection, scoring across the full vocabulary and backpropagation through the head. It took 0.89 seconds on Randy compared with 12.77–13.75 seconds using FP64. On tenspeed it took 0.95 seconds compared with 12.45–13.34 seconds. These are output-head timings. Other model layers and fresh answer generation take additional time. [Hardware measurements](../tests/fixtures/phase5_tiled_int8_head.json)
+
+## Previous two-pass checkpoint
+
+Tenspeed generated all 696 answers with the earlier two-pass overlay before the two trained arms finished. Peak memory was 12,688 and 13,228 MiB. Fred reproduced the journal hash from the saved files without grading any answers. The final comparison will also report the trained two-pass model's gain over this checkpoint. [Blinded receipt](../eval/seals/prior.json)

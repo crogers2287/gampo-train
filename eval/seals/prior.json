@@ -1,0 +1,25 @@
+{
+  "role": "looped",
+  "passes": 2,
+  "engine_sha256": "c30ce94c57d1c336be3b66c610aade0635a1282eba313fb2f9a336a94e5d7fde",
+  "manifest_sha256": "b6da8d7dfe58414d77abf8e0353e9d37a0a62890634961f4702495b729bb03c3",
+  "overlay_sha256": "9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469",
+  "hw": "dual_5060ti_16gb",
+  "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+  "trials": 696,
+  "journal_sha256": "bd5c23cacdb7fe2070b5e34d4a32eae6d4da3c4a709f517d1af5fd8dd96e4aa1",
+  "vram": {
+    "devices": [
+      "GPU-e28190bf-b545-49ab-11dc-1778f59bd16d",
+      "GPU-58f7386b-8be0-3238-1d6a-e7672a18fae0"
+    ],
+    "peak_mib": [
+      12688,
+      13228
+    ],
+    "total_mib": [
+      16311,
+      16311
+    ]
+  }
+}
