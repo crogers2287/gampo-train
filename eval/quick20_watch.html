@@ -342,7 +342,16 @@
         document.querySelector("#rows").replaceChildren(
           ...s.tasks.map((id) => {
             let tr = el("tr");
-            tr.append(el("td", title(id)));
+            const question = el("td", title(id));
+            if (s.question_tokens?.[id] != null)
+              question.append(
+                el(
+                  "small",
+                  s.question_tokens[id] + " question tokens",
+                  "reason",
+                ),
+              );
+            tr.append(question);
             s.arms.forEach((a) => {
               let x = a.scores[id],
                 state = x
@@ -351,7 +360,9 @@
                     : "fail"
                   : a.task === id && ["running", "grading"].includes(a.phase)
                     ? a.phase
-                    : "queued",
+                    : a.passes === 3 && s.skipped.includes(id)
+                      ? "skipped"
+                      : "queued",
                 cell = el("td"),
                 badge = el(
                   "span",
@@ -361,6 +372,7 @@
                     running: "Working",
                     grading: "Grading",
                     queued: "—",
+                    skipped: "Skipped",
                   }[state],
                   state,
                 );
@@ -370,7 +382,7 @@
                   x.turns +
                   " model calls" +
                   (x.limit ? " · Limit reached" : "") +
-                  (x.parsed === false ? " · No final number" : "")
+                  (x.reason ? " · " + x.reason : "")
                 : state === "queued"
                   ? "Awaiting attempt"
                   : state;
@@ -389,6 +401,26 @@
                 cell.append(
                   el("small", duration(Math.max(0, s.now - a.since)), "reason"),
                 );
+              if (x?.usage?.regular != null) {
+                cell.append(
+                  el(
+                    "small",
+                    x.usage.regular.toLocaleString() +
+                      " regular · " +
+                      x.usage.thinking.toLocaleString() +
+                      " thinking",
+                    "reason",
+                  ),
+                );
+                badge.title +=
+                  " · " +
+                  x.usage.first_input +
+                  " initial prompt tokens · " +
+                  x.usage.input_processed +
+                  " input tokens processed in all windows · " +
+                  x.usage.control +
+                  " control tokens";
+              }
               if (x?.reason) {
                 cell.append(el("small", x.reason, "reason"));
               }
@@ -397,9 +429,13 @@
             return tr;
           }),
         );
-        const total = s.tasks.length * s.arms.length;
+        const total = s.tasks.length * 2 + s.eligible.length;
         document.querySelector("#count").textContent =
-          complete + " of " + total + " scored";
+          complete +
+          " of " +
+          total +
+          " scored" +
+          (s.undecided ? " · " + s.undecided + " eligibility pending" : "");
         document.querySelector("#totals").textContent =
           correct + " passed · " + (complete - correct) + " failed";
         let bar = document.querySelector("#bar");

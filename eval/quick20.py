@@ -1,7 +1,6 @@
 """Run the registered 16 AIME and four Terminal-Bench tasks on base and bare-loop Qwen4."""
 
 import argparse
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 import hashlib
@@ -138,12 +137,11 @@ def activity(folder, phase, task=None):
     return when
 
 
-def run_arm(arm, command, args, rules, data):
+def run_arm(arm, command, args, rules, data, ids):
     from eval.quick20_mini import AnswerSheet, run_agent
 
     folder = args.out / arm
     questions = {q["id"]: q for q in rules["aime"]}
-    ids = [*questions, *rules["terminal"]]
     done = (folder / "peak.json").is_file() and all(
         (folder / (i + ".json")).is_file() for i in ids
     )
@@ -214,6 +212,17 @@ def run_arm(arm, command, args, rules, data):
                 row.update(
                     {k: times[k] for k in ("seconds", "grading_seconds") if k in times}
                 )
+            usage_file = folder / (task + ".tokens.json")
+            if "usage" in trial:
+                row["usage"] = trial["usage"]
+            elif usage_file.exists():
+                row["usage"] = json.loads(usage_file.read_text())
+            if (
+                "usage" in row
+                and sum(row["usage"][k] for k in ("regular", "thinking", "control"))
+                != row["tokens"]
+            ):
+                raise ValueError("output token counters do not add up")
             row["windows"] = trial["windows"]
             if math:
                 row["parsed"] = trial["parsed"]
@@ -229,6 +238,21 @@ def run_arm(arm, command, args, rules, data):
     activity(folder, "done")
     return dict(
         rows=rows, stamp=stamp, vram=json.loads((folder / "peak.json").read_text())
+    )
+
+
+def third_pass_selection(ids, first, second):
+    if any([row["id"] for row in rows] != ids for rows in (first, second)):
+        raise ValueError("first and second scores are incomplete or out of order")
+    passed_both = {
+        a["id"]
+        for a, b in zip(first, second, strict=True)
+        if a["passed"] and b["passed"]
+    }
+    return dict(
+        rule="failed_one_or_two",
+        eligible=[i for i in ids if i not in passed_both],
+        skipped=[i for i in ids if i in passed_both],
     )
 
 
@@ -259,10 +283,8 @@ def run(args):
     )
     data = {r["id"]: r for r in map(json.loads, args.aime.read_text().splitlines())}
     commands = json.loads(args.backend.read_text())
-    lanes = defaultdict(list)
-    for arm, settings in rules["arms"].items():
-        lanes[settings["hardware"]].append(arm)
-    if set(commands) != set(lanes) or any(
+    profiles = {v["hardware"] for v in rules["arms"].values()}
+    if set(commands) != profiles or any(
         not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd)
         for cmd in commands.values()
     ):
@@ -270,29 +292,42 @@ def run(args):
             "expected one backend argument array per registered hardware profile"
         )
 
-    def run_lane(profile):
-        outputs = {}
-        for arm in lanes[profile]:
-            folder = args.out / arm
-            folder.mkdir(parents=True, exist_ok=True)
-            try:
-                outputs[arm] = run_arm(arm, commands[profile], args, rules, data)
-            except BaseException:
-                activity(folder, "error")
-                raise
-        return outputs
+    def evaluate(arm, ids):
+        folder = args.out / arm
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            if not ids:
+                activity(folder, "done")
+                return dict(rows=[], stamp=None, vram=None)
+            return run_arm(
+                arm, commands[rules["arms"][arm]["hardware"]], args, rules, data, ids
+            )
+        except BaseException:
+            activity(folder, "error")
+            raise
 
+    ids = [q["id"] for q in rules["aime"]] + list(rules["terminal"])
     results = {}
-    with ThreadPoolExecutor(max_workers=len(lanes)) as pool:
-        jobs = [pool.submit(run_lane, profile) for profile in lanes]
-        for job in jobs:
-            results.update(job.result())
-    first, second, third = [results[name] for name in rules["arms"]]
-    if len({x["stamp"]["engine"] for x in results.values()}) != 1:
-        raise ValueError("the three arms require the same diagnostic executable")
-    if second["vram"]["devices"] != third["vram"]["devices"]:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = {arm: pool.submit(evaluate, arm, ids) for arm in ("base", "bare_loop")}
+        for arm, job in jobs.items():
+            results[arm] = job.result()
+    first, second = results["base"], results["bare_loop"]
+    selection = third_pass_selection(ids, first["rows"], second["rows"])
+    selection_file = args.out / "third-pass-selection.json"
+    if selection_file.exists() and json.loads(selection_file.read_text()) != selection:
+        raise ValueError(
+            "third-pass selection differs from persisted first and second results"
+        )
+    atomic(selection_file, selection)
+    third = evaluate("bare_loop_3", selection["eligible"])
+    results["bare_loop_3"] = third
+    tested = [x for x in results.values() if x["rows"]]
+    if len({x["stamp"]["engine"] for x in tested}) != 1:
+        raise ValueError("the compared arms require the same diagnostic executable")
+    if third["rows"] and second["vram"]["devices"] != third["vram"]["devices"]:
         raise ValueError("two and three passes must share the same GPU pair")
-    controls = [v["stamp"]["stock_control"] for v in (first, second, third)]
+    controls = [v["stamp"]["stock_control"] for v in tested]
     cross_error = max(
         abs(a - b)
         for ctrl in controls
@@ -315,8 +350,10 @@ def run(args):
         ("one_to_two", first, second),
         ("two_to_three", second, third),
     ):
-        paired = list(zip(old["rows"], new["rows"], strict=True))
-        if len(paired) != 20 or any(a["id"] != b["id"] for a, b in paired):
+        expected = ids if name == "one_to_two" else selection["eligible"]
+        old_rows = {row["id"]: row for row in old["rows"]}
+        paired = [(old_rows[i], b) for i, b in zip(expected, new["rows"], strict=True)]
+        if any(a["id"] != b["id"] for a, b in paired):
             raise ValueError("question identities differ between arms")
         swings[name] = {
             label: [
@@ -333,6 +370,7 @@ def run(args):
             harness=harness,
             counts=counts,
             changes=swings,
+            third_pass_selection=selection,
             arms=results,
             stock_cross_rig_max_error=cross_error,
         ),

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,20 @@ def read(path):
         return json.loads(path.read_text())
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
+
+
+def failure_reason(trial):
+    if trial["passed"]:
+        return None
+    if trial.get("parsed") is False:
+        final = re.findall(
+            r"(?im)^\s*(?:final(?: answer)?|answer)\s*[:=]\s*(-?\d+)\s*[.!]?\s*$",
+            trial.get("text", ""),
+        )
+        if final and (len(final[-1]) > 3 or final[-1].startswith("-")):
+            return f"{final[-1][:24]} · outside 000–999"
+        return "Token limit" if trial.get("hit_cap") else "No final number"
+    return "Wrong number" if trial.get("parsed") is True else "Task checks failed"
 
 
 def scoreboard(out):
@@ -39,30 +54,21 @@ def scoreboard(out):
                         if line.startswith("QUICK20 "):
                             phase = line.removeprefix("QUICK20 ")[:110]
         if phase == "queued" and spec["passes"] == 3:
-            phase = "Starts after two passes finish"
+            phase = "Runs questions missed by one or two passes"
         scores = {}
         for task in tasks:
             trial = read(folder / (task + ".json"))
             if type(trial.get("passed")) is bool:
                 timing = read(folder / (task + ".timing.json"))
                 scores[task] = dict(
+                    usage=trial.get("usage") or read(folder / (task + ".tokens.json")),
                     seconds=timing.get("seconds"),
                     grading_seconds=timing.get("grading_seconds"),
                     passed=trial["passed"],
                     tokens=trial["tokens"],
                     turns=trial["turns"],
                     limit=trial["hit_cap"],
-                    reason=(
-                        None
-                        if trial["passed"]
-                        else "Token limit"
-                        if trial["hit_cap"] and trial.get("parsed") is False
-                        else "No final number"
-                        if trial.get("parsed") is False
-                        else "Wrong number"
-                        if trial.get("parsed") is True
-                        else "Task checks failed"
-                    ),
+                    reason=failure_reason(trial),
                     parsed=trial.get("parsed"),
                     finished=(folder / (task + ".json")).stat().st_mtime,
                 )
@@ -81,7 +87,28 @@ def scoreboard(out):
                 scores=scores,
             )
         )
-    return dict(tasks=tasks, arms=arms, now=time())
+    first, second = (a["scores"] for a in arms[:2])
+    skipped = [
+        i
+        for i in tasks
+        if first.get(i, {}).get("passed") is True
+        and second.get(i, {}).get("passed") is True
+    ]
+    eligible = [
+        i
+        for i in tasks
+        if first.get(i, {}).get("passed") is False
+        or second.get(i, {}).get("passed") is False
+    ]
+    return dict(
+        tasks=tasks,
+        arms=arms,
+        now=time(),
+        question_tokens=read(HERE / "quick20_question_tokens.json"),
+        eligible=eligible,
+        skipped=skipped,
+        undecided=len(tasks) - len(skipped) - len(eligible),
+    )
 
 
 class Handler(BaseHTTPRequestHandler):

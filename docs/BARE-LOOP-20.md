@@ -1,6 +1,6 @@
 # Does an extra pass help before training?
 
-The frozen Qwen4 model takes the same 20 questions with one, two and three passes through layers 12 through 27. Each repeat uses the preceding pass’s output directly and has its own attention and recurrent state. Each version gets one attempt per question with zero learned overlay parameters. This public test runs separately from the locked coding experiment.
+The frozen Qwen4 model takes all 20 questions with one and two passes through layers 12 through 27. The three-pass run takes only questions missed by either of the first two versions. A question both passed is skipped. Each repeat uses the preceding pass’s output directly and has its own attention and recurrent state. Each scheduled version gets one attempt per question with zero learned overlay parameters. This public test runs separately from the locked coding experiment.
 
 | Questions | What counts as correct |
 |---|---|
@@ -39,10 +39,24 @@ Run the read-only viewer alongside the task driver and open its address in a bro
 python3 eval/quick20_watch.py --out "$DATA/results" --bind 127.0.0.1 --port 8765
 ```
 
-The board refreshes every two seconds. Each cell reports the score as soon as the answer is graded. Elapsed time starts when the driver opens the question and ends when it saves the score. Terminal timing includes container setup, tool use and the original grader, with grading time shown separately. The bottom bar counts completed, scored attempts out of 60. The exported result lists question-level gains and losses between one and two passes and between two and three passes.
+The board refreshes every two seconds. Each cell reports the score as soon as the answer is graded. Elapsed time starts when the driver opens the question and ends when it saves the score. Terminal timing includes container setup, tool use and the original grader, with grading time shown separately. The bottom bar counts scored attempts against the 40 first- and second-pass trials plus the third-pass trials already known to be eligible. Pending eligibility is shown separately. The exported result lists question-level gains and losses between the first two versions on all 20 questions. It compares two and three passes only on the selected subset. Skipped questions receive no three-pass score.
 
 ## First-question audit
 
 On the uncapped run, stock submitted `Final: 276` after 1,713 tokens and 15.8 seconds. The original prompt reached the agent intact. The grader extracted 276 and the generation ended with EOS in its first context window. Enumerating all 720 permutations gives 396 valid permutations. Stock omitted all 120 single cycles of length six. Its sum for the other valid cases was correct.
 
 An earlier two-pass answer to AIME I question 9 reached the former 2,048-token limit before submitting a number. The current scoreboard starts with fresh attempts on all questions.
+
+
+## Token counts and the question 9 timing outlier
+
+Question tokens count the original task wording with the frozen pack’s tokenizer. The initial prompt also includes the system message, chat markup and answer instructions. Input processed includes later turns and any context rereads. Each emitted token counts once as regular output, explicitly marked thinking, or a control token such as EOS. The direct-answer template closes the thinking span before generation. Reasoning written in the answer counts as regular output. The extra layer visits produce no text tokens of their own.
+
+For 2026 AIME I question 9, both versions received the same 174-token question and 250-token initial prompt. The table records native generation and the time from question start to saved score.
+
+| Version | Regular | Marked thinking | End tokens | Input tokens processed | Seconds to score | Submitted |
+|---|---:|---:|---:|---:|---:|---:|
+| One pass on Randy | 13,290 | 0 | 1 | 8,684 | 186.2 | 701 |
+| Two passes on tenspeed | 2,785 | 0 | 1 | 250 | 39.4 | 4421 |
+
+Stock derived a probability of 3/2, noticed the contradiction, and revisited its counting. Its transcript contains 13 lines beginning with “Wait”. Crossing the context boundary twice added 70.5 seconds of prompt processing. The two-pass response multiplied probabilities of dependent sticker events and finished within its first window. It explicitly submitted 4421, outside the AIME range. Enumerating the 46,656 roll sequences gives 6,480 qualifying outcomes among 14,400 with all even stickers visible. The conditional probability is 9/20 and the requested answer is 029. Both native generations ended with EOS. The models ran on different rigs, so their decode rates alone do not isolate the cost of a layer visit.

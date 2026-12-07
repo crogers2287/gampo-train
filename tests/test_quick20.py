@@ -72,3 +72,35 @@ def test_generation_continues_past_physical_window_until_eos():
 
     tokens, windows = generate_until_eos([1, 2, 3], 24, 999, generate)
     assert tokens == expected and windows == len(calls) and windows > 3
+
+
+def test_target_third_pass_only_at_failures():
+    from eval.quick20 import third_pass_selection
+
+    ids = ["both_pass", "only_one_pass", "only_two_pass", "both_fail"]
+
+    def rows(values):
+        return [dict(id=i, passed=p) for i, p in zip(ids, values, strict=True)]
+
+    first = rows([True, True, False, False])
+    second = rows([True, False, True, False])
+    chosen = third_pass_selection(ids, first, second)
+    assert chosen["eligible"] == ids[1:] and chosen["skipped"] == ids[:1]
+    assert not third_pass_selection(ids, rows([True] * 4), rows([True] * 4))["eligible"]
+    with pytest.raises(ValueError):
+        third_pass_selection(ids, first[:-1], second)
+
+
+def test_token_accounting_and_out_of_range_submission():
+    from eval.quick20_native import output_usage
+    from eval.quick20_watch import failure_reason
+
+    assert output_usage([10, 20, 21, 30, 12, 99], 10, 30, 99) == {
+        "thinking": 2,
+        "regular": 1,
+        "control": 3,
+    }
+    assert (
+        failure_reason(dict(passed=False, parsed=False, text="Work\nFinal: 4421"))
+        == "4421 · outside 000–999"
+    )

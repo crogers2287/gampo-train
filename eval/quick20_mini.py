@@ -35,6 +35,9 @@ class BasaltModel:
         self.math = math
         self.tokens = 0
         self.windows = 0
+        self.usage = dict(
+            first_input=0, input_processed=0, thinking=0, regular=0, control=0
+        )
 
     def get_template_vars(self):
         return {}
@@ -65,6 +68,11 @@ class BasaltModel:
             raise ValueError(
                 "initial task or latest observation exceeds the fixed context"
             )
+        stats = response["usage"]
+        if not self.tokens:
+            self.usage["first_input"] = stats["first_input"]
+        for key in ("input_processed", "thinking", "regular", "control"):
+            self.usage[key] += stats[key]
         self.tokens += response["tokens"]
         if response["stop_reason"] != "eos":
             raise ValueError("incomplete model response")
@@ -117,4 +125,5 @@ def run_agent(task, ask, rules, env, trace):
         harness_version=__version__,
         hit_cap=False,
         windows=model.windows,
+        usage=model.usage,
     )

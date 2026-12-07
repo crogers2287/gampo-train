@@ -72,6 +72,20 @@ def generate_until_eos(prompt, context, eos, generate):
             )
 
 
+def output_usage(ids, open_think, close_think, eos):
+    thinking = False
+    counts = dict(thinking=0, regular=0, control=0)
+    for token in ids:
+        if token == open_think or token == close_think:
+            thinking = token == open_think
+            counts["control"] += 1
+        elif token == eos:
+            counts["control"] += 1
+        else:
+            counts["thinking" if thinking else "regular"] += 1
+    return counts
+
+
 def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
@@ -83,6 +97,8 @@ def main(args):
         if pack.sha256() != rules["base_sha256"]:
             raise ValueError("wrong base")
         tok = pack_tokenizer(pack, args.expert_profile.parents[2])
+        (open_think,) = tok.encode("<think>", parse_special=True)
+        (close_think,) = tok.encode("</think>", parse_special=True)
         args.out.mkdir(exist_ok=True, parents=True)
         profile = arm["hardware"]
         log = args.out / (args.arm + ".log")
@@ -172,7 +188,11 @@ def main(args):
                     continue
                 eos = pack.metadata["tokenizer.ggml.eos_token_id"]
 
+                processed_input = 0
+
                 def generate(prefix, count, offset):
+                    nonlocal processed_input
+                    processed_input += len(prefix)
                     ids, _ = sample(
                         proc,
                         prefix,
@@ -192,6 +212,11 @@ def main(args):
                         tokens=len(ids),
                         stop_reason="eos",
                         windows=windows,
+                        usage=dict(
+                            input_processed=processed_input,
+                            first_input=len(prompt),
+                            **output_usage(ids, open_think, close_think, eos),
+                        ),
                     )
                 )
         send(dict(vram=json.loads((folder / "peak.json").read_text())))
