@@ -18,6 +18,13 @@ def native_logit_tiles(view, hidden, v_tile):
     elif view.storage == "head_i8":
         scale = h.abs().amax(-1, keepdim=True) / 127
         activ = (h * torch.where(scale > 0, scale.reciprocal(), 0)).round().clamp(-127, 127)
+        # cuBLAS int8 GEMM needs aligned row counts. Only pad the short token
+        # dimension. The largest 2,048-element integer dot fits exactly in int32.
+        int8_activ = None
+        if h.is_cuda and h.shape[1] == 2048 and torch.cuda.get_device_capability(h.device)[0] >= 8:
+            if not (torch.is_grad_enabled() and h.requires_grad):
+                rows = max(32, ((len(h) + 7) // 8) * 8)
+                int8_activ = torch.nn.functional.pad(activ.to(torch.int8), (0, 0, 0, rows - len(h)))
     else:
         raise ValueError(f"unsupported stock head encoding {view.storage}")
     for col in range(0, len(view.data), v_tile):
@@ -26,11 +33,13 @@ def native_logit_tiles(view, hidden, v_tile):
             weight = view.decode(sl, device=h.device, dtype=torch.float64)
             tile = (activ.double() @ weight.T).float()
         else:
-            # Integer dots can exceed the exact FP32 integer range. A double GEMM
-            # gives the exact integer sum before the two native FP32 row scales.
-            weight = torch.from_numpy(view.data[sl].copy()).to(h.device, torch.float64)
+            weight = torch.from_numpy(view.data[sl].copy())
+            if int8_activ is not None and len(weight) % 8 == 0:
+                dots = torch._int_mm(int8_activ, weight.to(h.device).T)[:len(h)]
+            else:
+                dots = activ.double() @ weight.to(h.device, torch.float64).T
             weight_scale = torch.from_numpy(view.scales[sl].copy()).to(h.device)
-            tile = (activ.double() @ weight.T).float() * scale * weight_scale
+            tile = dots.float() * scale * weight_scale
         yield col, tile
 
 

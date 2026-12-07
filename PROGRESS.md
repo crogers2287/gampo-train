@@ -361,3 +361,9 @@
 - **Tests run & result** — Fred independently reproduced the journal SHA-256 `3aab7e0ccc4c515e21a5328ce37a5e4d9ac28960204fd5f92b4e74bc41fa888d` and matched the native engine and manifest fingerprints. The regression test detects a single changed byte before grading. All 30 Python tests and 3 subtests passed.
 - **Peak VRAM (GPU 0 / GPU 1)** — Stock evaluation used 11,246 / 11,786 MiB of 16,311 / 16,311 MiB.
 - **Next step** — Complete both warm-ups and paired reward training, then score all arms together. No locked Pass@1 or acceptance verdict has been calculated.
+
+- **Commit / Step** — Qualify integer output scoring on both Blackwell rigs.
+- **What changed** — The trainer now uses integer matrix multiplication for aligned signed 8-bit output tiles on supported GPUs. This speeds up a repeated training calculation while preserving the pinned Basalt release.
+- **Tests run & result** — Both rigs matched all 248k-vocabulary objective and hidden-gradient checks byte for byte, including all 171 supervised positions in a real coding example. The output-head calculation dropped from 12.77–13.75 s to 0.89 s on Randy and from 12.45–13.34 s to 0.95 s on tenspeed. The stock check stayed within 4.77e-7 nats. [Hardware measurements](tests/fixtures/phase5_tiled_int8_head.json)
+- **Peak VRAM (GPU 0 / GPU 1)** — During qualification, Randy used 13,621 / 10,071 MiB and tenspeed used 12,774 / 12,394 MiB.
+- **Next step** — Continue supervised training from Randy’s exact update-90 checkpoint. A separate shortcut that reused a whole frozen pass still failed byte-for-byte gradient checks. Repeating the original calculation also showed small gradient differences on tenspeed. The production run continues to compute those passes independently.

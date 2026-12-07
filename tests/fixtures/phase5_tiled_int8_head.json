@@ -1,0 +1,136 @@
+{
+  "dual_5060ti_16gb": {
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "engine_sha256": "c30ce94c57d1c336be3b66c610aade0635a1282eba313fb2f9a336a94e5d7fde",
+    "profile": "dual_5060ti_16gb",
+    "context": 657,
+    "supervised": 171,
+    "runs": [
+      {
+        "mode": "fp64",
+        "seconds": 13.335672134067863,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      },
+      {
+        "mode": "int8",
+        "seconds": 0.9549218218307942,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      },
+      {
+        "mode": "fp64-repeat",
+        "seconds": 12.446214989991859,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      }
+    ],
+    "peak_mib": [
+      12774,
+      12394
+    ],
+    "stock_target_logprob_max_error": 4.76837158203125e-07,
+    "stock_gradient_relative_l2": [
+      0.0019149454184867224,
+      0.0005859191076217398
+    ],
+    "stock_gradient_norms": [
+      0.8449727296829224,
+      0.139691561460495
+    ]
+  },
+  "5060ti_16gb_plus_5070_12gb": {
+    "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "engine_sha256": "ed6e7fc9eb7c48f67aa74e17a822141e7566e17d896f62cb71207d3e03934a7d",
+    "profile": "5060ti_16gb_plus_5070_12gb",
+    "context": 657,
+    "supervised": 171,
+    "runs": [
+      {
+        "mode": "fp64",
+        "seconds": 13.747271313797683,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      },
+      {
+        "mode": "int8",
+        "seconds": 0.8925239299423993,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      },
+      {
+        "mode": "fp64-repeat",
+        "seconds": 12.771666168933734,
+        "exact": {
+          "anchor_ids": true,
+          "anchor_logprobs": true,
+          "logprobs": true,
+          "kl": true,
+          "objective": true,
+          "gradient": true
+        },
+        "loss": 0.9615111351013184,
+        "anchor_kl": 919.1419677734375,
+        "grad_norm": 0.030804116278886795
+      }
+    ],
+    "peak_mib": [
+      13621,
+      10071
+    ],
+    "stock_target_logprob_max_error": 4.76837158203125e-07,
+    "stock_gradient_relative_l2": [
+      0.0019149454184867224,
+      0.0005859191076217398
+    ],
+    "stock_gradient_norms": [
+      0.8449727296829224,
+      0.139691561460495
+    ]
+  }
+}
