@@ -62,7 +62,7 @@ def verify_trajectory(folder, trial, rules):
 
 
 @contextmanager
-def backend(command, arm, folder, rules, mode):
+def backend(command, arm, folder, rules, mode, observe=False):
     with (folder / (arm + "-backend.log")).open("a") as err:
         proc = subprocess.Popen(
             [*command, arm, "--mode", mode],
@@ -85,12 +85,23 @@ def backend(command, arm, folder, rules, mode):
                 proc.stdin.flush()
 
             def ask(messages, prior_tokens):
-                write(dict(messages=messages))
+                write(dict(messages=messages, observe=observe))
                 state = json.loads((folder / "activity.json").read_text())
+                first_chunk = None
                 while True:
                     answer = receive()
                     if "emitted" not in answer:
                         return answer
+                    now = time.time()
+                    count = answer["emitted"]
+                    if first_chunk is None:
+                        first_chunk = (now, count)
+                    elif now > first_chunk[0]:
+                        state["output_rate"] = (count - first_chunk[1]) / (now - first_chunk[0])
+                    if "excerpt" in answer:
+                        path = folder / (state["task"] + ".stream.jsonl")
+                        with path.open("a") as log:
+                            print(json.dumps(dict(time=now, **answer)), file=log)
                     atomic(
                         folder / "activity.json",
                         state | dict(tokens=prior_tokens + answer["emitted"]),
@@ -106,6 +117,8 @@ def backend(command, arm, folder, rules, mode):
                 stamp["mode"],
                 stamp["sampling"],
                 stamp["penalty_last_n"],
+                stamp["context"],
+                stamp["seed"],
             ) != (
                 arm,
                 rules["arms"][arm]["passes"],
@@ -115,6 +128,8 @@ def backend(command, arm, folder, rules, mode):
                 mode,
                 rules["sampling_profiles"][mode],
                 rules["penalty_last_n"],
+                rules["context_by_hardware"][rules["arms"][arm]["hardware"]],
+                rules["seed"],
             ):
                 raise ValueError("backend identity mismatch")
             dest = folder / "generation.json"
@@ -154,7 +169,9 @@ def run_arm(arm, command, args, rules, data, ids):
     )
     rows = []
     activity(folder, "loading")
-    with nullcontext(None) if done else backend(command, arm, folder, rules, args.mode) as ask:
+    observe = bool(getattr(args, "paired_aime", None))
+    session = nullcontext(None) if done else backend(command, arm, folder, rules, args.mode, observe)
+    with session as ask:
         for task in ids:
             dest = folder / (task + ".json")
             trace = folder / (task + ".traj.json")
@@ -165,6 +182,8 @@ def run_arm(arm, command, args, rules, data, ids):
             if not fresh:
                 trial = json.loads(dest.read_text())
             else:
+                if observe:
+                    (folder / (task + ".stream.jsonl")).write_text("")
                 times = dict(started=activity(folder, "running", task))
                 atomic(timing_file, times)
                 if math:
@@ -203,6 +222,10 @@ def run_arm(arm, command, args, rules, data, ids):
                 raise ValueError("invalid saved trial")
             if fresh:
                 atomic(dest, trial)
+                if math:
+                    rate = json.loads((folder / "activity.json").read_text()).get("output_rate")
+                    if rate is not None:
+                        times["output_rate"] = rate
                 times["finished"] = dest.stat().st_mtime
                 times["seconds"] = times["finished"] - times["started"]
                 if "grading_started" in times:
@@ -217,7 +240,7 @@ def run_arm(arm, command, args, rules, data, ids):
             if timing_file.exists():
                 times = json.loads(timing_file.read_text())
                 row.update(
-                    {k: times[k] for k in ("seconds", "grading_seconds") if k in times}
+                    {k: times[k] for k in ("seconds", "grading_seconds", "output_rate") if k in times}
                 )
             usage_file = folder / (task + ".tokens.json")
             if "usage" in trial:
@@ -282,6 +305,11 @@ def run_registered(args):
         mode=args.mode, sampling=rules["sampling_profiles"][args.mode],
         penalty_last_n=rules["penalty_last_n"], protocol=file_sha256(PROTOCOL),
     )
+    paired = getattr(args, "paired_aime", None)
+    if paired:
+        if len(set(paired)) != len(paired) or not set(paired) <= {q["id"] for q in rules["aime"]}:
+            raise ValueError("choose unique registered AIME questions")
+        run_config.update(tasks=paired, arms=["base", "bare_loop"])
     config_file = args.out / "sampling.json"
     if config_file.exists():
         if json.loads(config_file.read_text()) != run_config:
@@ -291,26 +319,29 @@ def run_registered(args):
     atomic(config_file, run_config)
     if file_sha256(args.aime) != rules["aime_sha256"]:
         raise ValueError("AIME dataset mismatch")
-    if (
-        subprocess.check_output(
-            ["git", "-C", args.terminal, "rev-parse", "HEAD"], text=True
-        ).strip()
-        != rules["terminal_revision"]
-    ):
-        raise ValueError("Terminal-Bench revision mismatch")
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            args.terminal,
-            "diff",
-            "--exit-code",
-            "HEAD",
-            "--",
-            *rules["terminal"],
-        ],
-        check=True,
-    )
+    if not paired:
+        if any(getattr(args, key) is None for key in ("terminal", "python", "pytest")):
+            raise ValueError("the full suite requires --terminal, --python, and --pytest")
+        if (
+            subprocess.check_output(
+                ["git", "-C", args.terminal, "rev-parse", "HEAD"], text=True
+            ).strip()
+            != rules["terminal_revision"]
+        ):
+            raise ValueError("Terminal-Bench revision mismatch")
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                args.terminal,
+                "diff",
+                "--exit-code",
+                "HEAD",
+                "--",
+                *rules["terminal"],
+            ],
+            check=True,
+        )
     data = {r["id"]: r for r in map(json.loads, args.aime.read_text().splitlines())}
     commands = json.loads(args.backend.read_text())
     profiles = {v["hardware"] for v in rules["arms"].values()}
@@ -336,26 +367,28 @@ def run_registered(args):
             activity(folder, "error")
             raise
 
-    ids = [q["id"] for q in rules["aime"]] + list(rules["terminal"])
+    ids = paired or [q["id"] for q in rules["aime"]] + list(rules["terminal"])
     results = {}
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = {arm: pool.submit(evaluate, arm, ids) for arm in ("base", "bare_loop")}
         for arm, job in jobs.items():
             results[arm] = job.result()
     first, second = results["base"], results["bare_loop"]
-    selection = third_pass_selection(ids, first["rows"], second["rows"])
-    selection_file = args.out / "third-pass-selection.json"
-    if selection_file.exists() and json.loads(selection_file.read_text()) != selection:
-        raise ValueError(
-            "third-pass selection differs from persisted first and second results"
-        )
-    atomic(selection_file, selection)
-    third = evaluate("bare_loop_3", selection["eligible"])
-    results["bare_loop_3"] = third
+    selection = None
+    if not paired:
+        selection = third_pass_selection(ids, first["rows"], second["rows"])
+        selection_file = args.out / "third-pass-selection.json"
+        if selection_file.exists() and json.loads(selection_file.read_text()) != selection:
+            raise ValueError(
+                "third-pass selection differs from persisted first and second results"
+            )
+        atomic(selection_file, selection)
+        third = evaluate("bare_loop_3", selection["eligible"])
+        results["bare_loop_3"] = third
     tested = [x for x in results.values() if x["rows"]]
     if len({x["stamp"]["engine"] for x in tested}) != 1:
         raise ValueError("the compared arms require the same diagnostic executable")
-    if third["rows"] and second["vram"]["devices"] != third["vram"]["devices"]:
+    if not paired and third["rows"] and second["vram"]["devices"] != third["vram"]["devices"]:
         raise ValueError("two and three passes must share the same GPU pair")
     controls = [v["stamp"]["stock_control"] for v in tested]
     cross_error = max(
@@ -376,19 +409,19 @@ def run_registered(args):
         for r, arm in results.items()
     }
     swings = {}
-    for name, old, new in (
-        ("one_to_two", first, second),
-        ("two_to_three", second, third),
-    ):
+    comparisons = [("one_to_two", first, second)]
+    if not paired:
+        comparisons.append(("two_to_three", second, third))
+    for name, old, new in comparisons:
         expected = ids if name == "one_to_two" else selection["eligible"]
         old_rows = {row["id"]: row for row in old["rows"]}
-        paired = [(old_rows[i], b) for i, b in zip(expected, new["rows"], strict=True)]
-        if any(a["id"] != b["id"] for a, b in paired):
+        pairs = [(old_rows[i], b) for i, b in zip(expected, new["rows"], strict=True)]
+        if any(a["id"] != b["id"] for a, b in pairs):
             raise ValueError("question identities differ between arms")
         swings[name] = {
             label: [
                 a["id"]
-                for a, b in paired
+                for a, b in pairs
                 if a["passed"] == before and b["passed"] != before
             ]
             for label, before in (("gained", False), ("lost", True))
@@ -410,7 +443,10 @@ def run_registered(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    for field in ["backend", "aime", "terminal", "python", "pytest", "out"]:
+    for field in ["backend", "aime", "out"]:
         p.add_argument("--" + field, type=Path, required=True)
+    for field in ["terminal", "python", "pytest"]:
+        p.add_argument("--" + field, type=Path)
+    p.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())

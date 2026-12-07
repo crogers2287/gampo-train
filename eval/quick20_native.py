@@ -101,6 +101,7 @@ def main(args):
         (close_think,) = tok.encode("</think>", parse_special=True)
         args.out.mkdir(exist_ok=True, parents=True)
         profile = arm["hardware"]
+        context = rules["context_by_hardware"][profile]
         log = args.out / (args.arm + ".log")
         log.write_text("")
         control = encode_prompt(
@@ -117,11 +118,13 @@ def main(args):
                 args.expert_profile,
                 profile,
                 None,
-                rules["context"],
+                context,
                 args.out / "stock.log",
                 passes=1,
                 stock_expert_kernels=True,
                 expected_eos_ids=eos_ids,
+                read_chunk=rules["prefill_chunk"],
+                short_read=rules["short_read_tokens"],
             ) as proc:
                 setup_status("Running the stock practice question")
                 ids, lp = sample(proc, control, 32, rules["seed"], 0)
@@ -130,9 +133,15 @@ def main(args):
             arm=args.arm,
             passes=passes,
             hardware=profile,
+            context=context,
+            prefill_chunk=rules["prefill_chunk"],
+            short_read_tokens=rules["short_read_tokens"],
+            seed=rules["seed"],
             stock_control=json.loads(reference.read_text()),
             overlay=None,
             trained_parameters=0,
+            placement="registered_middle" if raw else "stock",
+            loop_reserve_mib=rules["loop_reserve_mib"] if raw else None,
             expert_kernels="stock",
             engine=file_sha256(args.engine),
             stock=stock,
@@ -153,12 +162,16 @@ def main(args):
                 args.expert_profile,
                 profile,
                 None,
-                rules["context"],
+                context,
                 log,
                 passes=stamp["passes"],
                 bare_loop=raw,
+                stock_placement=not raw,
+                reserve_mib=rules["loop_reserve_mib"] if raw else None,
                 stock_expert_kernels=True,
                 expected_eos_ids=eos_ids,
+                read_chunk=rules["prefill_chunk"],
+                short_read=rules["short_read_tokens"],
             ) as proc,
         ):
             if raw:
@@ -188,7 +201,7 @@ def main(args):
                 if req == "quit":
                     break
                 prompt = encode_dialog(encoder, tok, req["messages"], thinking)
-                if len(prompt) + 8 >= rules["context"]:
+                if len(prompt) + 8 >= context:
                     send(dict(overflow=len(prompt)))
                     continue
 
@@ -197,6 +210,10 @@ def main(args):
                 def generate(prefix, count, offset):
                     nonlocal processed_input
                     processed_input += len(prefix)
+                    def observe(n, tokens):
+                        send(dict(emitted=offset + n, excerpt=tok.decode(tokens)))
+
+                    trace = req.get("observe", False)
                     ids, _ = sample(
                         proc,
                         prefix,
@@ -204,12 +221,13 @@ def main(args):
                         rules["seed"] + offset,
                         **sampling,
                         penalty_last_n=rules["penalty_last_n"],
-                        progress=lambda n: send(dict(emitted=offset + n)),
+                        progress=None if trace else lambda n: send(dict(emitted=offset + n)),
+                        on_tokens=observe if trace else None,
                     )
                     return ids
 
                 ids, windows = generate_until_eos(
-                    prompt, rules["context"], eos_ids, generate
+                    prompt, context, eos_ids, generate
                 )
                 visible, usage = split_output(ids, open_think, close_think, eos_ids, thinking)
                 send(

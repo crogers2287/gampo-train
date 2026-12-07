@@ -226,7 +226,7 @@
     <header>
       <div>
         <h1>Loop test</h1>
-        <p>16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit</p>
+        <p id="scope">16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit</p>
         <p id="sampling"></p>
       </div>
       <span id="connection" role="status">Connecting…</span>
@@ -238,7 +238,7 @@
           <th>Question</th>
           <th>1 pass</th>
           <th>2 passes</th>
-          <th>3 passes</th>
+          <th id="third">3 passes</th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>
@@ -296,6 +296,8 @@
         });
         if (!r.ok) throw Error();
         const s = await r.json();
+        document.querySelector("#third").hidden = s.arms.length < 3;
+        if (s.run_config?.tasks) document.querySelector("#scope").textContent = "AIME replay · No answer-token limit";
         if (s.run_config?.sampling) {
           const {mode, sampling} = s.run_config;
           document.querySelector("#sampling").textContent =
@@ -331,7 +333,8 @@
                     " · " +
                     duration(Math.max(0, (s.stopped_at ?? s.now) - a.since)) +
                     (a.tokens
-                      ? " · " + a.tokens.toLocaleString() + " tokens"
+                      ? " · " + a.tokens.toLocaleString() + " tokens" +
+                        (a.output_rate != null ? " · " + a.output_rate.toFixed(1) + " tok/s" : "")
                       : "")
                   : ""),
             ),
@@ -401,6 +404,8 @@
               cell.append(badge);
               if (x?.seconds != null)
                 cell.append(el("small", duration(x.seconds), "reason"));
+              if (x?.output_rate != null)
+                cell.append(el("small", x.output_rate.toFixed(1) + " output tok/s", "reason"));
               if (x?.grading_seconds != null)
                 cell.append(
                   el(

@@ -35,8 +35,12 @@ def failure_reason(trial):
 def scoreboard(out):
     rules = read(HERE / "quick20.json")
     tasks = [q["id"] for q in rules["aime"]] + list(rules["terminal"])
+    config = read(out / "sampling.json")
+    tasks = config.get("tasks", tasks)
     arms = []
     for key, spec in rules["arms"].items():
+        if key not in config.get("arms", rules["arms"]):
+            continue
         folder = out / key
         state = read(folder / "activity.json")
         phase = state.get("phase", "queued")
@@ -64,6 +68,7 @@ def scoreboard(out):
                     usage=trial.get("usage") or read(folder / (task + ".tokens.json")),
                     seconds=timing.get("seconds"),
                     grading_seconds=timing.get("grading_seconds"),
+                    output_rate=timing.get("output_rate"),
                     passed=trial["passed"],
                     tokens=trial["tokens"],
                     turns=trial["turns"],
@@ -84,6 +89,7 @@ def scoreboard(out):
                 task=state.get("task"),
                 since=active_timing.get("started", state.get("time")),
                 tokens=state.get("tokens"),
+                output_rate=state.get("output_rate"),
                 scores=scores,
             )
         )
@@ -104,12 +110,12 @@ def scoreboard(out):
         tasks=tasks,
         arms=arms,
         stopped_at=read(out / "stopped.json").get("time"),
-        run_config=read(out / "sampling.json"),
+        run_config=config,
         now=time(),
         question_tokens=read(HERE / "quick20_question_tokens.json"),
-        eligible=eligible,
+        eligible=eligible if len(arms) == 3 else [],
         skipped=skipped,
-        undecided=len(tasks) - len(skipped) - len(eligible),
+        undecided=len(tasks) - len(skipped) - len(eligible) if len(arms) == 3 else 0,
     )
 
 

@@ -191,3 +191,79 @@ def test_run_rejects_mixed_sampling_results(tmp_path):
     (tmp_path / "sampling.json").write_text('{"mode":"thinking"}')
     with pytest.raises(ValueError, match="different sampling configuration"):
         run(args)
+
+
+@pytest.mark.parametrize("profile", ["dual_5060ti_16gb", "5060ti_16gb_plus_5070_12gb"])
+def test_real_context_reaches_native_and_must_be_acknowledged(tmp_path, profile):
+    import sys
+    from eval.quick20 import PROTOCOL
+
+    rules = json.loads(PROTOCOL.read_text())
+    context = rules["context_by_hardware"][profile]
+    engine = tmp_path / "engine"
+    engine.write_text(
+        f"#!{sys.executable}\nimport sys\n"
+        f"assert sys.argv[sys.argv.index('--max-context')+1] == '{context}'\n"
+        f"assert sys.argv[sys.argv.index('--prefill')+1] == '{rules['prefill_chunk']}'\n"
+        "print('READY 8192 stop', flush=True)\n"
+    )
+    engine.chmod(0o700)
+    with pytest.raises(RuntimeError, match=str(context)), rollout_engine(
+        engine, "model", "profile", profile, None, context, tmp_path / "log",
+        passes=1, read_chunk=rules["prefill_chunk"],
+    ):
+        pass
+
+
+def test_paired_scoreboard_shows_only_requested_attempts(tmp_path):
+    from eval.quick20_watch import scoreboard
+
+    tasks = ["2026-I-09", "2026-I-11"]
+    (tmp_path / "sampling.json").write_text(json.dumps(dict(tasks=tasks, arms=["base", "bare_loop"])))
+    status = scoreboard(tmp_path)
+    assert status["tasks"] == tasks and [a["passes"] for a in status["arms"]] == [1, 2]
+    assert status["undecided"] == 0 and not status["eligible"]
+
+
+def test_live_chunks_observe_same_tokens_as_final_generation():
+    from io import StringIO
+    from types import SimpleNamespace
+    from strata_kernels.qwen4_rollouts import sample
+
+    reply = "".join(f"P {i} -0.3\nT {i}\n" for i in range(130)) + "DONE 130\n"
+    proc = SimpleNamespace(stdin=StringIO(), stdout=StringIO(reply))
+    chunks = []
+    ids, _ = sample(proc, [3], 130, 818, on_tokens=lambda n, part: chunks.append((n, part)))
+    assert [n for n, _ in chunks] == [128, 130]
+    assert chunks[0][1] + chunks[1][1] == ids
+
+
+def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from eval import quick20
+
+    rules = json.loads(quick20.PROTOCOL.read_text())
+    dataset = tmp_path / "aime.jsonl"
+    dataset.write_text('{"id": 9}\n')
+    rules["aime_sha256"] = quick20.file_sha256(dataset)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_text(json.dumps(rules))
+    monkeypatch.setattr(quick20, "PROTOCOL", protocol)
+    commands = tmp_path / "backends.json"
+    commands.write_text(json.dumps({a["hardware"]: ["engine"] for a in rules["arms"].values()}))
+    selected = ["2026-I-09", "2026-I-11"]
+
+    def run_arm(arm, command, args, rules, data, ids):
+        assert arm in ("base", "bare_loop") and ids == selected
+        rows = [dict(id=i, suite="aime", passed=arm == "base") for i in ids]
+        stamp = dict(engine="test", stock_control=dict(ids=[1], lp=[-0.1]))
+        return dict(rows=rows, stamp=stamp, vram={})
+
+    monkeypatch.setattr(quick20, "run_arm", run_arm)
+    out = tmp_path / "out"
+    quick20.run(SimpleNamespace(out=out, mode="non-thinking", paired_aime=selected,
+                                aime=dataset, backend=commands))
+    result = json.loads((out / "result.json").read_text())
+    assert list(result["arms"]) == ["base", "bare_loop"]
+    assert result["changes"]["one_to_two"]["lost"] == selected
+    assert result["third_pass_selection"] is None

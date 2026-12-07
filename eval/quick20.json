@@ -126,7 +126,13 @@
   },
   "penalty_last_n": 64,
   "terminal_max_turns": 6,
-  "context": 8192,
+  "context_by_hardware": {
+    "5060ti_16gb_plus_5070_12gb": 196608,
+    "dual_5060ti_16gb": 262144
+  },
+  "short_read_tokens": 8192,
+  "prefill_chunk": 512,
+  "loop_reserve_mib": 4096,
   "arms": {
     "base": {
       "passes": 1,

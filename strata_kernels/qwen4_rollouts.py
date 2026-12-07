@@ -36,7 +36,7 @@ def rollout_context(prompt_tokens, max_new_tokens):
 @contextmanager
 def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2,
                    single_pass_adapter=False, bare_loop=False, stock_expert_kernels=False,
-                   expected_eos_ids=None):
+                   expected_eos_ids=None, read_chunk=None, stock_placement=False, reserve_mib=None, short_read=None):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
@@ -45,7 +45,7 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
         env.pop("GAMPO_GROUPED_NVFP4", None)
     else:
         env["GAMPO_GROUPED_NVFP4"] = "1"
-    if profile == "5060ti_16gb_plus_5070_12gb":
+    if profile == "5060ti_16gb_plus_5070_12gb" and not stock_placement:
         env["GAMPO_MIDDLE_ON_GPU1"] = "1"
     flags = [
         str(engine),
@@ -63,14 +63,16 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
         "--prompt-cache",
         "0",
         "--short-read",
-        str(context),
+        str(short_read or read_chunk or context),
         "--prefill",
-        str(context),
+        str(read_chunk or context),
         "--spec",
         "0",
         "--expert-profile",
         str(expert_profile),
     ]
+    if reserve_mib is not None:
+        flags.extend(["--vram-reserve-mib", str(reserve_mib), "--peer-reserve-mib", str(reserve_mib)])
     if single_pass_adapter:
         if passes != 1 or overlay is None:
             raise ValueError("single-pass adapter requires a T=1 overlay")
@@ -93,6 +95,8 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
                 if expected_eos_ids is not None and line.startswith("INFO eos_ids="):
                     advertised_eos = {int(value) for value in line.split("=", 1)[1].strip().split(",") if value}
                 if line.startswith("READY "):
+                    if read_chunk is not None and int(line.split()[1]) != context:
+                        raise RuntimeError(f"Basalt did not open the requested {context}-token context")
                     break
             else:
                 raise RuntimeError(f"Basalt failed to start; see {log}")
@@ -113,7 +117,7 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
 
 def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
            min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, penalty_last_n=0,
-           progress=None):
+           progress=None, on_tokens=None):
     if not prompt_ids or count < 1 or not 0 <= temperature <= 2:
         raise ValueError("invalid prompt, generation length or temperature")
     if not (0 < top_p <= 1 and type(top_k) is int and top_k >= 0 and 0 <= min_p <= 1
@@ -144,6 +148,8 @@ def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
             if pending is None or pending[0] != token or not math.isfinite(pending[1]) or pending[1] > 1e-5:
                 raise RuntimeError(f"inconsistent sampled log probability for token {token}")
             tokens.append(token)
+            if on_tokens is not None and len(tokens) % 128 == 0:
+                on_tokens(len(tokens), tokens[-128:])
             if progress is not None and len(tokens) % 128 == 0:
                 progress(len(tokens))
             logprobs.append(pending[1])
@@ -151,6 +157,8 @@ def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
         elif fields[0] == "DONE":
             if pending or not 0 < len(tokens) <= count:
                 raise RuntimeError("incomplete Basalt trajectory")
+            if on_tokens is not None and len(tokens) % 128:
+                on_tokens(len(tokens), tokens[-(len(tokens) % 128):])
             return tokens, logprobs
         elif fields[0] == "ERR":
             raise RuntimeError(line.rstrip())
