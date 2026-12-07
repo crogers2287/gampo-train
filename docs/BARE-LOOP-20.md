@@ -218,3 +218,15 @@ With thinking on, one pass solved 2/3 and two passes solved 2/3 across the three
 Both arms received the original questions, the registered thinking preset and seed 818. The thinking preset also changes temperature, top-p and presence penalty. These three selected math questions cover a narrower population than the 20-question board.
 
 The separate one-pass, thinking-off pentagon crossover produced different answer text on the two machines. Tenspeed used 861 output tokens in 10.9 seconds and failed. Each rig kept its full physical context. [Per-question thinking and crossover measurements](quick20-thinking-comparison.json)
+
+## Results on the three previously repeating math questions
+
+With a 512-token lookback and a 0.1 frequency penalty, 3 of the three math answers ended naturally, 0 triggered the repetition rule and 0 passed the official answer check.
+
+| Three-pass question | Grade | Answer | Elapsed (s) | Output tokens |
+|---|---|---:|---:|---:|
+| I#7 | Fail · wrong or missing answer | 66 | 71.9 | 2,714 |
+| I#14 | Fail · wrong or missing answer | 50 | 21.8 | 698 |
+| I#15 | Fail · wrong or missing answer | 34 | 12.7 | 186 |
+
+The 64-token originals each failed for repeated output. In an intermediate 512-token replay with zero frequency penalty, I #7 finished and submitted the wrong answer. These questions were selected for previous failures. [Verified replay measurements](quick20-math-frequency.json)
