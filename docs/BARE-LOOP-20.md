@@ -102,3 +102,20 @@ Qwen registers two end tokens. Basalt’s Qwen adapter also recognizes both. Our
 - **Loop-aware decoding.** Sushi reports that a trained recurrent adapter with a small adjustment to the last pass’s hidden state during thinking used about 19% fewer tokens than plain three-pass generation on ten coding problems. This mechanism is active during thinking. The adapter author’s larger audit also found the earlier accuracy gains shrank substantially. This is a separate experiment from our raw two-pass, non-thinking comparison. [Sushi results](https://github.com/beamivalice/sushi/blob/main/blog/qwen4-35b-loop.md) · [Adapter and larger audit](https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B)
 
 For the next diagnostic, replay I #9 and I #11 at a matched seed and sampler in one uninterrupted context large enough to cover the observed 32K-token attempts. Verify actual fit on each GPU pair first. Compare the final answer, repeated calculations, prompt rereads, and time across several paired seeds before changing penalties, prompting, or the overlay. Repeated intermediate answers should trigger observation. Automatically accepting the first confident number would have lost Randy’s correct answer on I #11.
+
+## Full-context replay of AIME I questions 9 and 11
+
+On December 6 the two rigs ran the same questions concurrently through mini-SWE-agent 2.4.6. Both used seed 818, the registered non-thinking settings, repetition penalty 1.01 and the same frozen pack and diagnostic executable. There was no answer-token limit. Randy opened a native 196,608-token window and tenspeed opened 262,144 tokens. All four answers ended naturally inside their first window. Basalt read **254 input tokens on #9 and 237 on #11**, exactly once on each rig. Every answer included one end token and zero hidden thinking tokens.
+
+| Rig and passes | AIME I | Submitted | Grade | Time to score | Regular output tokens | Native output tokens/s |
+|---|---|---:|---|---:|---:|---:|
+| Randy, one | #9 | 029 | Pass | 76.0 s | 5,103 | 70.0 |
+| tenspeed, two | #9 | 029 | Pass | 349.8 s | 16,249 | 47.2 |
+| Randy, one | #11 | 563 | Fail (key 896) | 16.5 s | 893 | 67.3 |
+| tenspeed, two | #11 | 140 | Fail (key 896) | 23.8 s | 873 | 46.2 |
+
+**Question 9 still repeated.** The two-pass transcript first explicitly computed the correct sum of 29 in the chunk ending at token 12,288. It reopened the same counting argument and gave 29 again in the chunks ending at 14,208 and 15,104, then submitted it at 16,250. It spent roughly 4,000 output tokens checking an answer it already had, with all earlier calculations still available. It finished this replay correctly. The older 8K attempt had been interrupted with no answer at 32,104 observed tokens. On #11 neither replay showed the long restart pattern and both answers were wrong. The original 8K one-pass attempt had eventually solved #11. These two sampled questions do not establish an accuracy gain from the larger context or an extra pass.
+
+**Randy’s speed.** On #9 its prior 8K run generated 116.8 tokens/s with all 16.9 GiB of expert weights on GPU. At full context its native log reported 70.0 tokens/s, 13.5 GiB of expert weights on GPU, 3.4 GiB in system RAM and 61.8% of expert lookups hitting the GPU cache. Both runs used single-token decoding with speculative decoding disabled. Randy’s separate production Basalt configurations use peer mode, int8 KV and resident experts. The measured replay used the benchmark’s split engine. The replay did not reach 140 tokens/s. The residency and placement changes prevent attributing the entire speed or output difference to context length alone.
+
+The deterministic one-pass control matched the local stock output exactly. Stock control token IDs also matched between rigs with a maximum log-probability difference of 0.000054 nats. Peak VRAM in GPU order was 14,205 / 11,223 MiB on Randy and 14,096 / 14,112 MiB on tenspeed. The scoreboard measures arrival of output chunks, while the table uses Basalt’s native decode timer. The score time includes prompt reading and grading. [Machine-readable replay measurements](quick20-full-context-aime.json)

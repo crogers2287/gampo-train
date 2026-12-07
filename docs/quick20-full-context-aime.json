@@ -1,0 +1,173 @@
+{
+  "replay_revision": "6fef20d",
+  "mode": "non-thinking",
+  "sampling": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repetition_penalty": 1.01
+  },
+  "penalty_last_n": 64,
+  "protocol": "3b5870fbbc545c37af306d5af60b57dba60e29e9afd76912923e423eb1bc97cc",
+  "tasks": [
+    "2026-I-09",
+    "2026-I-11"
+  ],
+  "arms": [
+    "base",
+    "bare_loop"
+  ],
+  "runs": {
+    "base": {
+      "passes": 1,
+      "hardware": "5060ti_16gb_plus_5070_12gb",
+      "context": 196608,
+      "prefill_chunk": 512,
+      "short_read_tokens": 8192,
+      "seed": 818,
+      "placement": "stock",
+      "loop_reserve_mib": null,
+      "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "stock_control": {
+        "ids": [
+          16,
+          18,
+          248046
+        ],
+        "lp": [
+          -0.000132,
+          -2.6e-05,
+          -1e-06
+        ],
+        "stock": "da68aa0d8420845e63ffcca216e7391d50698d2845289f2db4b95946021677c1"
+      },
+      "peak_vram_mib": [
+        14205,
+        11223
+      ],
+      "attempts": [
+        {
+          "id": "2026-I-09",
+          "answer": "029",
+          "passed": true,
+          "score_seconds": 76.019,
+          "prefill_ms": 3056,
+          "decode_ms": 72943,
+          "native_output_tokens_per_second": 70.0,
+          "output_tokens": 5104,
+          "usage": {
+            "first_input": 254,
+            "input_processed": 254,
+            "thinking": 0,
+            "regular": 5103,
+            "control": 1
+          },
+          "windows": 1,
+          "trajectory_sha256": "05ffcea0ae8dad9ef1f6158e18aaf37c829372d2a3b0c1e06491734f6b8afe84",
+          "stream_sha256": "9e6b1bc77f1a69ddd48e02edeb36e2ce247ec791934ae0d31f83cd800d249305"
+        },
+        {
+          "id": "2026-I-11",
+          "answer": "563",
+          "passed": false,
+          "score_seconds": 16.482,
+          "prefill_ms": 3175,
+          "decode_ms": 13293,
+          "native_output_tokens_per_second": 67.3,
+          "output_tokens": 894,
+          "usage": {
+            "first_input": 237,
+            "input_processed": 237,
+            "thinking": 0,
+            "regular": 893,
+            "control": 1
+          },
+          "windows": 1,
+          "trajectory_sha256": "6b64e6b7f297d3667f2d4d8b0a4b727415597efbafb3027bf09d96d539a689d1",
+          "stream_sha256": "d78b053250b6fbfdaef6633388160dbbc5868ca4204bee43e1b210553fc78f03"
+        }
+      ]
+    },
+    "bare_loop": {
+      "passes": 2,
+      "hardware": "dual_5060ti_16gb",
+      "context": 262144,
+      "prefill_chunk": 512,
+      "short_read_tokens": 8192,
+      "seed": 818,
+      "placement": "registered_middle",
+      "loop_reserve_mib": 4096,
+      "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "stock_control": {
+        "ids": [
+          16,
+          18,
+          248046
+        ],
+        "lp": [
+          -7.8e-05,
+          -1.2e-05,
+          -0.0
+        ],
+        "stock": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+      },
+      "peak_vram_mib": [
+        14096,
+        14112
+      ],
+      "attempts": [
+        {
+          "id": "2026-I-09",
+          "answer": "029",
+          "passed": true,
+          "score_seconds": 349.795,
+          "prefill_ms": 5172,
+          "decode_ms": 344601,
+          "native_output_tokens_per_second": 47.2,
+          "output_tokens": 16250,
+          "usage": {
+            "first_input": 254,
+            "input_processed": 254,
+            "thinking": 0,
+            "regular": 16249,
+            "control": 1
+          },
+          "windows": 1,
+          "trajectory_sha256": "9d9d5d5a36d8d7569278f82865f7119eb735ac6dad288100cd9afd05e693d872",
+          "stream_sha256": "cb8d7cf8332d609dc5012531fa9f8735a7546ed0f39b4544c20c693e3a3c715d"
+        },
+        {
+          "id": "2026-I-11",
+          "answer": "140",
+          "passed": false,
+          "score_seconds": 23.755,
+          "prefill_ms": 4817,
+          "decode_ms": 18923,
+          "native_output_tokens_per_second": 46.2,
+          "output_tokens": 874,
+          "usage": {
+            "first_input": 237,
+            "input_processed": 237,
+            "thinking": 0,
+            "regular": 873,
+            "control": 1
+          },
+          "windows": 1,
+          "trajectory_sha256": "5b2c7926ce99849da7cddede4102ab91ac54f3a586e41a36db29c8707531d759",
+          "stream_sha256": "f89e351683baa2694dbc0c1a6d0ff307a3291d8e99200ade2d421f8cef7319d3"
+        }
+      ]
+    }
+  },
+  "stock_cross_rig_max_error_nats": 5.400000000000001e-05,
+  "two_pass_question_9_correct_sum_chunk_ends": [
+    12288,
+    14208,
+    15104,
+    16250
+  ]
+}
