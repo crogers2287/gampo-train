@@ -201,3 +201,20 @@ One pass solved 10/20 and two passes solved 6/20. On the 15 questions missed by 
 The third pass gained 1 previously missed by two passes (II#9) and lost 1 solved by two passes (II#11).
 
 These results use the untrained loop, the non-thinking preset, seed 818 and the original 64-token penalty history. The five joint successes were skipped on three passes. Each published row contains elapsed time, output and input token counts, and a fingerprint of its graded trajectory. The supplementary sampling replays have separate scores. [Per-question results](quick20-full-board-results.json)
+
+## Thinking-on comparison and same-machine stock check
+
+With thinking on, one pass solved 2/3 and two passes solved 2/3 across the three questions selected for their unusually short two-pass answers.
+
+| Question | Passes | Grade | Submitted number | Time (s) | Thinking | Regular | Control |
+|---|---:|---|---:|---:|---:|---:|---:|
+| I#14 | 1 | Pass | 681 | 59.0 | 2,358 | 806 | 2 |
+| I#15 | 1 | Fail | 103 | 3442.1 | 215,363 | 851 | 2 |
+| II#13 | 1 | Pass | 107 | 508.7 | 30,660 | 918 | 2 |
+| I#14 | 2 | Pass | 681 | 1150.3 | 52,129 | 907 | 2 |
+| I#15 | 2 | Fail | 520 | 9391.6 | 304,885 | 563 | 2 |
+| II#13 | 2 | Pass | 107 | 1442.3 | 64,996 | 889 | 2 |
+
+Both arms received the original questions, the registered thinking preset and seed 818. The thinking preset also changes temperature, top-p and presence penalty. These three selected math questions cover a narrower population than the 20-question board.
+
+The separate one-pass, thinking-off pentagon crossover produced different answer text on the two machines. Tenspeed used 861 output tokens in 10.9 seconds and failed. Each rig kept its full physical context. [Per-question thinking and crossover measurements](quick20-thinking-comparison.json)

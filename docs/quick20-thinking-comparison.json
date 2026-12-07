@@ -1,0 +1,183 @@
+{
+  "harness": {
+    "name": "mini-swe-agent",
+    "version": "2.4.6"
+  },
+  "protocol_sha256": "3b5870fbbc545c37af306d5af60b57dba60e29e9afd76912923e423eb1bc97cc",
+  "seed": 818,
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.01
+  },
+  "penalty_last_n": 64,
+  "selection": "All math items where two passes took less than one quarter of the one-pass time with thinking off",
+  "tasks": [
+    "2026-I-14",
+    "2026-I-15",
+    "2026-II-13"
+  ],
+  "stock_cross_rig_max_error_nats": 5.400000000000001e-05,
+  "arms": {
+    "base": {
+      "hardware": "5060ti_16gb_plus_5070_12gb",
+      "context": 196608,
+      "passes": 1,
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+      "peak_vram_mib": [
+        14211,
+        11229
+      ],
+      "trials": [
+        {
+          "id": "2026-I-14",
+          "passed": true,
+          "submitted": 681,
+          "seconds": 59.05,
+          "output_tokens": 3166,
+          "windows": 1,
+          "usage": {
+            "first_input": 168,
+            "input_processed": 168,
+            "thinking": 2358,
+            "regular": 806,
+            "control": 2
+          },
+          "trajectory_sha256": "b1a34005cd9c2daeb930bd1d6a62657f34639d18bd724dd6e835cc51ee126f91",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        },
+        {
+          "id": "2026-I-15",
+          "passed": false,
+          "submitted": 103,
+          "seconds": 3442.14,
+          "output_tokens": 216216,
+          "windows": 2,
+          "usage": {
+            "first_input": 334,
+            "input_processed": 98801,
+            "thinking": 215363,
+            "regular": 851,
+            "control": 2
+          },
+          "trajectory_sha256": "7fb0e78efca065adf156de9956698e6848eba2ba9bd89dc9ad2b929f0b1fe265",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        },
+        {
+          "id": "2026-II-13",
+          "passed": true,
+          "submitted": 107,
+          "seconds": 508.67,
+          "output_tokens": 31580,
+          "windows": 1,
+          "usage": {
+            "first_input": 210,
+            "input_processed": 210,
+            "thinking": 30660,
+            "regular": 918,
+            "control": 2
+          },
+          "trajectory_sha256": "c9ab4aea58a5f690d2c759534c0857e988c0316ea9a0284f7117051a869198e9",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        }
+      ]
+    },
+    "bare_loop": {
+      "hardware": "dual_5060ti_16gb",
+      "context": 262144,
+      "passes": 2,
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+      "peak_vram_mib": [
+        14096,
+        14112
+      ],
+      "trials": [
+        {
+          "id": "2026-I-14",
+          "passed": true,
+          "submitted": 681,
+          "seconds": 1150.28,
+          "output_tokens": 53038,
+          "windows": 1,
+          "usage": {
+            "first_input": 168,
+            "input_processed": 168,
+            "thinking": 52129,
+            "regular": 907,
+            "control": 2
+          },
+          "trajectory_sha256": "4334b78d7bd335ac8c929475d6b46d80c69282dfdd853ddc0575f5d00074d33f",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        },
+        {
+          "id": "2026-I-15",
+          "passed": false,
+          "submitted": 520,
+          "seconds": 9391.65,
+          "output_tokens": 305450,
+          "windows": 2,
+          "usage": {
+            "first_input": 334,
+            "input_processed": 131569,
+            "thinking": 304885,
+            "regular": 563,
+            "control": 2
+          },
+          "trajectory_sha256": "cbbcad0ab995ca8ea92b5a33aa7ec8f9ddb9b18b2ae0258182d15d06b40d1bf5",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        },
+        {
+          "id": "2026-II-13",
+          "passed": true,
+          "submitted": 107,
+          "seconds": 1442.32,
+          "output_tokens": 65887,
+          "windows": 1,
+          "usage": {
+            "first_input": 210,
+            "input_processed": 210,
+            "thinking": 64996,
+            "regular": 889,
+            "control": 2
+          },
+          "trajectory_sha256": "b74f0a279de6e64943f42fa29d9355f27b9c557c092fe666fb7b22e22f23e05a",
+          "thinking_span_closed": true,
+          "ended_naturally": true,
+          "exit_status": "Submitted"
+        }
+      ]
+    }
+  },
+  "source_result_sha256": "f9529fda8f4843978f34d16971a11f7577ddc3ee8e861966b646508698171d68",
+  "stock_non_thinking_crossover": {
+    "id": "2026-I-14",
+    "seed": 818,
+    "mode": "non-thinking",
+    "context_randy": 196608,
+    "context_tenspeed": 262144,
+    "randy_passed": true,
+    "tenspeed_passed": false,
+    "tenspeed_output_tokens": 861,
+    "tenspeed_seconds": 10.92,
+    "tenspeed_answer": 387,
+    "tenspeed_exit": "Submitted",
+    "tenspeed_trajectory_sha256": "5f2af4ea753a42f67ddaa1dff519256378ff68bcd52755293ea62e01b2e049fa",
+    "matches_randy_text": false,
+    "matches_randy_length": false
+  }
+}
