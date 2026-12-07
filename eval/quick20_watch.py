@@ -78,6 +78,7 @@ def scoreboard(out):
                     turns=trial["turns"],
                     limit=trial["hit_cap"],
                     reason=failure_reason(trial),
+                    repetition=trial.get("repetition"),
                     parsed=trial.get("parsed"),
                     finished=(folder / (task + ".json")).stat().st_mtime,
                 )

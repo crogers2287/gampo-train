@@ -319,6 +319,25 @@ def test_repetition_guard_only_stops_sustained_consecutive_output():
     assert calls == [0]
 
 
+def test_guard_detects_a_second_large_copy_within_the_same_response(tmp_path):
+    from eval.quick20_repetition import CONSECUTIVE_POLICY, MIN_COPY, RepetitionGuard, first_stream_repetition
+
+    passage = "".join(f"entry {i} computes {i * i}\n" for i in range(600))[:MIN_COPY]
+    interlude = "A different approach follows. "
+    guard = RepetitionGuard()
+    assert guard.observe(passage + interlude) is None
+    assert guard.observe(passage[:-1]) is None
+    hit = guard.observe(passage[-1:])
+    assert hit == dict(kind="copied_passage", matched_characters=MIN_COPY,
+                       distance_characters=len(passage) + len(interlude))
+    old = RepetitionGuard(CONSECUTIVE_POLICY)
+    assert old.observe(passage + interlude + passage) is None
+    stream = tmp_path / "attempt.stream.jsonl"
+    stream.write_text("\n".join(json.dumps(dict(prior_tokens=n, emitted=1024, excerpt=passage))
+                                for n in (0, 1024)) + "\n")
+    assert first_stream_repetition(stream) is None
+
+
 def test_repetition_failure_keeps_last_call_usage_and_submits_no_answer(tmp_path):
     pytest.importorskip("minisweagent")
     from eval.quick20_mini import AnswerSheet, run_agent

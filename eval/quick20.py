@@ -16,7 +16,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eval.quick20_terminal import run as terminal_trial
-from eval.quick20_repetition import GUARD_POLICY, apply_penalty_overrides, first_stream_repetition
+from eval.quick20_repetition import CONSECUTIVE_POLICY, GUARD_POLICY, apply_penalty_overrides, first_stream_repetition
 from eval.run_3arm_eval import atomic
 from strata_kernels.basalt_pin import file_sha256
 
@@ -67,7 +67,7 @@ def verify_trajectory(folder, trial, rules):
             or trial["tokens"] != final_chunk["prior_tokens"] + final_chunk["emitted"]
         ):
             raise ValueError(f"interrupted attempt differs from its saved evidence: {path}")
-        if manual_repeat and (not trial.get("repetition") or first_stream_repetition(stream) != trial["repetition"]):
+        if manual_repeat and (not trial.get("repetition") or first_stream_repetition(stream, trial["repetition"]["policy"]) != trial["repetition"]):
             raise ValueError(f"repetition differs from the saved stream: {stream}")
         return {k: trial[k] for k in ("trajectory_sha256", "stream_sha256", "exit_status")}
     if (
@@ -86,7 +86,7 @@ def verify_trajectory(folder, trial, rules):
         if not trial.get("repetition") or trace["messages"][-1]["extra"].get("repetition") != trial["repetition"]:
             raise ValueError(f"missing repetition evidence: {path}")
         stream = folder / (trial["id"] + ".stream.jsonl")
-        if stream.exists() and first_stream_repetition(stream) != trial["repetition"]:
+        if stream.exists() and first_stream_repetition(stream, trial["repetition"].get("policy", GUARD_POLICY)) != trial["repetition"]:
             raise ValueError(f"repetition differs from the saved stream: {stream}")
     return dict(trajectory_sha256=file_sha256(path), exit_status=info["exit_status"])
 
@@ -344,6 +344,26 @@ def run(args):
         run_registered(args)
 
 
+def record_repetition_policy(out):
+    path = out / "repeat-rule.json"
+    previous = json.loads(path.read_text()) if path.exists() else None
+    if previous == CONSECUTIVE_POLICY:
+        # Upgrade a running board only if its saved natural grades still stand.
+        for timing in out.glob("*/*.timing.json"):
+            trial_path = timing.with_name(timing.name.removesuffix(".timing.json") + ".json")
+            if not trial_path.exists():
+                continue
+            trial = json.loads(trial_path.read_text())
+            if trial.get("exit_status") in {"RepeatedOutput", "OperatorInterrupted"}:
+                continue
+            stream = trial_path.with_suffix(".stream.jsonl")
+            if not stream.is_file() or first_stream_repetition(stream):
+                raise ValueError(f"cannot verify the existing grade under the new repetition rule: {trial_path}")
+    elif previous is not None and previous != GUARD_POLICY:
+        raise ValueError("different repetition rule in this results directory")
+    atomic(path, GUARD_POLICY)
+
+
 def run_registered(args):
     rules = json.loads(PROTOCOL.read_text())
     apply_penalty_overrides(rules, args)
@@ -363,10 +383,7 @@ def run_registered(args):
     elif any(args.out.glob("*/*.json")):
         raise ValueError("output directory already contains trials without a sampling configuration")
     atomic(config_file, run_config)
-    policy_file = args.out / "repeat-rule.json"
-    if policy_file.exists() and json.loads(policy_file.read_text()) != GUARD_POLICY:
-        raise ValueError("different repetition rule in this results directory")
-    atomic(policy_file, GUARD_POLICY)
+    record_repetition_policy(args.out)
     if file_sha256(args.aime) != rules["aime_sha256"]:
         raise ValueError("AIME dataset mismatch")
     if not paired:

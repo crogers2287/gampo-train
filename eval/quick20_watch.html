@@ -448,6 +448,15 @@
               if (x?.reason) {
                 cell.append(el("small", x.reason, "reason"));
               }
+              if (x?.repetition) {
+                const r = x.repetition;
+                const detail = r.kind === "copied_passage"
+                  ? r.matched_characters.toLocaleString() + " characters copied from " +
+                    r.distance_characters.toLocaleString() + " characters earlier"
+                  : "At least " + r.consecutive_copies.toLocaleString() + " consecutive copies of " +
+                    r.period_characters.toLocaleString() + " characters";
+                badge.title += " · " + detail;
+              }
               for (const run of s.sampling_replays || (s.history_replay ? [s.history_replay] : [])) {
                 const replay = run.arms.find((b) => b.passes === a.passes);
                 if (!replay || !run.tasks.includes(id)) continue;

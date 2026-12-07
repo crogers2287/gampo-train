@@ -1,4 +1,4 @@
-"""Detect sustained verbatim cycles within one model response."""
+"""Detect sustained verbatim repetition within one model response."""
 
 import json
 import math
@@ -6,7 +6,10 @@ import math
 MIN_COPIES = 8
 MIN_CHARACTERS = 4096
 MAX_PERIOD = 4096
-GUARD_POLICY = dict(min_copies=MIN_COPIES, min_characters=MIN_CHARACTERS, max_period=MAX_PERIOD)
+MIN_COPY = 8192
+MAX_COPY_DISTANCE = 131072
+CONSECUTIVE_POLICY = dict(min_copies=MIN_COPIES, min_characters=MIN_CHARACTERS, max_period=MAX_PERIOD)
+GUARD_POLICY = dict(**CONSECUTIVE_POLICY, min_nonoverlapping_copy=MIN_COPY, max_copy_distance=MAX_COPY_DISTANCE)
 
 
 def apply_penalty_overrides(rules, args):
@@ -23,11 +26,15 @@ def apply_penalty_overrides(rules, args):
 
 
 class RepetitionGuard:
-    def __init__(self):
+    def __init__(self, policy=GUARD_POLICY):
+        if policy not in (CONSECUTIVE_POLICY, GUARD_POLICY):
+            raise ValueError("unknown repetition policy")
+        self.detect_long_copies = policy == GUARD_POLICY
+        self.keep = MAX_COPY_DISTANCE + MIN_COPY if self.detect_long_copies else MIN_COPIES * MAX_PERIOD
         self.tail = ""
 
     def observe(self, chunk):
-        self.tail = (self.tail + chunk)[-MIN_COPIES * MAX_PERIOD:]
+        self.tail = (self.tail + chunk)[-self.keep:]
         text = self.tail
         if len(text) < MIN_CHARACTERS:
             return None
@@ -44,10 +51,16 @@ class RepetitionGuard:
             if span <= end and text[-span:-period] == text[-span + period:]:
                 return dict(period_characters=period, consecutive_copies=copies, matched_characters=span)
             match = text.rfind(signature, start, match + len(signature) - 1)
+        if self.detect_long_copies and end >= 2 * MIN_COPY:
+            start = end - MIN_COPY
+            previous = text.rfind(text[start:], 0, start)
+            if previous >= 0:
+                return dict(kind="copied_passage", matched_characters=MIN_COPY,
+                            distance_characters=start - previous)
         return None
 
 
-def first_stream_repetition(path):
+def first_stream_repetition(path, policy=GUARD_POLICY):
     """Find the first trigger in a saved stream, resetting after each model call."""
     previous = None
     with path.open() as stream:
@@ -55,9 +68,9 @@ def first_stream_repetition(path):
             row = json.loads(line)
             offset = row["prior_tokens"]
             if offset != previous:
-                guard = RepetitionGuard()
+                guard = RepetitionGuard(policy)
                 previous = offset
             match = guard.observe(row["excerpt"])
             if match:
-                return dict(**match, detected_at=row["emitted"], policy=GUARD_POLICY)
+                return dict(**match, detected_at=row["emitted"], policy=policy)
     return None
