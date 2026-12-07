@@ -253,7 +253,7 @@
         id="bar"
         value="0"
         max="60"
-        aria-label="Scored attempts"
+        aria-label="Completed or stopped attempts"
       ></progress>
     </div>
   </footer>
@@ -308,11 +308,14 @@
             " · Presence penalty " + sampling.presence_penalty +
             " · Repetition penalty " + sampling.repetition_penalty;
         }
-        let complete = 0,
+        let complete = 0, unfinished = 0,
           correct = 0;
         const cards = s.arms.map((a) => {
-          let res = Object.values(a.scores),
+          const trials = Object.values(a.scores);
+          const res = trials.filter((x) => x.passed !== null),
             p = res.filter((x) => x.passed).length;
+          const stopped = trials.length - res.length;
+          unfinished += stopped;
           complete += res.length;
           correct += p;
           let c = el("article", undefined, "card");
@@ -325,7 +328,8 @@
                 " · " +
                 a.device,
             ),
-            el("span", p + " passed / " + res.length + " scored", "score"),
+            el("span", p + " passed / " + res.length + " scored" +
+              (stopped ? " · " + stopped + " unfinished" : ""), "score"),
             el(
               "small",
               (phase[a.phase] || a.phase) +
@@ -369,7 +373,7 @@
             s.arms.forEach((a) => {
               let x = a.scores[id],
                 state = x
-                  ? x.passed
+                  ? x.passed === null ? "unfinished" : x.passed
                     ? "pass"
                     : "fail"
                   : s.stopped_at && a.task === id
@@ -454,12 +458,13 @@
           " of " +
           total +
           " scored" +
+          (unfinished ? " · " + unfinished + " unfinished" : "") +
           (s.undecided ? " · " + s.undecided + " eligibility pending" : "");
         document.querySelector("#totals").textContent =
           correct + " passed · " + (complete - correct) + " failed";
         let bar = document.querySelector("#bar");
         bar.max = total;
-        bar.value = complete;
+        bar.value = complete + unfinished;
         document.querySelector("#connection").textContent =
           (s.stopped_at ? "Stopped · " : "● Live · ") +
           new Date((s.stopped_at ?? s.now) * 1000).toLocaleTimeString();

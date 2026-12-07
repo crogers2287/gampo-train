@@ -137,3 +137,7 @@ On I #14, the two-pass answer wrote the diagonal as the sum of two forward side 
 On II #13, the two-pass answer claimed that the set {1, 2} has cousins {0} and {3}. Each proposed cousin has the wrong size. The answer then asserted 273 without constructing a set or proving minimality. One pass also got this problem wrong after writing over 20 times as many tokens.
 
 The two-pass runtime feeds the previous middle-layer output through layers 12–27 again before selecting **each** output token. There is one answer and one opportunity per token to continue or stop. Turning thinking on additionally opens the model’s private reasoning span. With thinking off the model can still show calculations in its answer. In this run the extra layer pass changed scores in both directions. It lost four math questions that one pass solved and gained AIME II #11. The repeated one- and two-pass answers to I #9 and I #11 matched their earlier full-context replays word for word at the same seed.
+
+### Interrupted C/Python attempt
+
+On the two-pass C/Python task, the model generated 75,076 tokens in four calls. The operator stopped the fourth call after 72,226 tokens. By then a 1,120-character passage had repeated verbatim 180 consecutive times. The partial output, mini-SWE-agent history and hardware settings each have a recorded SHA-256. The live board marks this attempt **unfinished**, excludes it from scored wins and losses, and keeps the task eligible for three passes. The other trials continue to the model’s end token.

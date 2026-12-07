@@ -91,6 +91,39 @@ def test_target_third_pass_only_at_failures():
         third_pass_selection(ids, first[:-1], second)
 
 
+def test_operator_interruption_keeps_evidence_and_third_pass_eligibility(tmp_path):
+    from eval.quick20 import third_pass_selection, verify_trajectory
+    from eval.quick20_watch import scoreboard
+    from strata_kernels.basalt_pin import file_sha256
+
+    folder = tmp_path / "bare_loop"
+    folder.mkdir()
+    task = "polyglot-c-py"
+    trace = folder / (task + ".traj.json")
+    trace.write_text(json.dumps({"info": {
+        "config": {"agent_type": "minisweagent.agents.default.DefaultAgent",
+                   "environment_type": "minisweagent.environments.docker.DockerEnvironment"},
+        "mini_version": "2.4.6",
+    }}))
+    stream = folder / (task + ".stream.jsonl")
+    stream.write_text('{"prior_tokens": 50, "emitted": 128}\n')
+    generation = folder / "generation.json"
+    generation.write_text("{}")
+    trial = dict(id=task, suite="terminal", passed=None, text=None, exit_status="OperatorInterrupted",
+                 tokens=178, turns=2, hit_cap=False, harness_version="2.4.6", stream_sha256=file_sha256(stream),
+                 trajectory_sha256=file_sha256(trace), generation_sha256=file_sha256(generation))
+    (folder / (task + ".json")).write_text(json.dumps(trial))
+    rules = {"harness_version": "2.4.6"}
+    assert verify_trajectory(folder, trial, rules)["exit_status"] == "OperatorInterrupted"
+    status = scoreboard(tmp_path)
+    assert status["arms"][1]["scores"][task]["passed"] is None
+    assert task in status["eligible"]
+    assert third_pass_selection([task], [dict(id=task, passed=True)], [trial])["eligible"] == [task]
+    stream.write_text('{"prior_tokens": 50, "emitted": 129}\n')
+    with pytest.raises(ValueError):
+        verify_trajectory(folder, trial, rules)
+
+
 @pytest.mark.parametrize("stop", [248044, 248046])
 @pytest.mark.parametrize("length", [2, 15])
 def test_qwen_end_tokens_stop_even_at_window_boundary(stop, length):

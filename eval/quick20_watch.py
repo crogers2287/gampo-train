@@ -19,6 +19,8 @@ def read(path):
 
 
 def failure_reason(trial):
+    if trial.get("exit_status") == "OperatorInterrupted":
+        return "Stopped by operator"
     if trial["passed"]:
         return None
     if trial.get("parsed") is False:
@@ -62,7 +64,7 @@ def scoreboard(out):
         scores = {}
         for task in tasks:
             trial = read(folder / (task + ".json"))
-            if type(trial.get("passed")) is bool:
+            if type(trial.get("passed")) is bool or trial.get("exit_status") == "OperatorInterrupted":
                 timing = read(folder / (task + ".timing.json"))
                 scores[task] = dict(
                     usage=trial.get("usage") or read(folder / (task + ".tokens.json")),
@@ -103,8 +105,7 @@ def scoreboard(out):
     eligible = [
         i
         for i in tasks
-        if first.get(i, {}).get("passed") is False
-        or second.get(i, {}).get("passed") is False
+        if any(i in scores and scores[i]["passed"] is not True for scores in (first, second))
     ]
     return dict(
         tasks=tasks,

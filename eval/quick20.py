@@ -46,6 +46,26 @@ def verify_trajectory(folder, trial, rules):
         if trial["suite"] == "aime"
         else "minisweagent.environments.docker.DockerEnvironment"
     )
+    if trial.get("exit_status") == "OperatorInterrupted":
+        stream = folder / (trial["id"] + ".stream.jsonl")
+        with stream.open() as events:
+            last = None
+            for line in events:
+                last = line
+        final_chunk = json.loads(last) if last else {}
+        if (
+            trial["passed"] is not None or trial["text"] is not None
+            or config["agent_type"] != "minisweagent.agents.default.DefaultAgent"
+            or config["environment_type"] != environment
+            or info["mini_version"] != rules["harness_version"]
+            or trial["harness_version"] != info["mini_version"]
+            or file_sha256(path) != trial["trajectory_sha256"]
+            or file_sha256(stream) != trial["stream_sha256"]
+            or file_sha256(folder / "generation.json") != trial["generation_sha256"]
+            or trial["tokens"] != final_chunk["prior_tokens"] + final_chunk["emitted"]
+        ):
+            raise ValueError(f"interrupted attempt differs from its saved evidence: {path}")
+        return {k: trial[k] for k in ("trajectory_sha256", "stream_sha256", "exit_status")}
     if (
         config["agent_type"] != "minisweagent.agents.default.DefaultAgent"
         or config["environment_type"] != environment
@@ -215,10 +235,11 @@ def run_arm(arm, command, args, rules, data, ids):
                     )
                 trial.update(id=task, suite="aime" if math else "terminal")
             evidence = verify_trajectory(folder, trial, rules)
-            if math:
+            interrupted = trial["exit_status"] == "OperatorInterrupted"
+            if math and not interrupted:
                 guess = final_integer(trial["text"])
                 trial.update(passed=guess == record["answer"], parsed=guess is not None)
-            if trial.get("id") != task or type(trial.get("passed")) is not bool:
+            if trial.get("id") != task or (not interrupted and type(trial.get("passed")) is not bool):
                 raise ValueError("invalid saved trial")
             if fresh:
                 atomic(dest, trial)
@@ -254,10 +275,11 @@ def run_arm(arm, command, args, rules, data, ids):
             ):
                 raise ValueError("output token counters do not add up")
             row["windows"] = trial["windows"]
-            if math:
+            if math and not interrupted:
                 row["parsed"] = trial["parsed"]
             rows.append(row | evidence)
-            print(arm, task, "PASS" if trial["passed"] else "FAIL", flush=True)
+            verdict = "UNFINISHED" if interrupted else ("PASS" if trial["passed"] else "FAIL")
+            print(arm, task, verdict, flush=True)
         activity(folder, "restoring")
     stamp = json.loads((folder / "generation.json").read_text())
     if (
@@ -283,7 +305,9 @@ def third_pass_selection(ids, first, second):
         if a["passed"] and b["passed"]
     }
     return dict(
-        rule="failed_one_or_two",
+        rule=("missed_or_unfinished_one_or_two" if any(
+            row["passed"] is None for rows in (first, second) for row in rows
+        ) else "failed_one_or_two"),
         eligible=[i for i in ids if i not in passed_both],
         skipped=[i for i in ids if i in passed_both],
     )
@@ -403,7 +427,7 @@ def run_registered(args):
         raise ValueError("stock practice output differs between GPU pairs")
     counts = {
         r: {
-            k: sum(row["passed"] for row in arm["rows"] if row["suite"] == k)
+            k: sum(row["passed"] is True for row in arm["rows"] if row["suite"] == k)
             for k in ("aime", "terminal")
         }
         for r, arm in results.items()
@@ -422,7 +446,7 @@ def run_registered(args):
             label: [
                 a["id"]
                 for a, b in pairs
-                if a["passed"] == before and b["passed"] != before
+                if a["passed"] is before and b["passed"] is (not before)
             ]
             for label, before in (("gained", False), ("lost", True))
         }
