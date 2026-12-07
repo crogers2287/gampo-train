@@ -16,12 +16,13 @@ from strata_kernels._ext import ops
 from strata_kernels.basalt_loader import BasaltExperts
 
 
-# Independent coordinates for the pack identified in docs/PHASE-1.md.
+# Independent coordinates from the deployed, official and Unbound pack files.
 # Section entry "experts", v6 layer 0 offset 0, expert 0, type 40.
 PROJECTION_BYTES = 589_824
 FIXTURES = {
     45_371_275_429: (834_666_496, "49926439499264396218a63900000000", "93244939932449399fe7393900000000"),
     34_384_266_479: (155_189_248, "49926439000020396218a63900000000", "93244939cff33c399fe7393900000000"),
+    45_937_527_606: (834_666_496, "49926439000020396218a63900000000", "92244939cff33c399ee7393900000000"),
 }
 
 

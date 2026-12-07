@@ -230,3 +230,10 @@ With a 512-token lookback and a 0.1 frequency penalty, 3 of the three math answe
 | I#15 | Fail · wrong or missing answer | 34 | 12.7 | 186 |
 
 The 64-token originals each failed for repeated output. In an intermediate 512-token replay with zero frequency penalty, I #7 finished and submitted the wrong answer. These questions were selected for previous failures. [Verified replay measurements](quick20-math-frequency.json)
+## Unbound comparison on Tenspeed
+
+This pilot compares the registered stock pack with NoKeep's Qwen4-35B-A3B-Unbound v1.0 NVFP4 pack at revision `b6990afffb826ad1cc33e9e0b6e983fba32cd4be`. Each runs once with one pass and once with two passes, with both 16 GB 5060 Ti GPUs on Tenspeed. The two-pass run uses the raw second middle-layer output. The existing Phase 5 training experiment retains its original base and locked holdout. [Unbound pack](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt/tree/b6990afffb826ad1cc33e9e0b6e983fba32cd4be)
+
+The three public tasks are AIME I #9, AIME I #11 and Terminal-Bench `polyglot-c-py`. All four configurations use Mini-SWE-agent, seed 818, the non-thinking preset, a repetition penalty of 1.01, Tenspeed's 262,144-token context and a 900-second problem deadline. Repeated output and timeouts count as failures. The comparison records time and tokens for each answer. With three selected problems and one seed, it tests the failures we saw and offers limited evidence about general coding ability.
+
+The published Unbound file is 45,937,527,606 bytes with SHA-256 `5e73223ca785544e23d383227cee62162a3a1af907f0151b707f5ca4a13b0ade`. Its header and tensor metadata identify v6 NVFP4 experts, an `hc8` section and a Q8_0 output head. On Randy's CPU all 3,145,728 BF16 weights of layer 0 expert 0 matched the pinned Basalt C decoder exactly. Tenspeed separately runs the hardware decoder check, the one-pass trainer comparison and the four-update two-pass training smoke test using the candidate's own stock scores.
