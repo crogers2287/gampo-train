@@ -116,6 +116,8 @@ def run(task, rules, terminal, python, grader, ask, trace, on_grade=None):
     instruction = (terminal / task / "instruction.md").read_text()
     with environment(rules, task, python) as (env, flags):
         result = run_agent(instruction, ask, rules, env, trace)
+        if result["exit_status"] == "RepeatedOutput":
+            return dict(**result, passed=False, verifier="Stopped a repeated passage before submission")
         if on_grade is not None:
             on_grade()
         passed, log = grade(

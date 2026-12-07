@@ -8,6 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eval.run_3arm_eval import atomic, monitor
+from eval.quick20_repetition import GUARD_POLICY, RepetitionGuard
 from strata_kernels.basalt_loader import BasaltExperts
 from strata_kernels.basalt_pin import file_sha256, verify_engine
 from strata_kernels.qwen4_rollouts import (
@@ -37,7 +38,7 @@ def encode_dialog(encoder, tokenizer, messages, thinking):
     ]
 
 
-def generate_until_eos(prompt, context, eos_ids, generate):
+def generate_until_eos(prompt, context, eos_ids, generate, *, stopped=None):
     """Keep all emitted tokens. Refill a physical context window when necessary."""
     capacity = context - 8
     if len(prompt) >= capacity:
@@ -55,7 +56,7 @@ def generate_until_eos(prompt, context, eos_ids, generate):
             raise RuntimeError("invalid native continuation length")
         output.extend(ids)
         windows += 1
-        if ids[-1] in eos_ids:
+        if ids[-1] in eos_ids or (stopped is not None and stopped()):
             return output, windows
         if len(ids) < count:
             raise RuntimeError(
@@ -213,14 +214,28 @@ def main(args):
                     continue
 
                 processed_input = 0
+                guard = RepetitionGuard()
+                repetition = None
 
                 def generate(prefix, count, offset):
-                    nonlocal processed_input
+                    nonlocal processed_input, repetition
                     processed_input += len(prefix)
                     def observe(n, tokens):
-                        send(dict(emitted=offset + n, excerpt=tok.decode(tokens)))
+                        nonlocal repetition
+                        chunk = tok.decode(tokens)
+                        event = dict(emitted=offset + n)
+                        if req.get("observe", False):
+                            event["excerpt"] = chunk
+                        if repetition is None and tokens[-1] not in eos_ids:
+                            repetition = guard.observe(chunk)
+                            if repetition:
+                                repetition.update(detected_at=offset + n, policy=GUARD_POLICY)
+                                # The server reads STOP on a separate thread. Drain the
+                                # outstanding tokens and DONE before the next question.
+                                proc.stdin.write("STOP\n")
+                                proc.stdin.flush()
+                        send(event)
 
-                    trace = req.get("observe", False)
                     ids, _ = sample(
                         proc,
                         prefix,
@@ -228,20 +243,20 @@ def main(args):
                         rules["seed"] + offset,
                         **sampling,
                         penalty_last_n=rules["penalty_last_n"],
-                        progress=None if trace else lambda n: send(dict(emitted=offset + n)),
-                        on_tokens=observe if trace else None,
+                        on_tokens=observe,
                     )
                     return ids
 
                 ids, windows = generate_until_eos(
-                    prompt, context, eos_ids, generate
+                    prompt, context, eos_ids, generate, stopped=lambda: repetition is not None
                 )
                 visible, usage = split_output(ids, open_think, close_think, eos_ids, thinking)
                 send(
                     dict(
                         text=tok.decode(visible),
                         tokens=len(ids),
-                        stop_reason="eos",
+                        stop_reason="repetition" if repetition else "eos",
+                        repetition=repetition,
                         windows=windows,
                         usage=dict(
                             input_processed=processed_input,

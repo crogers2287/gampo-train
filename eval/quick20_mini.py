@@ -2,7 +2,7 @@
 
 from minisweagent import __version__
 from minisweagent.agents.default import DefaultAgent
-from minisweagent.exceptions import Submitted
+from minisweagent.exceptions import InterruptAgentFlow, Submitted
 from minisweagent.models.utils.actions_text import (
     format_observation_messages,
     parse_regex_actions,
@@ -74,9 +74,14 @@ class BasaltModel:
         for key in ("input_processed", "thinking", "regular", "control"):
             self.usage[key] += stats[key]
         self.tokens += response["tokens"]
+        self.windows += response["windows"]
+        if response["stop_reason"] == "repetition":
+            raise InterruptAgentFlow(dict(
+                role="exit", content="Stopped a repeated passage",
+                extra=dict(exit_status="RepeatedOutput", submission="", repetition=response["repetition"]),
+            ))
         if response["stop_reason"] != "eos":
             raise ValueError("incomplete model response")
-        self.windows += response["windows"]
         text = response["text"]
         actions = (
             [dict(answer=text)]
@@ -126,4 +131,5 @@ def run_agent(task, ask, rules, env, trace):
         hit_cap=False,
         windows=model.windows,
         usage=model.usage,
+        **({"repetition": outcome["repetition"]} if "repetition" in outcome else {}),
     )

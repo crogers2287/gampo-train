@@ -271,6 +271,41 @@ def test_live_chunks_observe_same_tokens_as_final_generation():
     assert chunks[0][1] + chunks[1][1] == ids
 
 
+def test_repetition_guard_only_stops_sustained_consecutive_output():
+    from eval.quick20_repetition import RepetitionGuard
+    from eval.quick20_native import generate_until_eos
+
+    passage = "".join(f"term {i} squared plus one. " for i in range(30))
+    guard = RepetitionGuard()
+    assert guard.observe(passage * 7) is None
+    assert guard.observe(passage)["period_characters"] == len(passage)
+    guard = RepetitionGuard()
+    for i in range(200):
+        assert guard.observe(f"{i}: " + passage) is None
+    calls = []
+    def partial(prompt, count, offset):
+        calls.append(offset)
+        return [3, 4, 5]
+    assert generate_until_eos([1], 100, {99}, partial, stopped=lambda: True) == ([3, 4, 5], 1)
+    assert calls == [0]
+
+
+def test_repetition_failure_keeps_last_call_usage_and_submits_no_answer(tmp_path):
+    pytest.importorskip("minisweagent")
+    from eval.quick20_mini import AnswerSheet, run_agent
+    from eval.quick20 import verify_trajectory
+
+    rules = json.loads((Path(__file__).resolve().parents[1] / "eval/quick20.json").read_text())
+    def ask(messages, prior_tokens):
+        return dict(text="Final: 123", tokens=2048, windows=1, stop_reason="repetition",
+                    usage=dict(first_input=100, input_processed=100, regular=2048, thinking=0, control=0),
+                    repetition=dict(period_characters=600, consecutive_copies=8))
+    result = run_agent("Example", ask, rules, AnswerSheet(), tmp_path / "example.traj.json")
+    assert result["exit_status"] == "RepeatedOutput" and result["text"] == ""
+    assert result["turns"] == 1 and result["usage"]["regular"] == 2048
+    assert verify_trajectory(tmp_path, result | dict(id="example", suite="aime"), rules)
+
+
 def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from eval import quick20

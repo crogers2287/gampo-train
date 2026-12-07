@@ -19,6 +19,8 @@ def read(path):
 
 
 def failure_reason(trial):
+    if trial.get("exit_status") == "RepeatedOutput":
+        return "Repeated output"
     if trial.get("exit_status") == "OperatorInterrupted":
         return "Stopped by operator"
     if trial["passed"]:

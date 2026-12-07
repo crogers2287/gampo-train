@@ -16,6 +16,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eval.quick20_terminal import run as terminal_trial
+from eval.quick20_repetition import GUARD_POLICY, first_stream_repetition
 from eval.run_3arm_eval import atomic
 from strata_kernels.basalt_pin import file_sha256
 
@@ -46,7 +47,8 @@ def verify_trajectory(folder, trial, rules):
         if trial["suite"] == "aime"
         else "minisweagent.environments.docker.DockerEnvironment"
     )
-    if trial.get("exit_status") == "OperatorInterrupted":
+    manual_repeat = trial.get("exit_status") == "RepeatedOutput" and trial.get("operator_stopped") is True
+    if trial.get("exit_status") == "OperatorInterrupted" or manual_repeat:
         stream = folder / (trial["id"] + ".stream.jsonl")
         with stream.open() as events:
             last = None
@@ -54,7 +56,7 @@ def verify_trajectory(folder, trial, rules):
                 last = line
         final_chunk = json.loads(last) if last else {}
         if (
-            trial["passed"] is not None or trial["text"] is not None
+            trial["passed"] is not (False if manual_repeat else None) or trial["text"] is not None
             or config["agent_type"] != "minisweagent.agents.default.DefaultAgent"
             or config["environment_type"] != environment
             or info["mini_version"] != rules["harness_version"]
@@ -65,6 +67,8 @@ def verify_trajectory(folder, trial, rules):
             or trial["tokens"] != final_chunk["prior_tokens"] + final_chunk["emitted"]
         ):
             raise ValueError(f"interrupted attempt differs from its saved evidence: {path}")
+        if manual_repeat and (not trial.get("repetition") or first_stream_repetition(stream) != trial["repetition"]):
+            raise ValueError(f"repetition differs from the saved stream: {stream}")
         return {k: trial[k] for k in ("trajectory_sha256", "stream_sha256", "exit_status")}
     if (
         config["agent_type"] != "minisweagent.agents.default.DefaultAgent"
@@ -78,6 +82,9 @@ def verify_trajectory(folder, trial, rules):
         or trace["messages"][-1]["role"] != "exit"
     ):
         raise ValueError(f"mini-SWE-agent trajectory differs from saved trial: {path}")
+    if trial.get("exit_status") == "RepeatedOutput":
+        if not trial.get("repetition") or trace["messages"][-1]["extra"].get("repetition") != trial["repetition"]:
+            raise ValueError(f"missing repetition evidence: {path}")
     return dict(trajectory_sha256=file_sha256(path), exit_status=info["exit_status"])
 
 
@@ -236,7 +243,10 @@ def run_arm(arm, command, args, rules, data, ids):
                 trial.update(id=task, suite="aime" if math else "terminal")
             evidence = verify_trajectory(folder, trial, rules)
             interrupted = trial["exit_status"] == "OperatorInterrupted"
-            if math and not interrupted:
+            repeated = trial["exit_status"] == "RepeatedOutput"
+            if repeated:
+                trial["passed"] = False
+            elif math and not interrupted:
                 guess = final_integer(trial["text"])
                 trial.update(passed=guess == record["answer"], parsed=guess is not None)
             if trial.get("id") != task or (not interrupted and type(trial.get("passed")) is not bool):
@@ -275,7 +285,9 @@ def run_arm(arm, command, args, rules, data, ids):
             ):
                 raise ValueError("output token counters do not add up")
             row["windows"] = trial["windows"]
-            if math and not interrupted:
+            if repeated:
+                row["repetition"] = trial["repetition"]
+            elif math and not interrupted:
                 row["parsed"] = trial["parsed"]
             rows.append(row | evidence)
             verdict = "UNFINISHED" if interrupted else ("PASS" if trial["passed"] else "FAIL")
@@ -341,6 +353,10 @@ def run_registered(args):
     elif any(args.out.glob("*/*.json")):
         raise ValueError("output directory already contains trials without a sampling configuration")
     atomic(config_file, run_config)
+    policy_file = args.out / "repeat-rule.json"
+    if policy_file.exists() and json.loads(policy_file.read_text()) != GUARD_POLICY:
+        raise ValueError("different repetition rule in this results directory")
+    atomic(policy_file, GUARD_POLICY)
     if file_sha256(args.aime) != rules["aime_sha256"]:
         raise ValueError("AIME dataset mismatch")
     if not paired:
@@ -455,6 +471,7 @@ def run_registered(args):
         args.out / "result.json",
         dict(
             harness=harness,
+            repetition_guard=GUARD_POLICY,
             counts=counts,
             changes=swings,
             third_pass_selection=selection,
