@@ -112,5 +112,85 @@
       }
     ]
   },
-  "fixed_prefix_source_sha256": "063df856c49a08333a5d01ff1941f7d7c029df64fca1b44994fd4f15e0f4f4b4"
+  "fixed_prefix_source_sha256": "063df856c49a08333a5d01ff1941f7d7c029df64fca1b44994fd4f15e0f4f4b4",
+  "full_task": [
+    {
+      "call_output_tokens": [
+        3841
+      ],
+      "calls_ending_with_eos": 0,
+      "frequency_penalty": 0.0,
+      "penalty_last_n": 512,
+      "exit_status": "RepeatedOutput",
+      "passed": false,
+      "output_tokens": 3841,
+      "usage": {
+        "first_input": 207,
+        "input_processed": 207,
+        "thinking": 0,
+        "regular": 3841,
+        "control": 0
+      },
+      "turns": 1,
+      "seconds": 81.92,
+      "grading_seconds": 0,
+      "native_peak_mib": [
+        14096,
+        14112
+      ],
+      "grader_summary": [],
+      "verifier_sha256": "68ded518e3a1e6d89780bf4584d9a63ac1d8b8aa2b2e47ddd16d25f267e66d22",
+      "repetition": {
+        "period_characters": 3,
+        "consecutive_copies": 1366,
+        "matched_characters": 4098,
+        "detected_at": 3840,
+        "policy": {
+          "min_copies": 8,
+          "min_characters": 4096,
+          "max_period": 4096
+        }
+      },
+      "trajectory_sha256": "f21e470dfb82edc73200184ac17f357dba86bf1513b4ed32c282ebce85f181da",
+      "stream_sha256": "3f8241f13c89625d34e3c6e1f927928cfe61ab353b6d30e5f6cc622a12781acc"
+    },
+    {
+      "call_output_tokens": [
+        519,
+        484,
+        473,
+        685,
+        575,
+        622
+      ],
+      "calls_ending_with_eos": 6,
+      "frequency_penalty": 0.1,
+      "penalty_last_n": 512,
+      "exit_status": "LimitsExceeded",
+      "passed": false,
+      "output_tokens": 3358,
+      "usage": {
+        "first_input": 207,
+        "input_processed": 7948,
+        "thinking": 0,
+        "regular": 3352,
+        "control": 6
+      },
+      "turns": 6,
+      "seconds": 237.19,
+      "grading_seconds": 2.35,
+      "native_peak_mib": [
+        14096,
+        14112
+      ],
+      "grader_summary": [
+        "1 failed"
+      ],
+      "verifier_sha256": "9bc4db11c5aa04eb011e5888ed3c19a6f3cca22a117def2bea4a23c0dcea6ea9",
+      "repetition": null,
+      "trajectory_sha256": "bf7422f65938d189a9233cf2081ae36725f8c60bb86b4adc4be5e1fd7b57c29d",
+      "stream_sha256": "992c873bf24147fea976431b065c75f1ffd3ee43a3f0abd336b7b32e109e4e59"
+    }
+  ],
+  "full_task_result_sha256": "ffbd9d4badbc274f80bd02309d9f3b5f8b702231347be5e6411f70144cf6f9e4"
 }

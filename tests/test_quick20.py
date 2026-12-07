@@ -58,6 +58,16 @@ def test_live_scoreboard_only_counts_scored_trials(tmp_path):
     assert "private" not in json.dumps(snapshot)
 
 
+def test_scoreboard_distinguishes_compiler_errors_from_generation_failures():
+    from eval.quick20_watch import failure_reason
+
+    trial = dict(suite="terminal", passed=False, exit_status="LimitsExceeded",
+                 verifier="/app/polyglot/main.py.c:6:20: error: undeclared identifier")
+    assert failure_reason(trial) == "C compilation failed"
+    assert failure_reason(trial | {"exit_status": "RepeatedOutput"}) == "Repeated output"
+    assert failure_reason(trial | {"verifier": "1 failed: wrong Fibonacci output"}) == "Task checks failed"
+
+
 def test_generation_continues_past_physical_window_until_eos():
     from eval.quick20_native import generate_until_eos
 

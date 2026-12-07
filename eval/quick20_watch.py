@@ -25,6 +25,10 @@ def failure_reason(trial):
         return "Stopped by operator"
     if trial["passed"]:
         return None
+    if trial.get("suite") == "terminal" and re.search(
+        r"(?m)^/app/[^\n:]+\.c:\d+:\d+: (?:fatal )?error:", trial.get("verifier", "")
+    ):
+        return "C compilation failed"
     if trial.get("parsed") is False:
         final = re.findall(
             r"(?im)^\s*(?:final(?: answer)?|answer)\s*[:=]\s*(-?\d+)\s*[.!]?\s*$",
