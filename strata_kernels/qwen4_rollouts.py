@@ -37,7 +37,7 @@ def rollout_context(prompt_tokens, max_new_tokens):
 def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2,
                    single_pass_adapter=False, bare_loop=False, stock_expert_kernels=False,
                    expected_eos_ids=None, read_chunk=None, stock_placement=False, reserve_mib=None, short_read=None,
-                   peer_reserve_mib=None):
+                   peer_reserve_mib=None, expert_cache_slots=None):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
@@ -75,6 +75,8 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
     if reserve_mib is not None:
         peer = reserve_mib if peer_reserve_mib is None else peer_reserve_mib
         flags.extend(["--vram-reserve-mib", str(reserve_mib), "--peer-reserve-mib", str(peer)])
+    if expert_cache_slots is not None:
+        flags.extend(["--expert-cache", str(expert_cache_slots)])
     if single_pass_adapter:
         if passes != 1 or overlay is None:
             raise ValueError("single-pass adapter requires a T=1 overlay")
