@@ -121,3 +121,19 @@ On December 6 the two rigs ran the same questions concurrently through mini-SWE-
 **Randy’s speed.** On #9 its prior 8K run generated 116.8 tokens/s with all 16.9 GiB of expert weights on GPU. At full context its native log reported 70.0 tokens/s, 13.5 GiB of expert weights on GPU, 3.4 GiB in system RAM and 61.8% of expert lookups hitting the GPU cache. Both runs used single-token decoding with speculative decoding disabled. Randy’s separate production Basalt configurations use peer mode, int8 KV and resident experts. The measured replay used the benchmark’s split engine. The replay did not reach 140 tokens/s. The residency and placement changes prevent attributing the entire speed or output difference to context length alone.
 
 The deterministic one-pass control matched the local stock output exactly. Stock control token IDs also matched between rigs with a maximum log-probability difference of 0.000054 nats. Peak VRAM in GPU order was 14,205 / 11,223 MiB on Randy and 14,096 / 14,112 MiB on tenspeed. The scoreboard measures arrival of output chunks, while the table uses Basalt’s native decode timer. The score time includes prompt reading and grading. [Machine-readable replay measurements](quick20-full-context-aime.json)
+
+## Why three two-pass math answers ended early
+
+With thinking off, one pass solved 9 of 16 math problems and two passes solved 6. Three two-pass answers finished in less than one quarter of the corresponding one-pass time. Each pair received identical system and user messages. Each answer fit in its first context window, submitted a number and emitted its own end token. Times include prompt reading and grading. Token counts include the end token.
+
+| AIME question | Key | One pass on Randy | Two passes on Tenspeed |
+|---|---:|---|---|
+| I #14, pentagon | 681 | **681**, 4,071 tokens in 81.1 s | 445, 733 tokens in 19.7 s |
+| I #15, grid | 83 | 126, 8,038 tokens in 146.1 s | 0, 1,204 tokens in 32.3 s |
+| II #13, sets | 107 | 12, 17,954 tokens in 303.3 s | 273, 821 tokens in 21.6 s |
+
+On I #14, the two-pass answer wrote the diagonal as the sum of two forward side vectors, then subtracted their dot product when squaring the sum. It subsequently asserted a perimeter without deriving it. On I #15, it ruled out every partition using a parity claim. Five adjacent 2-by-10 strips already give a counterexample. An independent enumeration of rectangular borders counted exactly 83 partitions. The enumeration covers the first remaining cell with each possible disjoint border and counts complete covers using five borders.
+
+On II #13, the two-pass answer claimed that the set {1, 2} has cousins {0} and {3}. Each proposed cousin has the wrong size. The answer then asserted 273 without constructing a set or proving minimality. One pass also got this problem wrong after writing over 20 times as many tokens.
+
+The two-pass runtime feeds the previous middle-layer output through layers 12–27 again before selecting **each** output token. There is one answer and one opportunity per token to continue or stop. Turning thinking on additionally opens the model’s private reasoning span. With thinking off the model can still show calculations in its answer. In this run the extra layer pass changed scores in both directions. It lost four math questions that one pass solved and gained AIME II #11. The repeated one- and two-pass answers to I #9 and I #11 matched their earlier full-context replays word for word at the same seed.
