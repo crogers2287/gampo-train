@@ -1,0 +1,122 @@
+{
+  "terminal_revision": "2fd12b88aafdd04a52c298e3940bcb189f9766d6",
+  "terminal": {
+    "constraints-scheduling": {
+      "manifest": "sha256:567ce5a189f8d11ac461790876e934cc7af38391baf89a78f95f4dafc1fec3b0",
+      "config": "sha256:65694556a87deb6f2c0f643841d4d4ff3fabd1e794999978694d891ccb24e703"
+    },
+    "gcode-to-text": {
+      "manifest": "sha256:0979ef40c6a3e8c4e7ab5b6c2524c74625a84799e15cd45dd98dcf83b11efd4d",
+      "config": "sha256:174ac52b2c4ae7e2bad19ae1f5e61ee91b1344c8ab1bf57bed5333c15249a402"
+    },
+    "circuit-fibsqrt": {
+      "manifest": "sha256:29783439f529eaed2145592f15af7a2281161528860392a382c825489030ae3a",
+      "config": "sha256:133688d2a04ad9fd39267badd3d61ac22c91c09162d682e44d4396b3445123ab"
+    },
+    "polyglot-c-py": {
+      "manifest": "sha256:0f1c3b7816d70cf5551573fd6aeef76893f2ae3000be2419997b6871b5d987ed",
+      "config": "sha256:e1956576c394084e01441646e27f54bf0a246d83b764d9d14b04273e00302f07"
+    }
+  },
+  "aime_revision": "79037aebdb6580008fb960d17cb21fd3099083e3",
+  "aime_sha256": "52822957957a3f577d1e9706c36a66a8108a3f99b6aff424cfb72dff0094a9ee",
+  "aime": [
+    {
+      "id": "2026-I-07",
+      "row": 7,
+      "problem_sha256": "b80bbab3f94de75f4cbc76a84dc900950d3eb6a073a6f5919be8e4a4f2493ec4"
+    },
+    {
+      "id": "2026-I-08",
+      "row": 8,
+      "problem_sha256": "e6ea64827cab6b0e5ea58a6cfd651f5cd9f67898ef4deba8dc00694112ddfdc0"
+    },
+    {
+      "id": "2026-I-09",
+      "row": 9,
+      "problem_sha256": "5e99c1f8e33f1b510b11d7fc16b0bae4b7e0490025846f054c47a56b4d807196"
+    },
+    {
+      "id": "2026-I-11",
+      "row": 11,
+      "problem_sha256": "f2f2d976fb29b00497dea783e22226e3e022a414cf90835c48a6288c4b69b8dc"
+    },
+    {
+      "id": "2026-I-12",
+      "row": 12,
+      "problem_sha256": "1eaadd490abe9a9c07dc10eb4fac5e05b97c24d65c2e02a14ccc3e4f0b50c457"
+    },
+    {
+      "id": "2026-I-13",
+      "row": 13,
+      "problem_sha256": "c4ae027f8486d9bdc1e1f34e4b1f7ddeca86c07710f37100ce48f45b155a51f9"
+    },
+    {
+      "id": "2026-I-14",
+      "row": 14,
+      "problem_sha256": "c6d3cf210a1369fe78a590f41f1a9af4c031eb6fbd7d35f207fc2a1d75c96174"
+    },
+    {
+      "id": "2026-I-15",
+      "row": 15,
+      "problem_sha256": "5cc894a0e8a6612ba07b7e6fe563daf51272ff819a870986e670e24988996a76"
+    },
+    {
+      "id": "2026-II-07",
+      "row": 22,
+      "problem_sha256": "ac19f76765b0b6b88561c352a15c7ce8fda91067b243a418b37ac6852d051ae8"
+    },
+    {
+      "id": "2026-II-08",
+      "row": 23,
+      "problem_sha256": "d47975ec2ba3a7dd24ecf47f98f9937eb10943b94448b27957fe2cb60fdc7a7f"
+    },
+    {
+      "id": "2026-II-09",
+      "row": 24,
+      "problem_sha256": "7443669f7e9038ecbaa20040585b634dda36623e0129c5fb18d9e5cf895db73e"
+    },
+    {
+      "id": "2026-II-11",
+      "row": 26,
+      "problem_sha256": "d5d04c315dcc2b451b820c59ee09cbbf2f8f0e03b89d9bae9c47b8acff903823"
+    },
+    {
+      "id": "2026-II-12",
+      "row": 27,
+      "problem_sha256": "51697b0daa5c5889c487c06dadb3f5279afe64889481e0a7f1380610894980fc"
+    },
+    {
+      "id": "2026-II-13",
+      "row": 28,
+      "problem_sha256": "f969f616feb3991ffa601424596bb0b7924fa9d62c3f58c6ba9d8552361294ea"
+    },
+    {
+      "id": "2026-II-14",
+      "row": 29,
+      "problem_sha256": "cda72262349e722276e8339a5c7cbef06aae7d30da94a83221cb7b84e6a223cf"
+    },
+    {
+      "id": "2026-II-15",
+      "row": 30,
+      "problem_sha256": "8ff9e9f62f235d5f18f547a5165fc6ace0d2c516ade3d3c9b39b919dfb71128e"
+    }
+  ],
+  "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+  "basalt_revision": "a8c99e072946458da9744423202cb2d3795cefa9",
+  "seed": 818,
+  "temperature": 0,
+  "aime_max_output_tokens": 2048,
+  "terminal_max_output_tokens": 3072,
+  "terminal_max_tokens_per_turn": 1024,
+  "terminal_max_turns": 6,
+  "context": 8192,
+  "hardware": "dual_5060ti_16gb",
+  "arms": [
+    "base",
+    "bare_loop"
+  ],
+  "selection": "2026 AIME I and II problems 7, 8, 9, 11, 12, 13, 14, 15; scores verified across both answer-key sources before generation.",
+  "terminal_time_limit_seconds": 900,
+  "terminal_command_seconds": 25
+}

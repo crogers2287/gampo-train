@@ -34,7 +34,8 @@ def rollout_context(prompt_tokens, max_new_tokens):
 
 
 @contextmanager
-def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2, single_pass_adapter=False):
+def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2,
+                   single_pass_adapter=False, bare_loop=False):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
@@ -70,7 +71,11 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
         if passes != 1 or overlay is None:
             raise ValueError("single-pass adapter requires a T=1 overlay")
         flags.append("--single-pass-adapter")
-    if overlay is not None:
+    if bare_loop:
+        if passes != 2 or overlay is not None or single_pass_adapter:
+            raise ValueError("a bare loop requires exactly two passes and no adapter")
+        flags.append("--bare-loop")
+    elif overlay is not None:
         flags.extend(["--loop-overlay", str(overlay), "--loop-passes", str(passes)])
     elif passes != 1:
         raise ValueError("extra passes require a saved overlay")

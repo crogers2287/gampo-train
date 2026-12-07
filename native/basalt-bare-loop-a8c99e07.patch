@@ -1,0 +1,106 @@
+diff --git a/include/basalt/models/qwen4exp/options.hpp b/include/basalt/models/qwen4exp/options.hpp
+index bb680b0..b17545c 100644
+--- a/include/basalt/models/qwen4exp/options.hpp
++++ b/include/basalt/models/qwen4exp/options.hpp
+@@ -10,6 +10,7 @@ namespace basalt::models::qwen4exp {
+ struct Options : CommonOptions {
+     std::string loop_overlay;
+     int loop_passes = 0;
++    bool bare_loop = false;
+     /// The forms the pack's weights are in, from its sections (qfn_run): the prompt path's readers and buffers follow them.
+     bool native_dense = false;   ///< the dense projections are native GGUF blocks (no int8 copy)
+     bool hc_bf16 = false;        ///< the hyper-connection matrices are BF16 (no int8 or FP8 copy)
+diff --git a/src/models/qwen4exp/flags.cpp b/src/models/qwen4exp/flags.cpp
+index 9bcf623..451771b 100644
+--- a/src/models/qwen4exp/flags.cpp
++++ b/src/models/qwen4exp/flags.cpp
+@@ -25,6 +25,7 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
+     if (model::parse_rope_flag(a, args, o.rope)) {}
+     else if (model::parse_route_flag(a, args, o.route, code)) {}
+     else if (a == "--prompt-cache-every") o.prompt_cache_every = std::max(0LL, std::atoll(args.next("--prompt-cache-every")));
++    else if (a == "--bare-loop") o.bare_loop = true;
+     else if (a == "--loop-overlay") o.loop_overlay = args.next("--loop-overlay");
+     else if (a == "--loop-passes") {
+         std::string value = args.next("--loop-passes");
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index 98b620e..db0134b 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -22,9 +22,14 @@ namespace basalt::models::qwen4exp {
+
+ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+     using namespace basalt::models::qwen4exp::generate;
++    if (o.bare_loop) {
++        if (!o.loop_overlay.empty() || (o.loop_passes && o.loop_passes != 2))
++            return fatal_start_error("--bare-loop requires two passes and no overlay");
++        o.loop_passes = 2;
++    }
+     if (!o.loop_passes) o.loop_passes = o.loop_overlay.empty() ? 1 : 2;
+     if (o.loop_passes > 1) {
+-        if (o.loop_overlay.empty() || !o.serve || o.gpus.mode != basalt::program::GpuMode::Split ||
++        if ((!o.bare_loop && o.loop_overlay.empty()) || !o.serve || o.gpus.mode != basalt::program::GpuMode::Split ||
+             o.gpus.cards.size() != 2 || o.batch < 1 || o.vision)
+             return fatal_start_error("looping requires a text overlay and --serve on a two-GPU split with slots");
+         o.short_read = o.max_context;
+diff --git a/src/models/qwen4exp/serve/loop_overlay.cpp b/src/models/qwen4exp/serve/loop_overlay.cpp
+index 3e8ceb4..d0df242 100644
+--- a/src/models/qwen4exp/serve/loop_overlay.cpp
++++ b/src/models/qwen4exp/serve/loop_overlay.cpp
+@@ -135,17 +135,17 @@ LoopOverlay::~LoopOverlay() {
+     }
+ }
+
+-bool LoopOverlay::finish_visit(float* residual, float* block, float* inject, int rows, int pass, cudaStream_t cs) {
++bool LoopOverlay::finish_visit(float* residual, float* block, float* inject, int rows, int pass, bool bare, cudaStream_t cs) {
+     const size_t bytes = size_t(rows) * streams * width * sizeof(float);
+     if (gampo_loop_complete(residual, block, inject, rows, 1 /* current Basalt uses expf for both HC formats */, cs)) return false;
+-    if (pass > 1) {
++    if (!bare && pass > 1) {
+         const int slot = pass - 2;
+         if (gampo_loop_refine(previous_, residual, d_down_+slot*rank_*width, d_up_+slot*width*rank_,
+                               d_step_+slot*rank_, d_gate_+slot*streams, features_, residual, rows, rank_, bf16_, cs))
+             return false;
+     }
+     // The next stage receives a completed residual and a zero deferred write.
+-    return cudaMemcpyAsync(previous_, residual, bytes, cudaMemcpyDeviceToDevice, cs) == cudaSuccess &&
++    return (bare || cudaMemcpyAsync(previous_, residual, bytes, cudaMemcpyDeviceToDevice, cs) == cudaSuccess) &&
+            cudaMemsetAsync(block, 0, size_t(rows)*width*sizeof(float), cs) == cudaSuccess &&
+            cudaMemsetAsync(inject, 0, size_t(rows)*streams*sizeof(float), cs) == cudaSuccess;
+ }
+diff --git a/src/models/qwen4exp/serve/loop_overlay.hpp b/src/models/qwen4exp/serve/loop_overlay.hpp
+index e8cd24c..0a11688 100644
+--- a/src/models/qwen4exp/serve/loop_overlay.hpp
++++ b/src/models/qwen4exp/serve/loop_overlay.hpp
+@@ -9,7 +9,7 @@ class LoopOverlay {
+ public:
+     bool load(const std::string& overlay, const std::string& base, std::string& err);
+     bool prepare(int device, int max_rows, std::string& error);
+-    bool finish_visit(float* residual, float* block, float* inject, int rows, int pass, cudaStream_t stream);
++    bool finish_visit(float* residual, float* block, float* inject, int rows, int pass, bool bare, cudaStream_t stream);
+     ~LoopOverlay();
+ private:
+     int rank_ = 0, device_ = -1;
+diff --git a/src/models/qwen4exp/serve/loop_verify.cpp b/src/models/qwen4exp/serve/loop_verify.cpp
+index 45cb996..7279eb7 100644
+--- a/src/models/qwen4exp/serve/loop_verify.cpp
++++ b/src/models/qwen4exp/serve/loop_verify.cpp
+@@ -9,12 +9,16 @@ bool QfnEngine::init_loop() {
+         err = "the overlay requires Qwen4-35B layers [12,28) and batchable KV";
+         return false;
+     }
+-    if (!loop.load(o.loop_overlay, model_file.path(), err)) return false;
+     const int last_middle = n_stages - 2;
+-    if (!loop.prepare(stages.at(last_middle-1)->dev, qwen4exp::window_rows(o), err)) return false;
++    if (o.bare_loop) {
++        basalt::log::info("bare loop", "using the second middle output directly; zero overlay parameters");
++    } else {
++        if (!loop.load(o.loop_overlay, model_file.path(), err)) return false;
++        if (!loop.prepare(stages.at(last_middle-1)->dev, qwen4exp::window_rows(o), err)) return false;
++    }
+     auto finish = [this](int pass) {
+         return [this,pass](float* residual, float* block, float* inject, int rows, cudaStream_t stream) {
+-            return loop.finish_visit(residual, block, inject, rows, pass, stream);
++            return loop.finish_visit(residual, block, inject, rows, pass, o.bare_loop, stream);
+         };
+     };
+     basalt::core::Verifier* tail = &stage_ver(last_middle);

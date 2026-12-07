@@ -367,3 +367,9 @@
 - **Tests run & result** — Both rigs matched all 248k-vocabulary objective and hidden-gradient checks byte for byte, including all 171 supervised positions in a real coding example. The output-head calculation dropped from 12.77–13.75 s to 0.89 s on Randy and from 12.45–13.34 s to 0.95 s on tenspeed. The stock check stayed within 4.77e-7 nats. [Hardware measurements](tests/fixtures/phase5_tiled_int8_head.json)
 - **Peak VRAM (GPU 0 / GPU 1)** — During qualification, Randy used 13,621 / 10,071 MiB and tenspeed used 12,774 / 12,394 MiB.
 - **Next step** — Continue supervised training from Randy’s exact update-90 checkpoint. A separate shortcut that reused a whole frozen pass still failed byte-for-byte gradient checks. Repeating the original calculation also showed small gradient differences on tenspeed. The production run continues to compute those passes independently.
+
+- **Commit / Step** — Register a separate 20-question base-versus-bare-loop check.
+- **What changed** — Fixed four Terminal-Bench tasks and 16 AIME 2026 problems before generation. Both arms use zero learned overlay weights. The extra-pass arm feeds the second middle result directly into the model. [Test sheet and scoring](docs/BARE-LOOP-20.md)
+- **Tests run & result** — Confirmed every selected math answer with a second answer key. Each of four original terminal graders accepted its positive control and rejected the initial workspace.
+- **Peak VRAM (GPU 0 / GPU 1)** — The native diagnostic records physical device peaks in each arm’s generation journal.
+- **Next step** — Run both versions on tenspeed and compare all 20 paired answers. Randy continues the registered coding warm-up.
