@@ -169,7 +169,7 @@ def test_warm_adam_checkpoint_continuation(tmp_path):
 
 
 def test_score_native_journal_with_paired_seeds(tmp_path):
-    from eval.run_3arm_eval import SEEDS, scored_arm
+    from eval.run_3arm_eval import BASE, SEEDS, journal_digest, scored_arm, seal
     from strata_kernels.basalt_pin import file_sha256
     from strata_kernels.rsi_tasks import digest
 
@@ -180,7 +180,7 @@ def test_score_native_journal_with_paired_seeds(tmp_path):
         "verifier_type": "python_integer_expression",
         "cases": [[2, 4], [-2, -4]],
     }
-    m = {"tasks": [["holdout", entry]]}
+    m = {"base_sha256": BASE, "tasks": [["holdout", entry]]}
     manifest.write_text(json.dumps(m))
     (tmp_path / "generation.json").write_text(
         json.dumps(
@@ -214,6 +214,19 @@ def test_score_native_journal_with_paired_seeds(tmp_path):
     assert result["vram"]["peak_mib"] == [10, 11]
     assert result["vram"]["total_mib"] == [16311, 16311]
     assert result["engine_sha256"] == "f" * 64
+    receipt = seal(m, manifest, tmp_path, "stock")
+    assert receipt["trials"] == len(SEEDS)
+    assert receipt["journal_sha256"] == result["journal_sha256"]
+    seal_file = tmp_path / "seal.json"
+    seal_file.write_text(json.dumps(receipt))
+    before = file.read_bytes()
+    file.write_bytes(before + b"\n")
+    assert journal_digest(m, tmp_path) != receipt["journal_sha256"]
+    with pytest.raises(ValueError, match="journal seal"):
+        scored_arm(m, manifest, tmp_path, "stock", 1)
+    file.write_bytes(before)
+    assert scored_arm(m, manifest, tmp_path, "stock", 1) == result
+    seal_file.unlink()
     with pytest.raises(ValueError, match="GPU pair"):
         scored_arm(m, manifest, tmp_path, "stock", 1, expected_devices=devices[::-1])
     rows = result["results"]

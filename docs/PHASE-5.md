@@ -69,3 +69,13 @@ All published tests in the six pinned files decoded successfully. The training s
 A supplementary comparison scores the last qualified Phase 3 T=2 candidate under the same protocol. For that comparison, generate with `--arm looped --overlay "$PRIOR" --out "$OUT/prior"` on the evaluation rig, using the ordinary loop binary. Pass `--previous "$OUT/prior"` to the score command. The previous overlay SHA is `9365b61e27aae803fe39adea113be38c13775a79a780b41a772b45b0becd8469`. The main three-arm decision uses only the registered stock, matched and looped arms.
 
 Two positive controls exercised the grader on the training split before reward training or held-out scoring. A partition-counting method passed all 15 published tests for `leetcode/3212`, and a standard-input MEX-triple counter passed all 15 for `atcoder/abc308_e`. An incorrect constant output failed both controls. The first control exposed a contest-helper import that shadowed Python's three-argument `pow`. The sandbox now installs the published helper ordering separately from the submitted source, preserving builtins and legal future imports.
+
+## Stock generation checkpoint
+
+Tenspeed completed all 696 stock trials. Four fixed seeds produced 600 holdout answers and 96 canary answers. The device-wide peaks were 11,246 and 11,786 MiB on GPUs with 16,311 MiB each. Fred independently reproduced the same journal hash from copies of the completed trial files before either trained arm finished. [Stock receipt](../eval/seals/stock.json)
+
+To verify the receipt, run the command below and compare its JSON with the published receipt. It hashes each expected trial file as raw bytes, in sorted trial-key order, and reads the two device memory measurements. The scorer checks the receipt before running the submitted programs.
+
+```sh
+python3 eval/run_3arm_eval.py seal --arm stock --manifest "$OUT/manifest.json" --out "$OUT/three-armed"
+```

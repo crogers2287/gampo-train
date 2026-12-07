@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phases 1–3 passed on both Blackwell profiles. Phase 4 is open.** Both rigs matched stock, learned through the middle loop, completed supervised and correctness-reward updates, and saved and reloaded their standalone BF16 candidate. Randy also completed 2,048-token rollout and backward memory checks. [Phase 2 evidence](docs/PHASE-2.md) · [Phase 3 evidence](docs/PHASE-3.md)
+**Phases 1–4 passed. Phase 5 is running.** Both Blackwell rigs matched stock, trained the loop overlay and reloaded its saved weights. Randy’s 12 GB card peaked at 10,603 MiB during the 2,048-token backward check. The nightly dry-run exercised promotion and rollback. The timer remains disabled while the controlled coding experiment runs. [Training checks](docs/PHASE-3.md) · [Nightly checks](docs/PHASE-4.md) · [Three-arm experiment](docs/PHASE-5.md)
 
 ## Phase 1 checkpoints
 
@@ -355,3 +355,9 @@
 - **Tests run & result** — Restored both files into a fresh model and optimizer on Fred. Every master weight, Adam step, first and second moment, and BF16 working-weight tensor matched the archive. Recovery resumed at 40 examples and 6,121 supervised targets.
 - **Peak VRAM (GPU 0 / GPU 1)** — The archive verification ran on CPU. The GPU training process continued on the original numerical path.
 - **Next step / Blockers** — Complete the registered 2M supervised targets for each trained arm and 200 paired reward updates before scoring the held-out experiment.
+
+- **Commit / Step** — Phase 5 stock generation complete on tenspeed.
+- **What changed** — Sealed all 696 stock outputs before grading, covering four seeds for each of 150 locked problems and 24 canaries. [Stock receipt](eval/seals/stock.json)
+- **Tests run & result** — Fred independently reproduced the journal SHA-256 `3aab7e0ccc4c515e21a5328ce37a5e4d9ac28960204fd5f92b4e74bc41fa888d` and matched the native engine and manifest fingerprints. The regression test detects a single changed byte before grading. All 30 Python tests and 3 subtests passed.
+- **Peak VRAM (GPU 0 / GPU 1)** — Stock evaluation used 11,246 / 11,786 MiB of 16,311 / 16,311 MiB.
+- **Next step** — Complete both warm-ups and paired reward training, then score all arms together. No locked Pass@1 or acceptance verdict has been calculated.

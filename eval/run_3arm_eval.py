@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -206,30 +207,62 @@ def generate(a):
                             answer=answer,
                         ),
                     )
+    atomic(folder / "seal.json", seal(m, a.manifest, folder, a.arm))
     print("generation finished", a.arm, flush=True)
 
 
-def scored_arm(m, manifest_file, folder, role, passes, training_root=None, *, expected_devices=None):
+def journal_digest(m, folder):
+    """Hash the expected trial files without parsing the model's answers."""
+    keys = sorted(
+        digest([suite, task["task_id"], seed])
+        for suite, task in m["tasks"]
+        for seed in SEEDS
+    )
+    checksum = hashlib.sha256()
+    for key in keys:
+        checksum.update(bytes.fromhex(key))
+        checksum.update(bytes.fromhex(file_sha256(folder / (key + ".json"))))
+    return checksum.hexdigest()
+
+
+def seal(m, manifest_file, folder, role):
     stamp = json.loads((folder / "generation.json").read_text())
-    if (
-        stamp["manifest_sha256"] != file_sha256(manifest_file)
-        or stamp["role"] != role
-        or stamp["passes"] != passes
-        or stamp["hw"] != "dual_5060ti_16gb"
-    ):
-        raise ValueError("generation does not match locked protocol")
     peak = json.loads((folder / "peak.json").read_text())
+    if (stamp["role"], stamp["passes"], stamp["manifest_sha256"]) != (
+        role, ROLES[role][1], file_sha256(manifest_file)
+    ):
+        raise ValueError("journal provenance differs from the requested arm")
     vram = measured_vram(folder / "memory.csv", peak["devices"])
+    if (vram["peak_mib"] != peak["peak_mib"]
+            or vram["total_mib"] != peak.get("total_mib", vram["total_mib"])):
+        raise ValueError("reported peak or capacity differs from physical measurements")
+    return dict(
+        **stamp,
+        base_sha256=m["base_sha256"],
+        trials=len(m["tasks"]) * len(SEEDS),
+        journal_sha256=journal_digest(m, folder),
+        vram=vram,
+    )
+
+
+def scored_arm(m, manifest_file, folder, role, passes, training_root=None, *, expected_devices=None):
+    receipt = seal(m, manifest_file, folder, role)
+    if receipt["passes"] != passes or receipt["hw"] != "dual_5060ti_16gb":
+        raise ValueError("generation does not match locked protocol")
+    vram = receipt["vram"]
     if (
-        peak["peak_mib"] != vram["peak_mib"]
-        or any(not 12 * 1024 < cap <= 16 * 1024 for cap in vram["total_mib"])
+        any(not 12 * 1024 < cap <= 16 * 1024 for cap in vram["total_mib"])
         or (expected_devices is not None and vram["devices"] != expected_devices)
     ):
         raise ValueError("evaluation GPU pair or reported peak differs from physical measurements")
+    seal_file = folder / "seal.json"
+    if seal_file.exists() and json.loads(seal_file.read_text()) != receipt:
+        raise ValueError("generation differs from its blinded journal seal")
     arm = dict(
         base_sha256=BASE,
-        engine_sha256=stamp["engine_sha256"],
-        overlay_sha256=stamp["overlay_sha256"],
+        engine_sha256=receipt["engine_sha256"],
+        journal_sha256=receipt["journal_sha256"],
+        overlay_sha256=receipt["overlay_sha256"],
         passes=passes,
         decoding=DECODE,
         results=[],
@@ -344,6 +377,10 @@ if __name__ == "__main__":
     gen.add_argument("--overlay", type=Path)
     gen.add_argument("--arm", choices=ROLES, required=True)
     gen.add_argument("--hw-profile", required=True)
+    sealed = sub.add_parser("seal", help="fingerprint a complete journal without grading answers")
+    sealed.add_argument("--arm", choices=ROLES, required=True)
+    sealed.add_argument("--manifest", type=Path, required=True)
+    sealed.add_argument("--out", type=Path, required=True)
     judge = sub.add_parser("score")
     for key in ("manifest", "out", "training", "registry"):
         judge.add_argument("--" + key, type=Path, required=True)
@@ -357,5 +394,8 @@ if __name__ == "__main__":
         manifest(args.manifest)
     elif args.command == "generate":
         generate(args)
+    elif args.command == "seal":
+        receipt = seal(reference(args.manifest), args.manifest, args.out / args.arm, args.arm)
+        print(json.dumps(receipt, indent=2))
     else:
         score(args)
