@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -61,10 +62,10 @@ def verify_trajectory(folder, trial, rules):
 
 
 @contextmanager
-def backend(command, arm, folder, rules):
+def backend(command, arm, folder, rules, mode):
     with (folder / (arm + "-backend.log")).open("a") as err:
         proc = subprocess.Popen(
-            [*command, arm],
+            [*command, arm, "--mode", mode],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=err,
@@ -102,12 +103,18 @@ def backend(command, arm, folder, rules):
                 stamp["base"],
                 stamp["overlay"],
                 stamp["protocol"],
+                stamp["mode"],
+                stamp["sampling"],
+                stamp["penalty_last_n"],
             ) != (
                 arm,
                 rules["arms"][arm]["passes"],
                 rules["base_sha256"],
                 None,
                 file_sha256(PROTOCOL),
+                mode,
+                rules["sampling_profiles"][mode],
+                rules["penalty_last_n"],
             ):
                 raise ValueError("backend identity mismatch")
             dest = folder / "generation.json"
@@ -147,7 +154,7 @@ def run_arm(arm, command, args, rules, data, ids):
     )
     rows = []
     activity(folder, "loading")
-    with nullcontext(None) if done else backend(command, arm, folder, rules) as ask:
+    with nullcontext(None) if done else backend(command, arm, folder, rules, args.mode) as ask:
         for task in ids:
             dest = folder / (task + ".json")
             trace = folder / (task + ".traj.json")
@@ -233,6 +240,9 @@ def run_arm(arm, command, args, rules, data, ids):
     if (
         stamp["protocol"] != file_sha256(PROTOCOL)
         or stamp["hardware"] != rules["arms"][arm]["hardware"]
+        or stamp["mode"] != args.mode
+        or stamp["sampling"] != rules["sampling_profiles"][args.mode]
+        or stamp["penalty_last_n"] != rules["penalty_last_n"]
     ):
         raise ValueError("arm provenance differs from registered protocol")
     activity(folder, "done")
@@ -257,8 +267,28 @@ def third_pass_selection(ids, first, second):
 
 
 def run(args):
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "run.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError("another driver is using this output directory") from exc
+        run_registered(args)
 
+
+def run_registered(args):
     rules = json.loads(PROTOCOL.read_text())
+    run_config = dict(
+        mode=args.mode, sampling=rules["sampling_profiles"][args.mode],
+        penalty_last_n=rules["penalty_last_n"], protocol=file_sha256(PROTOCOL),
+    )
+    config_file = args.out / "sampling.json"
+    if config_file.exists():
+        if json.loads(config_file.read_text()) != run_config:
+            raise ValueError("different sampling configuration; choose a fresh output directory")
+    elif any(args.out.glob("*/*.json")):
+        raise ValueError("output directory already contains trials without a sampling configuration")
+    atomic(config_file, run_config)
     if file_sha256(args.aime) != rules["aime_sha256"]:
         raise ValueError("AIME dataset mismatch")
     if (
@@ -382,4 +412,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for field in ["backend", "aime", "terminal", "python", "pytest", "out"]:
         p.add_argument("--" + field, type=Path, required=True)
+    p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())

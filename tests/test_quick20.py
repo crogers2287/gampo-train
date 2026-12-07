@@ -92,15 +92,62 @@ def test_target_third_pass_only_at_failures():
 
 
 def test_token_accounting_and_out_of_range_submission():
-    from eval.quick20_native import output_usage
+    from eval.quick20_native import split_output
     from eval.quick20_watch import failure_reason
 
-    assert output_usage([10, 20, 21, 30, 12, 99], 10, 30, 99) == {
+    visible, usage = split_output([10, 20, 21, 30, 12, 99], 10, 30, 99, False)
+    assert visible == [12]
+    assert usage == {
         "thinking": 2,
         "regular": 1,
         "control": 3,
     }
+    assert split_output([20, 21, 30, 12, 99], 10, 30, 99, True) == (
+        [12], dict(thinking=2, regular=1, control=2)
+    )
     assert (
         failure_reason(dict(passed=False, parsed=False, text="Work\nFinal: 4421"))
         == "4421 · outside 000–999"
     )
+
+
+@pytest.mark.parametrize("mode,temp,top_p,presence", [
+    ("non-thinking", 0.7, 0.8, 1.5), ("thinking", 1.0, 0.95, 0.0),
+])
+def test_profile_reaches_native_sampler(mode, temp, top_p, presence):
+    from io import StringIO
+    from types import SimpleNamespace
+    from eval.quick20 import PROTOCOL
+    from strata_kernels.qwen4_rollouts import sample
+
+    rules = json.loads(PROTOCOL.read_text())
+    proc = SimpleNamespace(stdin=StringIO(), stdout=StringIO("P 7 -0.3\nT 7\nDONE 1\n"))
+    assert sample(proc, [3, 4], 1, 818, **rules["sampling_profiles"][mode],
+                  penalty_last_n=rules["penalty_last_n"]) == ([7], [-0.3])
+    fields = proc.stdin.getvalue().split()
+    assert fields[:2] == ["GEN", "1"] and fields[-1] == "3,4"
+    assert dict(f.split("=") for f in fields[2:-1]) == dict(
+        temperature=str(temp), top_p=str(top_p), top_k="20", min_p="0.0",
+        penalty_present=str(presence), penalty_repeat="1.01", penalty_last_n="64",
+        seed="818", logprobs="0",
+    )
+
+
+def test_run_rejects_mixed_sampling_results(tmp_path):
+    import fcntl
+    from types import SimpleNamespace
+    from eval.quick20 import run
+
+    args = SimpleNamespace(mode="non-thinking", out=tmp_path)
+    with (tmp_path / "run.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(ValueError, match="another driver"):
+            run(args)
+    old = tmp_path / "base"
+    old.mkdir()
+    (old / "generation.json").write_text("{}")
+    with pytest.raises(ValueError, match="without a sampling configuration"):
+        run(args)
+    (tmp_path / "sampling.json").write_text('{"mode":"thinking"}')
+    with pytest.raises(ValueError, match="different sampling configuration"):
+        run(args)

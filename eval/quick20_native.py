@@ -26,24 +26,15 @@ def send(data):
     print(json.dumps(data, allow_nan=False), flush=True)
 
 
-def encode_dialog(tokenizer, messages):
-    tokens = []
-    for m in messages:
-        role = m["role"]
-        if role not in ("system", "user", "assistant"):
-            raise ValueError("unsupported agent message")
-        tokens.extend(
-            tokenizer.encode("<|im_start|>" + role + "\n", parse_special=True)
-        )
-        content = m["content"]
-        if role == "system":
-            content = "Reasoning effort is set to off.\n" + content
-        tokens.extend(tokenizer.encode(content))
-        tokens.extend(tokenizer.encode("<|im_end|>\n", parse_special=True))
-    tokens.extend(
-        tokenizer.encode("<|im_start|>assistant\n<think></think>", parse_special=True)
+def encode_dialog(encoder, tokenizer, messages, thinking):
+    segments = encoder.encode(
+        messages, add_generation_prompt=True, enable_thinking=thinking
     )
-    return tokens
+    return [
+        token
+        for segment in segments
+        for token in tokenizer.encode(segment.text, parse_special=segment.allow_special)
+    ]
 
 
 def generate_until_eos(prompt, context, eos, generate):
@@ -72,8 +63,8 @@ def generate_until_eos(prompt, context, eos, generate):
             )
 
 
-def output_usage(ids, open_think, close_think, eos):
-    thinking = False
+def split_output(ids, open_think, close_think, eos, thinking):
+    visible = []
     counts = dict(thinking=0, regular=0, control=0)
     for token in ids:
         if token == open_think or token == close_think:
@@ -83,12 +74,16 @@ def output_usage(ids, open_think, close_think, eos):
             counts["control"] += 1
         else:
             counts["thinking" if thinking else "regular"] += 1
-    return counts
+            if not thinking:
+                visible.append(token)
+    return visible, counts
 
 
 def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
+    sampling = rules["sampling_profiles"][args.mode]
+    thinking = args.mode == "thinking"
     arm = rules["arms"][args.arm]
     passes = arm["passes"]
     raw = passes > 1
@@ -96,7 +91,11 @@ def main(args):
     with BasaltExperts.open(args.pack) as pack:
         if pack.sha256() != rules["base_sha256"]:
             raise ValueError("wrong base")
-        tok = pack_tokenizer(pack, args.expert_profile.parents[2])
+        source = args.expert_profile.parents[2]
+        tok = pack_tokenizer(pack, source)
+        sys.path.insert(0, str(source))
+        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+        encoder = Qwen4ChatEncoder()
         (open_think,) = tok.encode("<think>", parse_special=True)
         (close_think,) = tok.encode("</think>", parse_special=True)
         args.out.mkdir(exist_ok=True, parents=True)
@@ -137,6 +136,9 @@ def main(args):
             stock=stock,
             base=rules["base_sha256"],
             protocol=file_sha256(protocol),
+            mode=args.mode,
+            sampling=sampling,
+            penalty_last_n=rules["penalty_last_n"],
         )
         folder = args.out / args.arm
         folder.mkdir(exist_ok=True)
@@ -182,7 +184,7 @@ def main(args):
                 req = json.loads(line)
                 if req == "quit":
                     break
-                prompt = encode_dialog(tok, req["messages"])
+                prompt = encode_dialog(encoder, tok, req["messages"], thinking)
                 if len(prompt) + 8 >= rules["context"]:
                     send(dict(overflow=len(prompt)))
                     continue
@@ -197,8 +199,9 @@ def main(args):
                         proc,
                         prefix,
                         count,
-                        rules["seed"],
-                        rules["temperature"],
+                        rules["seed"] + offset,
+                        **sampling,
+                        penalty_last_n=rules["penalty_last_n"],
                         progress=lambda n: send(dict(emitted=offset + n)),
                     )
                     return ids
@@ -206,16 +209,17 @@ def main(args):
                 ids, windows = generate_until_eos(
                     prompt, rules["context"], eos, generate
                 )
+                visible, usage = split_output(ids, open_think, close_think, eos, thinking)
                 send(
                     dict(
-                        text=tok.decode(ids[:-1]),
+                        text=tok.decode(visible),
                         tokens=len(ids),
                         stop_reason="eos",
                         windows=windows,
                         usage=dict(
                             input_processed=processed_input,
                             first_input=len(prompt),
-                            **output_usage(ids, open_think, close_think, eos),
+                            **usage,
                         ),
                     )
                 )
@@ -227,4 +231,5 @@ if __name__ == "__main__":
     for field in ["pack", "engine", "stock", "expert-profile", "out"]:
         p.add_argument("--" + field, type=Path, required=True)
     p.add_argument("--arm", choices=["base", "bare_loop", "bare_loop_3"], required=True)
+    p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     main(p.parse_args())

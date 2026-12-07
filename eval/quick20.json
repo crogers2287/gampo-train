@@ -105,7 +105,25 @@
   "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
   "basalt_revision": "a8c99e072946458da9744423202cb2d3795cefa9",
   "seed": 818,
-  "temperature": 0,
+  "sampling_profiles": {
+    "non-thinking": {
+      "temperature": 0.7,
+      "top_p": 0.80,
+      "top_k": 20,
+      "min_p": 0.0,
+      "presence_penalty": 1.5,
+      "repetition_penalty": 1.01
+    },
+    "thinking": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0.0,
+      "presence_penalty": 0.0,
+      "repetition_penalty": 1.01
+    }
+  },
+  "penalty_last_n": 64,
   "terminal_max_turns": 6,
   "context": 8192,
   "arms": {

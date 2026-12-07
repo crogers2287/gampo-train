@@ -12,7 +12,22 @@ The frozen Qwen4 model takes all 20 questions with one and two passes through la
 
 All 16 math answers agreed across the dataset and the independent printed answer keys. The sources differed on AIME II problem 10, which is outside the selection. The questions and budgets were fixed before generation. Each of the four terminal graders accepted a positive control and rejected the initial workspace. [AIME dataset](https://huggingface.co/datasets/math-ai/aime26/tree/79037aebdb6580008fb960d17cb21fd3099083e3) · [AIME I key](https://live.poshenloh.com/past-contests/aime/2026I/answers) · [AIME II key](https://live.poshenloh.com/past-contests/aime/2026II/answers) · [Terminal-Bench revision](https://github.com/laude-institute/terminal-bench-2/tree/2fd12b88aafdd04a52c298e3940bcb189f9766d6)
 
-Randy runs one pass while tenspeed runs two passes. Tenspeed then runs three passes on the same GPUs. All three use identical prompts, greedy decoding and the direct-answer chat template with extended thinking switched off. Math allows written work with no tools. Each model response runs until the model emits its end token. If the 8,192-token working window fills, the driver keeps the prompt and the most recent half-window of generated text in view, continues generating, and retains the full answer for grading. The result records how many windows were used. Terminal tasks allow six shell turns, with 25 seconds per shell command. The answer generator has no wall-clock cutoff. The original task image and pytest checks are pinned. The C/Python task gets the Python 3.12.3 runtime named in its instructions. Terminal scores reflect this shortened offline setting. These public questions may have appeared in the base model’s original training.
+Randy runs one pass while tenspeed runs two passes. Tenspeed then runs three passes on the same GPUs. All three use the same prompts, the pinned Qwen4 chat encoder and the selected sampling preset. Math allows written work with no tools. Each model response runs until the model emits its end token. If the 8,192-token working window fills, the driver keeps the prompt and the most recent half-window of generated text in view, continues generating, and retains the full answer for grading. The result records how many windows were used. Terminal tasks allow six shell turns, with 25 seconds per shell command. The answer generator has no wall-clock cutoff. The original task image and pytest checks are pinned. The C/Python task gets the Python 3.12.3 runtime named in its instructions. Terminal scores reflect this shortened offline setting. These public questions may have appeared in the base model’s original training.
+
+## Sampling presets
+
+| Setting | Non-thinking (current run) | Thinking |
+|---|---:|---:|
+| Temperature | 0.7 | 1.0 |
+| Top-p | 0.80 | 0.95 |
+| Top-k | 20 | 20 |
+| Min-p | 0.0 | 0.0 |
+| Presence penalty | 1.5 | 0.0 |
+| Repetition penalty | 1.01 | 1.01 |
+
+Both presets use Basalt’s standard 64-token penalty window. The first window uses seed 818. At each context refill, the driver adds the number of tokens generated so far to that seed. A repetition penalty changes the odds of repeating text. Only the model’s end token finishes an answer. Stock parity checks still use greedy decoding.
+
+Each results directory records its mode and settings in `sampling.json`, and each GPU worker reports its settings in `generation.json`. The driver checks that they match before asking a question. Use `--mode thinking` and a fresh results directory for a thinking run. The encoder opens the thinking span, and mini-SWE-agent receives the visible answer after the span closes.
 
 ## Agent harness
 
@@ -22,7 +37,7 @@ All three versions run through mini-SWE-agent 2.4.6. Its `DefaultAgent` manages 
 
 Apply the pinned trainer patch followed by the bare-loop diagnostic patch to a clean Basalt checkout at the registered revision and build its Linux `basalt` target with CUDA architecture 120 and the trainer loop library. The diagnostic takes `--bare-loop --loop-passes 2` or `--bare-loop --loop-passes 3`. On the dual rig it logs two additional middle verifier stages for two passes and four for three passes. Running the same diagnostic binary without the flag uses the one-pass path. A short deterministic prompt must match the separately built stock engine token for token and log probability for log probability before evaluation. [Registered questions and budgets](../eval/quick20.json) · [Diagnostic patch](../native/basalt-bare-loop-a8c99e07.patch)
 
-Install `mini-swe-agent==2.4.6` in the task driver’s Python environment. Run the native backend on the GPU host and the task driver on a Docker host. Point `--backend` to a JSON object keyed by the two registered hardware profile names. Each value is an argument array that invokes `eval/quick20_native.py` with the pack, stock binary, diagnostic binary, expert profile, output directory and a trailing `--arm`. The driver appends the arm name. The driver runs one worker per hardware profile. The four official images must be present by their registered content digests. Point `--pytest` to a directory containing pytest 8.4.1 and its dependencies, and `--python` to a relocatable CPython 3.12.3 installation.
+Install `mini-swe-agent==2.4.6` in the task driver’s Python environment. Run the native backend on the GPU host and the task driver on a Docker host. Point `--backend` to a JSON object keyed by the two registered hardware profile names. Each value is an argument array that invokes `eval/quick20_native.py` with the pack, stock binary, diagnostic binary, expert profile, output directory and a trailing `--arm`. The driver appends the arm name and `--mode non-thinking` or `--mode thinking`. Launch wrappers must forward both arguments. The driver runs one worker per hardware profile. The four official images must be present by their registered content digests. Point `--pytest` to a directory containing pytest 8.4.1 and its dependencies, and `--python` to a relocatable CPython 3.12.3 installation.
 
 ```sh
 python3 eval/quick20.py --aime "$DATA/aime2026.jsonl" --terminal "$TERMINAL_BENCH_CHECKOUT" \
@@ -41,14 +56,14 @@ python3 eval/quick20_watch.py --out "$DATA/results" --bind 127.0.0.1 --port 8765
 
 The board refreshes every two seconds. Each cell reports the score as soon as the answer is graded. Elapsed time starts when the driver opens the question and ends when it saves the score. Terminal timing includes container setup, tool use and the original grader, with grading time shown separately. The bottom bar counts scored attempts against the 40 first- and second-pass trials plus the third-pass trials already known to be eligible. Pending eligibility is shown separately. The exported result lists question-level gains and losses between the first two versions on all 20 questions. It compares two and three passes only on the selected subset. Skipped questions receive no three-pass score.
 
-## First-question audit
+## First-question audit from the archived greedy run
 
-On the uncapped run, stock submitted `Final: 276` after 1,713 tokens and 15.8 seconds. The original prompt reached the agent intact. The grader extracted 276 and the generation ended with EOS in its first context window. Enumerating all 720 permutations gives 396 valid permutations. Stock omitted all 120 single cycles of length six. Its sum for the other valid cases was correct.
+On the uncapped greedy run, stock submitted `Final: 276` after 1,713 tokens and 15.8 seconds. The original prompt reached the agent intact. The grader extracted 276 and the generation ended with EOS in its first context window. Enumerating all 720 permutations gives 396 valid permutations. Stock omitted all 120 single cycles of length six. Its sum for the other valid cases was correct.
 
 An earlier two-pass answer to AIME I question 9 reached the former 2,048-token limit before submitting a number. The current scoreboard starts with fresh attempts on all questions.
 
 
-## Token counts and the question 9 timing outlier
+## Token counts and the archived greedy question 9
 
 Question tokens count the original task wording with the frozen pack’s tokenizer. The initial prompt also includes the system message, chat markup and answer instructions. Input processed includes later turns and any context rereads. Each emitted token counts once as regular output, explicitly marked thinking, or a control token such as EOS. The direct-answer template closes the thinking span before generation. Reasoning written in the answer counts as regular output. The extra layer visits produce no text tokens of their own.
 

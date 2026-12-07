@@ -227,6 +227,7 @@
       <div>
         <h1>Loop test</h1>
         <p>16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit</p>
+        <p id="sampling"></p>
       </div>
       <span id="connection" role="status">Connecting…</span>
     </header>
@@ -295,6 +296,14 @@
         });
         if (!r.ok) throw Error();
         const s = await r.json();
+        if (s.run_config?.sampling) {
+          const {mode, sampling} = s.run_config;
+          document.querySelector("#sampling").textContent =
+            (mode === "thinking" ? "Thinking" : "Non-thinking") +
+            " · Temperature " + sampling.temperature +
+            " · Presence penalty " + sampling.presence_penalty +
+            " · Repetition penalty " + sampling.repetition_penalty;
+        }
         let complete = 0,
           correct = 0;
         const cards = s.arms.map((a) => {
