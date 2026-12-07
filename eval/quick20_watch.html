@@ -306,7 +306,8 @@
             (mode === "thinking" ? "Thinking" : "Non-thinking") +
             " · Temperature " + sampling.temperature +
             " · Presence penalty " + sampling.presence_penalty +
-            " · Repetition penalty " + sampling.repetition_penalty;
+            " · Repetition penalty " + sampling.repetition_penalty +
+            " · Penalty history " + s.run_config.penalty_last_n + " tokens";
         }
         let complete = 0, unfinished = 0,
           correct = 0;

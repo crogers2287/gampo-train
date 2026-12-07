@@ -83,6 +83,10 @@ def split_output(ids, open_think, close_think, eos_ids, thinking):
 def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
+    if getattr(args, "penalty_last_n", None) is not None:
+        if not 1 <= args.penalty_last_n <= 4096:
+            raise ValueError("penalty history must be between 1 and 4096 tokens")
+        rules["penalty_last_n"] = args.penalty_last_n
     sampling = rules["sampling_profiles"][args.mode]
     eos_ids = frozenset(rules["eos_token_ids"])
     thinking = args.mode == "thinking"
@@ -274,4 +278,5 @@ if __name__ == "__main__":
         p.add_argument("--" + field, type=Path, required=True)
     p.add_argument("--arm", choices=["base", "bare_loop", "bare_loop_3"], required=True)
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
+    p.add_argument("--penalty-last-n", type=int)
     main(p.parse_args())

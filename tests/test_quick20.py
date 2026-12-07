@@ -323,15 +323,17 @@ def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypat
 
     def run_arm(arm, command, args, rules, data, ids):
         assert arm in ("base", "bare_loop") and ids == selected
+        assert args.penalty_last_n == rules["penalty_last_n"] == 512
         rows = [dict(id=i, suite="aime", passed=arm == "base") for i in ids]
         stamp = dict(engine="test", stock_control=dict(ids=[1], lp=[-0.1]))
         return dict(rows=rows, stamp=stamp, vram={})
 
     monkeypatch.setattr(quick20, "run_arm", run_arm)
     out = tmp_path / "out"
-    quick20.run(SimpleNamespace(out=out, mode="non-thinking", paired_aime=selected,
+    quick20.run(SimpleNamespace(out=out, mode="non-thinking", paired_aime=selected, penalty_last_n=512,
                                 aime=dataset, backend=commands))
     result = json.loads((out / "result.json").read_text())
+    assert json.loads((out / "sampling.json").read_text())["penalty_last_n"] == 512
     assert list(result["arms"]) == ["base", "bare_loop"]
     assert result["changes"]["one_to_two"]["lost"] == selected
     assert result["third_pass_selection"] is None

@@ -89,10 +89,11 @@ def verify_trajectory(folder, trial, rules):
 
 
 @contextmanager
-def backend(command, arm, folder, rules, mode, observe=False):
+def backend(command, arm, folder, rules, mode, observe=False, penalty_last_n=None):
     with (folder / (arm + "-backend.log")).open("a") as err:
+        options = [] if penalty_last_n is None else ["--penalty-last-n", str(penalty_last_n)]
         proc = subprocess.Popen(
-            [*command, arm, "--mode", mode],
+            [*command, arm, "--mode", mode, *options],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=err,
@@ -197,7 +198,9 @@ def run_arm(arm, command, args, rules, data, ids):
     rows = []
     activity(folder, "loading")
     observe = bool(getattr(args, "paired_aime", None) or getattr(args, "trace_output", False))
-    session = nullcontext(None) if done else backend(command, arm, folder, rules, args.mode, observe)
+    session = nullcontext(None) if done else backend(
+        command, arm, folder, rules, args.mode, observe, getattr(args, "penalty_last_n", None)
+    )
     with session as ask:
         for task in ids:
             dest = folder / (task + ".json")
@@ -337,6 +340,10 @@ def run(args):
 
 def run_registered(args):
     rules = json.loads(PROTOCOL.read_text())
+    if getattr(args, "penalty_last_n", None) is not None:
+        if not 1 <= args.penalty_last_n <= 4096:
+            raise ValueError("penalty history must be between 1 and 4096 tokens")
+        rules["penalty_last_n"] = args.penalty_last_n
     run_config = dict(
         mode=args.mode, sampling=rules["sampling_profiles"][args.mode],
         penalty_last_n=rules["penalty_last_n"], protocol=file_sha256(PROTOCOL),
@@ -489,6 +496,7 @@ if __name__ == "__main__":
     for field in ["terminal", "python", "pytest"]:
         p.add_argument("--" + field, type=Path)
     p.add_argument("--trace-output", action="store_true", help="Save timestamped model output as each answer is generated")
+    p.add_argument("--penalty-last-n", type=int, help="Override the token history used for sampling penalties on all arms")
     p.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())
