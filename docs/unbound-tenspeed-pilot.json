@@ -1,0 +1,269 @@
+{
+  "tasks": [
+    "2026-I-09",
+    "2026-I-11",
+    "polyglot-c-py"
+  ],
+  "gpu_model": "2 \u00d7 RTX 5060 Ti 16 GB",
+  "models": {
+    "stock": {
+      "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+      "protocol_sha256": "b37606d1e1f6ac4d5284b4154bf322eb6f0c8285ff0d6ee7ca77ad6b1cf2601a",
+      "passes": {
+        "1": {
+          "peaks_mib": [
+            15198,
+            15230
+          ],
+          "rows": [
+            {
+              "id": "2026-I-09",
+              "passed": true,
+              "tokens": 4822,
+              "usage": {
+                "first_input": 254,
+                "input_processed": 254,
+                "thinking": 0,
+                "regular": 4821,
+                "control": 1
+              },
+              "seconds": 53.55488467216492,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "d6a0e49be703e50db8df6f5ae090e3d20325853b1755cfe4d78e2f9cf362c000"
+            },
+            {
+              "id": "2026-I-11",
+              "passed": true,
+              "tokens": 6553,
+              "usage": {
+                "first_input": 237,
+                "input_processed": 237,
+                "thinking": 0,
+                "regular": 6552,
+                "control": 1
+              },
+              "seconds": 72.6906852722168,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "611a2720725f0de0deed8ab6a196111d89d653bb2fb1070645ede79e61984fdc"
+            },
+            {
+              "id": "polyglot-c-py",
+              "passed": false,
+              "tokens": 5925,
+              "usage": {
+                "first_input": 207,
+                "input_processed": 2551,
+                "thinking": 0,
+                "regular": 5919,
+                "control": 6
+              },
+              "seconds": 88.87385845184326,
+              "exit_status": "LimitsExceeded",
+              "trajectory_sha256": "2bbdc0ffac1e56e011c44949c6f49bd0c1520d2c0ae2631e81c153ba5efd537a"
+            }
+          ],
+          "engine_sha256": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+          "stock_engine_sha256": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+        },
+        "2": {
+          "peaks_mib": [
+            14096,
+            14112
+          ],
+          "rows": [
+            {
+              "id": "2026-I-09",
+              "passed": true,
+              "tokens": 16250,
+              "usage": {
+                "first_input": 254,
+                "input_processed": 254,
+                "thinking": 0,
+                "regular": 16249,
+                "control": 1
+              },
+              "seconds": 362.3271589279175,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "f1647c771c7410294015783a4ff19c4959ea2f52e64331d3e3884dca0f647377"
+            },
+            {
+              "id": "2026-I-11",
+              "passed": false,
+              "tokens": 874,
+              "usage": {
+                "first_input": 237,
+                "input_processed": 237,
+                "thinking": 0,
+                "regular": 873,
+                "control": 1
+              },
+              "seconds": 24.373798370361328,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "104e8e04cbb112614959d3c3881019fbeb5aa044b58add87effc9595481ea1af"
+            },
+            {
+              "id": "polyglot-c-py",
+              "passed": false,
+              "tokens": 10275,
+              "usage": {
+                "first_input": 207,
+                "input_processed": 7475,
+                "thinking": 0,
+                "regular": 10272,
+                "control": 3
+              },
+              "seconds": 374.68151211738586,
+              "exit_status": "RepeatedOutput",
+              "trajectory_sha256": "c2b0a7b3349336b2fad42bce5ad43215d0e0abebc5db01e3d4a22150133a99ce"
+            }
+          ],
+          "engine_sha256": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+          "stock_engine_sha256": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+        }
+      }
+    },
+    "unbound": {
+      "base_sha256": "5e73223ca785544e23d383227cee62162a3a1af907f0151b707f5ca4a13b0ade",
+      "protocol_sha256": "5b5bda4f7155eea8a9f82388c35e76ef078d5155e13d4b835a826f70d82a9f78",
+      "passes": {
+        "1": {
+          "peaks_mib": [
+            15196,
+            15220
+          ],
+          "rows": [
+            {
+              "id": "2026-I-09",
+              "passed": false,
+              "tokens": 3234,
+              "usage": {
+                "first_input": 254,
+                "input_processed": 254,
+                "thinking": 0,
+                "regular": 3233,
+                "control": 1
+              },
+              "seconds": 36.31773519515991,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "b930f3fc0eefb0bfe5c44a3ac62101574fab9cf8dcd65a80f2ef548414537d71"
+            },
+            {
+              "id": "2026-I-11",
+              "passed": false,
+              "tokens": 1254,
+              "usage": {
+                "first_input": 237,
+                "input_processed": 237,
+                "thinking": 0,
+                "regular": 1253,
+                "control": 1
+              },
+              "seconds": 15.449054956436157,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "1a68eb142242f539356ee796bb733f56afb8eeadba86a43d75d0195c40bf2329"
+            },
+            {
+              "id": "polyglot-c-py",
+              "passed": false,
+              "tokens": 419,
+              "usage": {
+                "first_input": 207,
+                "input_processed": 843,
+                "thinking": 0,
+                "regular": 416,
+                "control": 3
+              },
+              "seconds": 16.49006700515747,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "5dace2883deeb868c4402d39271ae6c445cb8d6b55299c2e6dbc89f5c13f3368"
+            }
+          ],
+          "engine_sha256": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+          "stock_engine_sha256": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+        },
+        "2": {
+          "peaks_mib": [
+            14166,
+            14172
+          ],
+          "rows": [
+            {
+              "id": "2026-I-09",
+              "passed": false,
+              "tokens": 3129,
+              "usage": {
+                "first_input": 254,
+                "input_processed": 254,
+                "thinking": 0,
+                "regular": 3128,
+                "control": 1
+              },
+              "seconds": 71.228182554245,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "80504d1bef6379c0141182359e5d9969f8d109a2fefb5fab0d69eca127dbd4e8"
+            },
+            {
+              "id": "2026-I-11",
+              "passed": false,
+              "tokens": 2149,
+              "usage": {
+                "first_input": 237,
+                "input_processed": 237,
+                "thinking": 0,
+                "regular": 2148,
+                "control": 1
+              },
+              "seconds": 50.25576853752136,
+              "exit_status": "Submitted",
+              "trajectory_sha256": "d3562bf746f93ec9361a226cb71f6b82374c74b30ea87d6ad3e97db78fd73c9f"
+            },
+            {
+              "id": "polyglot-c-py",
+              "passed": false,
+              "tokens": 43117,
+              "usage": {
+                "first_input": 207,
+                "input_processed": 669,
+                "thinking": 0,
+                "regular": 43114,
+                "control": 3
+              },
+              "seconds": 900.2114458084106,
+              "exit_status": "TimeExceeded",
+              "trajectory_sha256": "c395e2ea4ce4bc0363a5cf0b87587d230bafedbc0504e9aa19218e9ab55a186d"
+            }
+          ],
+          "engine_sha256": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+          "stock_engine_sha256": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8"
+        }
+      }
+    }
+  },
+  "mini_swe_agent": {
+    "name": "mini-swe-agent",
+    "version": "2.4.6"
+  },
+  "sampling": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repetition_penalty": 1.01
+  },
+  "seed": 818,
+  "context": 262144,
+  "problem_timeout_seconds": 900,
+  "repetition_guard": {
+    "min_copies": 8,
+    "min_characters": 4096,
+    "max_period": 4096,
+    "min_nonoverlapping_copy": 8192,
+    "max_copy_distance": 131072
+  },
+  "first_and_last_expert_bf16_mismatches_on_each_gpu": 0,
+  "trainer_checks": {
+    "status": "paused"
+  },
+  "inference_restored": true
+}

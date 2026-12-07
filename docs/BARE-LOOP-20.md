@@ -238,3 +238,14 @@ This pilot compares the registered stock pack with NoKeep's Qwen4-35B-A3B-Unboun
 The three public tasks are AIME I #9, AIME I #11 and Terminal-Bench `polyglot-c-py`. All four configurations use Mini-SWE-agent, seed 818, the non-thinking preset, a repetition penalty of 1.01, Tenspeed's 262,144-token context and a 900-second problem deadline. Repeated output and timeouts count as failures. The comparison records time and tokens for each answer. With three selected problems and one seed, it tests the failures we saw and offers limited evidence about general coding ability.
 
 The published Unbound file is 45,937,527,606 bytes with SHA-256 `5e73223ca785544e23d383227cee62162a3a1af907f0151b707f5ca4a13b0ade`. Its header and tensor metadata identify v6 NVFP4 experts, an `hc8` section and a Q8_0 output head. On Randy's CPU all 3,145,728 BF16 weights of layer 0 expert 0 matched the pinned Basalt C decoder exactly. Tenspeed checks both GPUs against the reference decoder before running the questions. Trainer qualification is deferred while training is paused.
+
+### Completed Tenspeed pilot
+
+| Pack | Middle-layer passes | AIME I #9 | AIME I #11 | C/Python | Total |
+| --- | ---: | --- | --- | --- | ---: |
+| Stock | 1 | Pass | Pass | Fail | 2/3 |
+| Stock | 2 | Pass | Fail | Fail | 1/3 |
+| Unbound | 1 | Fail | Fail | Fail | 0/3 |
+| Unbound | 2 | Fail | Fail | Fail | 0/3 |
+
+Training was paused by the operator before the Unbound optimizer check. These grades measure inference. Both GPUs decoded every tested weight of the first and last experts exactly. Tenspeed restored its usual inference service after the pilot. The stock run overlapped part of the candidate download, so wall times are approximate for model-speed comparisons. [Per-answer tokens, times, outcomes and GPU memory](unbound-tenspeed-pilot.json)
