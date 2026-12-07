@@ -29,7 +29,9 @@ Randy's single-pass control saved and reloaded checkpoint `031d8c1d9e70b7d8972bd
 
 The following commands use the same hardware profile for both training arms. The production run uses Randy's 2,048-token training context and tenspeed's two 16 GB GPUs for all three evaluation arms. On the longest training prompt of 1,625 tokens the configured training window leaves 423 response tokens. Evaluation allows all 2,048 response tokens in addition to the prompt. GPU 0 holds the FP32 optimizer masters. The recoverable supervised checkpoints store a standalone FP32 overlay and separate Adam moments.
 
-To resume the looped warm-up from update 400, copy the archived recovery directory to a fresh `$OUT/state-looped` before running the commands below. The trainer validates the corpus, base and recipe and resumes after 400 examples and 62,358 supervised targets. A CPU restore on Fred reproduced all four FP32 weight tensors, their BF16 working copies and all 12 Adam state tensors exactly. [Recovery checkpoint](../eval/checkpoints/warmup-looped)
+To resume the looped warm-up, copy its archived recovery directory to a fresh `$OUT/state-looped` before running the commands below. The trainer validates the corpus, base and recipe, then resumes from the example count in `current.json`. At update 400 that was 400 examples and 62,358 supervised targets. A CPU restore on Fred reproduced all four FP32 weight tensors, their BF16 working copies and all 12 Adam state tensors exactly. [Latest recovery checkpoint](../eval/checkpoints/warmup-looped)
+
+Randy saves recovery files every ten updates and at the end of warm-up. Fred publishes a recovery checkpoint for each arm after it crosses 100,000, 500,000, 1,000,000, 1,500,000 and 2,000,000 supervised response tokens. Before each push to `main`, it verifies the two file hashes and restores the weights and optimizer. For the matched one-pass arm, copy the published `eval/checkpoints/warmup-matched` directory to `$OUT/state-matched`.
 
 ```bash
 CFG=basalt_strata_rsi_handoff/configs/rsi_config.yaml
