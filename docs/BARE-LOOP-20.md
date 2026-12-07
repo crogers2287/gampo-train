@@ -168,3 +168,14 @@ A separate C/Python prevention test uses `--penalty-last-n 512 --frequency-penal
 On AIME I #14, three passes copied a previous part of their own answer after an intervening calculation. At output token 32,384, the last 8,192 characters exactly matched a passage 16,632 characters earlier in the same response. By the operator stop at token 33,997 the consecutive match between those locations had grown to 11,700 characters. Basalt reported one 169-token prompt and one decode. The attempt received **Fail · Repeated output** after 845.4 seconds. The saved stream contains no end token.
 
 The guard now also detects a second exact copy of 8,192 characters anywhere within the previous 131,072 characters of the same model call. The two copies must be disjoint. This catches long passages with different text between them. Replaying this rule on all 39 naturally finished attempts in the first two arms, the naturally finished three-pass I #11 and all three one-pass thinking trials produced zero new failures. The 216,216-token thinking-on grid answer finished naturally and kept its original wrong-answer grade. The board checks saved grades when upgrading its rule, and each repetition receipt records the rule that produced it.
+
+### What made the C/Python loop persist
+
+Tenspeed regenerated the first 1,664 output tokens of the 512-token-lookback C/Python failure with seed 818. Each 128-token block decoded to the exact text in the original recording. At output positions 1,536 and 1,537, the previous 512 tokens consisted of two alternating tokens, each appearing 256 times. We gave Basalt the same recorded prefix at each position and sampled the next token with seeds 818, 819, 820 and 821. Each pair of draws used identical input, hardware, context, weights and six original sampling settings.
+
+| Output tokens already written | Next draws continuing the cycle at frequency penalty 0 | Next draws continuing the cycle at frequency penalty 0.1 |
+|---:|---:|---:|
+| 1,536 | 4/4 | 0/4 |
+| 1,537 | 4/4 | 0/4 |
+
+The original presence and repetition settings apply the same adjustment to a token whether it has appeared once or 256 times. At those two positions the additional frequency penalty lowered the score of each overused token by 25.6 before sampling. All eight paired draws changed away from the cycle. This isolates a way out of this particular repeated sequence. Accuracy and repetition on a full answer require a fresh attempt from the original prompt. [Hardware measurements and recording fingerprints](quick20-frequency-probe.json)

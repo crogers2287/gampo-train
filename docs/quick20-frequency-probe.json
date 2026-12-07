@@ -1,0 +1,116 @@
+{
+  "task": "polyglot-c-py",
+  "fixed_prefix": {
+    "protocol": "next-token probe on fixed reproduced prefixes",
+    "preset": {
+      "temperature": 0.7,
+      "top_p": 0.8,
+      "top_k": 20,
+      "min_p": 0.0,
+      "presence_penalty": 1.5,
+      "repetition_penalty": 1.01
+    },
+    "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
+    "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+    "context": 262144,
+    "hardware": "dual_5060ti_16gb",
+    "passes": 2,
+    "history": 512,
+    "seed_to_reproduce": 818,
+    "reproduced_output_tokens": 1664,
+    "source_trajectory_sha256": "f21e470dfb82edc73200184ac17f357dba86bf1513b4ed32c282ebce85f181da",
+    "source_stream_sha256": "3f8241f13c89625d34e3c6e1f927928cfe61ab353b6d30e5f6cc622a12781acc",
+    "prefix_ids_sha256": "9dc96aca87013f4b347a026eed6afdaa7817e1818d273a0c41f2d54af94141a6",
+    "probes": [
+      {
+        "prefix_output_tokens": 1536,
+        "expected_cycle_token": 2918,
+        "counts_in_history": {
+          "2918": 256,
+          "10": 256
+        },
+        "frequency_penalty": 0.0,
+        "seeds": [
+          818,
+          819,
+          820,
+          821
+        ],
+        "picks": [
+          2918,
+          2918,
+          2918,
+          2918
+        ],
+        "continued": 4
+      },
+      {
+        "prefix_output_tokens": 1536,
+        "expected_cycle_token": 2918,
+        "counts_in_history": {
+          "2918": 256,
+          "10": 256
+        },
+        "frequency_penalty": 0.1,
+        "seeds": [
+          818,
+          819,
+          820,
+          821
+        ],
+        "picks": [
+          198,
+          12237,
+          198,
+          198
+        ],
+        "continued": 0
+      },
+      {
+        "prefix_output_tokens": 1537,
+        "expected_cycle_token": 10,
+        "counts_in_history": {
+          "10": 256,
+          "2918": 256
+        },
+        "frequency_penalty": 0.0,
+        "seeds": [
+          818,
+          819,
+          820,
+          821
+        ],
+        "picks": [
+          10,
+          10,
+          10,
+          10
+        ],
+        "continued": 4
+      },
+      {
+        "prefix_output_tokens": 1537,
+        "expected_cycle_token": 10,
+        "counts_in_history": {
+          "10": 256,
+          "2918": 256
+        },
+        "frequency_penalty": 0.1,
+        "seeds": [
+          818,
+          819,
+          820,
+          821
+        ],
+        "picks": [
+          5007,
+          198,
+          198,
+          198
+        ],
+        "continued": 0
+      }
+    ]
+  },
+  "fixed_prefix_source_sha256": "063df856c49a08333a5d01ff1941f7d7c029df64fca1b44994fd4f15e0f4f4b4"
+}
