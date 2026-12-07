@@ -402,10 +402,13 @@ def run_registered(args):
         problem_time_limit_seconds=rules["problem_time_limit_seconds"],
     )
     paired = getattr(args, "paired_aime", None)
+    include_third = getattr(args, "include_third_pass", False)
+    if not include_third:
+        run_config["arms"] = ["base", "bare_loop"]
     if paired:
         if len(set(paired)) != len(paired) or not set(paired) <= {q["id"] for q in rules["aime"]}:
             raise ValueError("choose unique registered AIME questions")
-        run_config.update(tasks=paired, arms=["base", "bare_loop"])
+        run_config["tasks"] = paired
     config_file = args.out / "sampling.json"
     if config_file.exists():
         if json.loads(config_file.read_text()) != run_config:
@@ -472,7 +475,7 @@ def run_registered(args):
             results[arm] = job.result()
     first, second = results["base"], results["bare_loop"]
     selection = None
-    if not paired:
+    if include_third:
         selection = third_pass_selection(ids, first["rows"], second["rows"])
         selection_file = args.out / "third-pass-selection.json"
         if selection_file.exists() and json.loads(selection_file.read_text()) != selection:
@@ -485,7 +488,7 @@ def run_registered(args):
     tested = [x for x in results.values() if x["rows"]]
     if len({x["stamp"]["engine"] for x in tested}) != 1:
         raise ValueError("the compared arms require the same diagnostic executable")
-    if not paired and third["rows"] and second["vram"]["devices"] != third["vram"]["devices"]:
+    if include_third and third["rows"] and second["vram"]["devices"] != third["vram"]["devices"]:
         raise ValueError("two and three passes must share the same GPU pair")
     controls = [v["stamp"]["stock_control"] for v in tested]
     cross_error = max(
@@ -507,7 +510,7 @@ def run_registered(args):
     }
     swings = {}
     comparisons = [("one_to_two", first, second)]
-    if not paired:
+    if include_third:
         comparisons.append(("two_to_three", second, third))
     for name, old, new in comparisons:
         expected = ids if name == "one_to_two" else selection["eligible"]
@@ -548,6 +551,8 @@ if __name__ == "__main__":
     p.add_argument("--trace-output", action="store_true", help="Save timestamped model output as each answer is generated")
     p.add_argument("--penalty-last-n", type=int, help="Override the token history used for sampling penalties on all arms")
     p.add_argument("--frequency-penalty", type=float, help="Change the per-occurrence penalty in a separate sampling experiment")
-    p.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
+    scope.add_argument("--include-third-pass", action="store_true", help="Also evaluate three passes on questions missed by either of the first two versions")
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())

@@ -472,11 +472,18 @@ def test_terminal_command_gets_only_remaining_time_and_late_submission_fails(mon
         mini.TimedEnvironment(env, 101).execute({"command": "test"})
 
 
-def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypatch):
+@pytest.mark.parametrize("paired", [True, False])
+def test_default_board_and_paired_replay_run_only_one_and_two_passes(tmp_path, monkeypatch, paired):
+    import subprocess
     from types import SimpleNamespace
     from eval import quick20
 
     rules = json.loads(quick20.PROTOCOL.read_text())
+    if not paired:
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                        "commit", "-qm", "fixture", "--allow-empty"], cwd=tmp_path, check=True)
+        rules["terminal_revision"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
     dataset = tmp_path / "aime.jsonl"
     dataset.write_text('{"id": 9}\n')
     rules["aime_sha256"] = quick20.file_sha256(dataset)
@@ -485,7 +492,7 @@ def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypat
     monkeypatch.setattr(quick20, "PROTOCOL", protocol)
     commands = tmp_path / "backends.json"
     commands.write_text(json.dumps({a["hardware"]: ["engine"] for a in rules["arms"].values()}))
-    selected = ["2026-I-09", "2026-I-11"]
+    selected = ["2026-I-09", "2026-I-11"] if paired else [q["id"] for q in rules["aime"]] + list(rules["terminal"])
 
     def run_arm(arm, command, args, rules, data, ids):
         assert arm in ("base", "bare_loop") and ids == selected
@@ -496,13 +503,17 @@ def test_paired_replay_runs_exact_question_list_on_both_arms(tmp_path, monkeypat
 
     monkeypatch.setattr(quick20, "run_arm", run_arm)
     out = tmp_path / "out"
-    quick20.run(SimpleNamespace(out=out, mode="non-thinking", paired_aime=selected, penalty_last_n=512,
-                                aime=dataset, backend=commands))
+    quick20.run(SimpleNamespace(out=out, mode="non-thinking", paired_aime=selected if paired else None,
+                                penalty_last_n=512, aime=dataset, backend=commands,
+                                terminal=tmp_path, python=tmp_path, pytest=tmp_path))
     result = json.loads((out / "result.json").read_text())
     assert json.loads((out / "sampling.json").read_text())["penalty_last_n"] == 512
     assert list(result["arms"]) == ["base", "bare_loop"]
     assert result["changes"]["one_to_two"]["lost"] == selected
     assert result["third_pass_selection"] is None
+    assert not (out / "bare_loop_3").exists()
+    from eval.quick20_watch import scoreboard
+    assert [arm["passes"] for arm in scoreboard(out)["arms"]] == [1, 2]
 
 
 def test_bare_three_pass_can_reserve_room_for_both_primary_gpu_stages(tmp_path):
