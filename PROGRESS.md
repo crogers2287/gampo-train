@@ -1,6 +1,6 @@
 # Blackwell port progress
 
-**Phases 1–4 passed. Phase 5 is running.** Both Blackwell rigs matched stock, trained the loop overlay and reloaded its saved weights. Randy’s 12 GB card peaked at 10,603 MiB during the 2,048-token backward check. The nightly dry-run exercised promotion and rollback. The timer remains disabled while the controlled coding experiment runs. [Training checks](docs/PHASE-3.md) · [Nightly checks](docs/PHASE-4.md) · [Three-arm experiment](docs/PHASE-5.md)
+**Phases 1–4 passed. Phase 5 training is paused at the operator’s request.** Both Blackwell rigs matched stock, trained the loop overlay and reloaded its saved weights. Randy’s 12 GB card peaked at 10,603 MiB during the 2,048-token backward check. The nightly dry-run exercised promotion and rollback. The nightly timer is inactive. [Training checks](docs/PHASE-3.md) · [Nightly checks](docs/PHASE-4.md) · [Three-arm experiment](docs/PHASE-5.md)
 
 ## Phase 1 checkpoints
 
@@ -429,3 +429,5 @@ The public benchmark now requests Randy’s 196,608-token window and tenspeed’
 **Warm-up data coverage.** Both trained arms will see 12,600 accepted Python solutions to 177 distinct problems within the registered two-million-token budget. Ten problems supply 37.8% of those response tokens. An exact statement-text check found zero overlaps between the 150 held-out problems and either training source. [Corpus counts and comparison method](docs/PHASE-5.md)
 
 **Earlier two-pass comparison sealed.** Tenspeed completed 600 held-out coding attempts and 96 canary attempts with the earlier two-pass overlay. Fred independently verified the fingerprint. Scores stay sealed until both trained models finish. [Blinded receipt](eval/seals/prior.json)
+
+**Phase 5 training paused.** The last verified restart point is update 640 with 99,911 of 2,000,000 supervised tokens. The log reached 100,270 at update 642. A restart from this checkpoint would repeat the final 359 tokens. Updates 540–640 processed 16,642 targets in 2.629 hours, about 6,330 per hour. At that pace the two-pass warm-up alone had about 12.5 days remaining. The matched one-pass warm-up and reward training are also paused. Tenspeed’s separate public-question comparison runs inference only. [Recovery checkpoint](eval/checkpoints/warmup-looped/current.json)

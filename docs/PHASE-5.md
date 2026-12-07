@@ -23,6 +23,8 @@ The ledger also reports total holdout tokens spent per success, including failed
 
 ## Reproduction
 
+Training is paused. The archived update 640 restores both model and optimizer state after 99,911 supervised response tokens. The log reached update 642 (100,270 tokens) between periodic saves. Updates 540–640 averaged 6,330 supervised tokens/hour, implying 12.5 days to finish this warm-up alone at that rate. The controlled three-arm verdict is pending. [Pause checkpoint](../eval/checkpoints/warmup-looped/current.json)
+
 Run the following from the fork root with `LCB_V6_DIR` pointing to the six pinned JSONL files. Supply both verified native engines and the matching expert profile from the locked build. Use two physical GPU UUIDs in `CUDA_VISIBLE_DEVICES` for device-wide memory accounting. The timer stays disabled.
 
 ```sh

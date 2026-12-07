@@ -1,7 +1,7 @@
 {
-  "step": 400,
-  "tokens": 62358,
-  "examples": 400,
+  "step": 640,
+  "tokens": 99911,
+  "examples": 640,
   "recipe": {
     "corpus": "afd8cdbb71500c40672fa98419c72b4361112deffc9506966e78640c11f44cd9",
     "base": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
@@ -20,9 +20,9 @@
     "dtype": "torch.bfloat16",
     "matched": false
   },
-  "directory": "step-0000400",
+  "directory": "step-0000640",
   "sha256": [
-    "03a98e8d22e53b183740170d7d3649916a6055473bb64164bb0ff1b81c0a537d",
-    "7f266d924e151c3db9286f083a21e57c7e7f55587b6b32f633bf21122c2a79ca"
+    "48ca10e1e1e6551f852ed3b662fad42993904198ae641737f22abb628c99bcb5",
+    "21425989f9355b2a1776fe15ed8d0807d6dd8c191bf2d1fa3047a7c41245f112"
   ]
 }
