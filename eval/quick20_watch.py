@@ -97,7 +97,8 @@ def scoreboard(out):
                 scores=scores,
             )
         )
-    first, second = (a["scores"] for a in arms[:2])
+    scores_by_pass = {arm["passes"]: arm["scores"] for arm in arms}
+    first, second = scores_by_pass.get(1, {}), scores_by_pass.get(2, {})
     skipped = [
         i
         for i in tasks
@@ -123,9 +124,9 @@ def scoreboard(out):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def __init__(self, *args, out, history_replay=None, **kwargs):
+    def __init__(self, *args, out, sampling_replays=(), **kwargs):
         self.out = out
-        self.history_replay = history_replay
+        self.sampling_replays = sampling_replays
         super().__init__(*args, **kwargs)
 
     def do_GET(self):
@@ -135,8 +136,9 @@ class Handler(BaseHTTPRequestHandler):
             mime = "text/html; charset=utf-8"
         elif path == "/api/status":
             status = scoreboard(self.out)
-            if self.history_replay is not None:
-                status["history_replay"] = scoreboard(self.history_replay)
+            if self.sampling_replays:
+                status["sampling_replays"] = [scoreboard(path) for path in self.sampling_replays]
+                status["history_replay"] = status["sampling_replays"][0]
             data = json.dumps(status, allow_nan=False).encode()
             mime = "application/json"
         else:
@@ -163,8 +165,9 @@ if __name__ == "__main__":
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
-    p.add_argument("--history-replay", type=Path, help="Show a separate penalty-history replay beside the original grades")
+    p.add_argument("--sampling-replay", "--history-replay", action="append", default=[], type=Path,
+                   help="Show a separate sampling replay beside the original grades. Repeat for additional runs.")
     args = p.parse_args()
     ThreadingHTTPServer(
-        (args.bind, args.port), partial(Handler, out=args.out, history_replay=args.history_replay)
+        (args.bind, args.port), partial(Handler, out=args.out, sampling_replays=args.sampling_replay)
     ).serve_forever()

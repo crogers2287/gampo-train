@@ -206,6 +206,35 @@ def test_profile_reaches_native_sampler(mode, temp, top_p, presence):
     )
 
 
+def test_frequency_penalty_reaches_basalt_with_the_requested_history():
+    from io import StringIO
+    from types import SimpleNamespace
+    from eval.quick20_repetition import apply_penalty_overrides
+    from strata_kernels.qwen4_rollouts import sample
+
+    rules = {"sampling_profiles": {"non-thinking": {}}, "penalty_last_n": 64}
+    args = SimpleNamespace(mode="non-thinking", penalty_last_n=512, frequency_penalty=0.1)
+    apply_penalty_overrides(rules, args)
+    proc = SimpleNamespace(stdin=StringIO(), stdout=StringIO("P 7 -0.3\nT 7\nDONE 1\n"))
+    sample(proc, [3], 1, 818, **rules["sampling_profiles"][args.mode], penalty_last_n=rules["penalty_last_n"])
+    assert {"penalty_freq=0.1", "penalty_last_n=512"} <= set(proc.stdin.getvalue().split())
+    args.frequency_penalty = float("nan")
+    with pytest.raises(ValueError, match="finite"):
+        apply_penalty_overrides(rules, args)
+
+
+def test_scoreboard_for_single_arm_sampling_replay(tmp_path):
+    from eval.quick20_watch import scoreboard
+
+    (tmp_path / "sampling.json").write_text(json.dumps({
+        "tasks": ["polyglot-c-py"], "arms": ["bare_loop"], "penalty_last_n": 512,
+        "sampling": {"frequency_penalty": 0.1},
+    }))
+    state = scoreboard(tmp_path)
+    assert [arm["passes"] for arm in state["arms"]] == [2]
+    assert state["tasks"] == ["polyglot-c-py"] and state["skipped"] == []
+
+
 def test_run_rejects_mixed_sampling_results(tmp_path):
     import fcntl
     from types import SimpleNamespace

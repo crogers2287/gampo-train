@@ -120,21 +120,22 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
 
 
 def sample(proc, prompt_ids, count, seed, temperature=1.0, *, top_p=1, top_k=0,
-           min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, penalty_last_n=0,
+           min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0, frequency_penalty=0.0, penalty_last_n=0,
            progress=None, on_tokens=None):
     if not prompt_ids or count < 1 or not 0 <= temperature <= 2:
         raise ValueError("invalid prompt, generation length or temperature")
     if not (0 < top_p <= 1 and type(top_k) is int and top_k >= 0 and 0 <= min_p <= 1
-            and math.isfinite(presence_penalty) and math.isfinite(repetition_penalty)
+            and math.isfinite(presence_penalty) and math.isfinite(repetition_penalty) and math.isfinite(frequency_penalty)
             and repetition_penalty > 0 and type(penalty_last_n) is int and 0 <= penalty_last_n <= 4096):
         raise ValueError("invalid Basalt sampling filter or penalty")
-    if not penalty_last_n and (presence_penalty != 0 or repetition_penalty != 1):
+    if not penalty_last_n and (presence_penalty != 0 or repetition_penalty != 1 or frequency_penalty != 0):
         raise ValueError("active penalties require a nonempty history window")
     ids = ",".join(map(str, prompt_ids))
+    frequency = f"penalty_freq={frequency_penalty} " if frequency_penalty else ""
     proc.stdin.write(
         f"GEN {count} temperature={temperature} top_p={top_p} top_k={top_k} min_p={min_p} "
         f"penalty_present={presence_penalty} penalty_repeat={repetition_penalty} "
-        f"penalty_last_n={penalty_last_n} seed={seed} logprobs=0 {ids}\n"
+        f"{frequency}penalty_last_n={penalty_last_n} seed={seed} logprobs=0 {ids}\n"
     )
     proc.stdin.flush()
     tokens, logprobs = [], []

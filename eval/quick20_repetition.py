@@ -1,11 +1,25 @@
 """Detect sustained verbatim cycles within one model response."""
 
 import json
+import math
 
 MIN_COPIES = 8
 MIN_CHARACTERS = 4096
 MAX_PERIOD = 4096
 GUARD_POLICY = dict(min_copies=MIN_COPIES, min_characters=MIN_CHARACTERS, max_period=MAX_PERIOD)
+
+
+def apply_penalty_overrides(rules, args):
+    history = getattr(args, "penalty_last_n", None)
+    if history is not None:
+        if not 1 <= history <= 4096:
+            raise ValueError("penalty history must be between 1 and 4096 tokens")
+        rules["penalty_last_n"] = history
+    frequency = getattr(args, "frequency_penalty", None)
+    if frequency is not None:
+        if not math.isfinite(frequency):
+            raise ValueError("frequency penalty must be finite")
+        rules["sampling_profiles"][args.mode]["frequency_penalty"] = frequency
 
 
 class RepetitionGuard:

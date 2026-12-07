@@ -448,23 +448,31 @@
               if (x?.reason) {
                 cell.append(el("small", x.reason, "reason"));
               }
-              const replay = s.history_replay?.arms.find((b) => b.passes === a.passes);
-              const grade = replay?.scores[id];
-              if (grade || replay?.task === id) {
-                const history = s.history_replay.run_config.penalty_last_n;
-                const label = grade
-                  ? (grade.passed === null ? "Unfinished" : grade.passed ? "Pass" : "Fail") + " · " + duration(grade.seconds) +
-                    " · " + grade.tokens.toLocaleString() + " tokens" + (grade.reason ? " · " + grade.reason : "")
-                  : (phase[replay.phase] || replay.phase) +
-                    (replay.tokens ? " · " + replay.tokens.toLocaleString() + " tokens" : "");
-                cell.append(el("small", history + "-token history · " + label, "reason"));
+              for (const run of s.sampling_replays || (s.history_replay ? [s.history_replay] : [])) {
+                const replay = run.arms.find((b) => b.passes === a.passes);
+                if (!replay || !run.tasks.includes(id)) continue;
+                const grade = replay.scores[id];
+                if (!grade && replay.task !== id && run.tasks.length !== 1) continue;
+                const settings = [run.run_config.penalty_last_n + "-token history"];
+                const frequency = run.run_config.sampling?.frequency_penalty;
+                if (frequency != null) settings.push("frequency penalty " + frequency);
+                if (grade) {
+                  settings.push(grade.passed === null ? "Unfinished" : grade.passed ? "Pass" : "Fail");
+                  if (grade.seconds != null) settings.push(duration(grade.seconds));
+                  settings.push(grade.tokens.toLocaleString() + " tokens");
+                  if (grade.reason) settings.push(grade.reason);
+                } else {
+                  settings.push(phase[replay.phase] || replay.phase);
+                  if (replay.tokens) settings.push(replay.tokens.toLocaleString() + " tokens");
+                }
+                cell.append(el("small", settings.join(" · "), "reason"));
               }
               tr.append(cell);
             });
             return tr;
           }),
         );
-        const total = s.tasks.length * 2 + s.eligible.length;
+        const total = s.arms.length === 3 ? s.tasks.length * 2 + s.eligible.length : s.tasks.length * s.arms.length;
         document.querySelector("#count").textContent =
           complete +
           " of " +

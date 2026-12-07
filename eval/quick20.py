@@ -16,7 +16,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eval.quick20_terminal import run as terminal_trial
-from eval.quick20_repetition import GUARD_POLICY, first_stream_repetition
+from eval.quick20_repetition import GUARD_POLICY, apply_penalty_overrides, first_stream_repetition
 from eval.run_3arm_eval import atomic
 from strata_kernels.basalt_pin import file_sha256
 
@@ -92,6 +92,9 @@ def verify_trajectory(folder, trial, rules):
 def backend(command, arm, folder, rules, mode, observe=False, penalty_last_n=None):
     with (folder / (arm + "-backend.log")).open("a") as err:
         options = [] if penalty_last_n is None else ["--penalty-last-n", str(penalty_last_n)]
+        sampling = rules["sampling_profiles"][mode]
+        if "frequency_penalty" in sampling:
+            options.extend(["--frequency-penalty", str(sampling["frequency_penalty"])])
         proc = subprocess.Popen(
             [*command, arm, "--mode", mode, *options],
             stdin=subprocess.PIPE,
@@ -340,10 +343,7 @@ def run(args):
 
 def run_registered(args):
     rules = json.loads(PROTOCOL.read_text())
-    if getattr(args, "penalty_last_n", None) is not None:
-        if not 1 <= args.penalty_last_n <= 4096:
-            raise ValueError("penalty history must be between 1 and 4096 tokens")
-        rules["penalty_last_n"] = args.penalty_last_n
+    apply_penalty_overrides(rules, args)
     run_config = dict(
         mode=args.mode, sampling=rules["sampling_profiles"][args.mode],
         penalty_last_n=rules["penalty_last_n"], protocol=file_sha256(PROTOCOL),
@@ -497,6 +497,7 @@ if __name__ == "__main__":
         p.add_argument("--" + field, type=Path)
     p.add_argument("--trace-output", action="store_true", help="Save timestamped model output as each answer is generated")
     p.add_argument("--penalty-last-n", type=int, help="Override the token history used for sampling penalties on all arms")
+    p.add_argument("--frequency-penalty", type=float, help="Change the per-occurrence penalty in a separate sampling experiment")
     p.add_argument("--paired-aime", nargs="+", metavar="ID", help="Replay only these registered AIME questions on one and two passes, with live output logs")
     p.add_argument("--mode", choices=["non-thinking", "thinking"], default="non-thinking")
     run(p.parse_args())
