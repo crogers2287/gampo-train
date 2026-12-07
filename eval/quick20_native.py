@@ -221,6 +221,8 @@ def main(args):
                 def generate(prefix, count, offset):
                     nonlocal processed_input, repetition
                     processed_input += len(prefix)
+                    if offset:
+                        send(dict(emitted=offset, refill_tokens=len(prefix)))
                     def observe(n, tokens):
                         nonlocal repetition
                         chunk = tok.decode(tokens)

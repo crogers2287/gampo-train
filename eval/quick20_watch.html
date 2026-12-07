@@ -333,7 +333,9 @@
               (stopped ? " · " + stopped + " unfinished" : ""), "score"),
             el(
               "small",
-              (phase[a.phase] || a.phase) +
+              (a.refill_tokens
+                ? "Rereading " + a.refill_tokens.toLocaleString() + " input tokens"
+                : phase[a.phase] || a.phase) +
                 (a.task
                   ? " · " +
                     title(a.task) +
@@ -390,7 +392,7 @@
                   {
                     pass: "Pass",
                     fail: "Fail",
-                    running: "Working",
+                    running: a.refill_tokens ? "Rereading" : "Working",
                     grading: "Grading",
                     unfinished: "Unfinished",
                     queued: "—",

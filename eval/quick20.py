@@ -128,6 +128,13 @@ def backend(command, arm, folder, rules, mode, observe=False, penalty_last_n=Non
                         return answer
                     now = time.time()
                     count = answer["emitted"]
+                    if "refill_tokens" in answer:
+                        atomic(folder / "activity.json", state | dict(
+                            tokens=prior_tokens + count,
+                            refill_tokens=answer["refill_tokens"],
+                            output_rate=None,
+                        ))
+                        continue
                     if first_chunk is None:
                         first_chunk = (now, count)
                     elif now > first_chunk[0]:

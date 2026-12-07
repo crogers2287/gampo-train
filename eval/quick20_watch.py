@@ -105,6 +105,7 @@ def scoreboard(out):
                 since=active_timing.get("started", state.get("time")),
                 tokens=state.get("tokens"),
                 output_rate=state.get("output_rate"),
+                refill_tokens=state.get("refill_tokens") if phase == "running" else None,
                 scores=scores,
             )
         )

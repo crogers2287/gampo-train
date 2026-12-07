@@ -38,16 +38,21 @@ def test_bare_loop_rejects_learned_weights(tmp_path):
 
 
 def test_live_scoreboard_only_counts_scored_trials(tmp_path):
+    import os
     from eval.quick20_watch import scoreboard
 
     folder = tmp_path / "bare_loop"
     folder.mkdir()
     task = "2026-I-07"
+    (folder / "activity.json").write_text(json.dumps(dict(
+        phase="running", task=task, pid=os.getpid(), tokens=128, refill_tokens=96,
+    )))
     (folder / (task + ".traj.json")).write_text('{"private": "partial output"}')
     snapshot = scoreboard(tmp_path)
     assert len(snapshot["tasks"]) == 20
     assert [arm["passes"] for arm in snapshot["arms"]] == [1, 2, 3]
     assert not any(arm["scores"] for arm in snapshot["arms"])
+    assert snapshot["arms"][1]["refill_tokens"] == 96
     trial = dict(
         passed=False, tokens=2048, turns=1, hit_cap=True, parsed=False, text="private"
     )
