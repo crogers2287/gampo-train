@@ -35,12 +35,15 @@ def rollout_context(prompt_tokens, max_new_tokens):
 
 @contextmanager
 def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2,
-                   single_pass_adapter=False, bare_loop=False):
+                   single_pass_adapter=False, bare_loop=False, stock_expert_kernels=False):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
     env.pop("GAMPO_MIDDLE_ON_GPU1", None)
-    env["GAMPO_GROUPED_NVFP4"] = "1"
+    if stock_expert_kernels:
+        env.pop("GAMPO_GROUPED_NVFP4", None)
+    else:
+        env["GAMPO_GROUPED_NVFP4"] = "1"
     if profile == "5060ti_16gb_plus_5070_12gb":
         env["GAMPO_MIDDLE_ON_GPU1"] = "1"
     flags = [
@@ -72,9 +75,9 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
             raise ValueError("single-pass adapter requires a T=1 overlay")
         flags.append("--single-pass-adapter")
     if bare_loop:
-        if passes != 2 or overlay is not None or single_pass_adapter:
-            raise ValueError("a bare loop requires exactly two passes and no adapter")
-        flags.append("--bare-loop")
+        if passes not in (2, 3) or overlay is not None or single_pass_adapter:
+            raise ValueError("a bare loop requires two or three passes and no adapter")
+        flags.extend(["--bare-loop", "--loop-passes", str(passes)])
     elif overlay is not None:
         flags.extend(["--loop-overlay", str(overlay), "--loop-passes", str(passes)])
     elif passes != 1:
@@ -102,7 +105,7 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
             proc.stdout.close()
 
 
-def sample(proc, prompt_ids, count, seed, temperature=1.0):
+def sample(proc, prompt_ids, count, seed, temperature=1.0, *, progress=None):
     if not prompt_ids or count < 1 or not 0 <= temperature <= 2:
         raise ValueError("invalid prompt, generation length or temperature")
     ids = ",".join(map(str, prompt_ids))
@@ -125,6 +128,8 @@ def sample(proc, prompt_ids, count, seed, temperature=1.0):
             if pending is None or pending[0] != token or not math.isfinite(pending[1]) or pending[1] > 1e-5:
                 raise RuntimeError(f"inconsistent sampled log probability for token {token}")
             tokens.append(token)
+            if progress is not None and len(tokens) % 128 == 0:
+                progress(len(tokens))
             logprobs.append(pending[1])
             pending = None
         elif fields[0] == "DONE":

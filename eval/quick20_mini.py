@@ -2,7 +2,7 @@
 
 from minisweagent import __version__
 from minisweagent.agents.default import DefaultAgent
-from minisweagent.exceptions import LimitsExceeded, Submitted
+from minisweagent.exceptions import Submitted
 from minisweagent.models.utils.actions_text import (
     format_observation_messages,
     parse_regex_actions,
@@ -33,12 +33,8 @@ class BasaltModel:
     def __init__(self, ask, rules, math):
         self.ask = ask
         self.math = math
-        self.budget = rules[
-            "aime_max_output_tokens" if math else "terminal_max_output_tokens"
-        ]
-        self.per_turn = self.budget if math else rules["terminal_max_tokens_per_turn"]
         self.tokens = 0
-        self.hit_cap = False
+        self.windows = 0
 
     def get_template_vars(self):
         return {}
@@ -59,27 +55,20 @@ class BasaltModel:
         )
 
     def query(self, messages):
-        limit = min(self.per_turn, self.budget - self.tokens)
-        if limit <= 0:
-            raise LimitsExceeded(
-                dict(
-                    role="exit",
-                    content="Token budget exhausted",
-                    extra=dict(exit_status="TokenLimit", submission=""),
-                )
-            )
         dialog = [{k: m[k] for k in ("role", "content")} for m in messages]
-        response = self.ask(dialog, limit)
+        response = self.ask(dialog, self.tokens)
         while "overflow" in response and len(dialog) > 3:
             # Preserve the task and latest observation when a long shell listing fills context.
             del dialog[2]
-            response = self.ask(dialog, limit)
+            response = self.ask(dialog, self.tokens)
         if "overflow" in response:
             raise ValueError(
                 "initial task or latest observation exceeds the fixed context"
             )
         self.tokens += response["tokens"]
-        self.hit_cap |= response["hit_cap"]
+        if response["stop_reason"] != "eos":
+            raise ValueError("incomplete model response")
+        self.windows += response["windows"]
         text = response["text"]
         actions = (
             [dict(answer=text)]
@@ -126,6 +115,6 @@ def run_agent(task, ask, rules, env, trace):
         turns=agent.n_calls,
         exit_status=outcome["exit_status"],
         harness_version=__version__,
-        hit_cap=model.hit_cap
-        or outcome["exit_status"] in ("LimitsExceeded", "TokenLimit", "TimeExceeded"),
+        hit_cap=False,
+        windows=model.windows,
     )

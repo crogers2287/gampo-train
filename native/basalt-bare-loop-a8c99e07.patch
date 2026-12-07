@@ -23,7 +23,7 @@ index 9bcf623..451771b 100644
      else if (a == "--loop-passes") {
          std::string value = args.next("--loop-passes");
 diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
-index 98b620e..db0134b 100644
+index 98b620e..98690c4 100644
 --- a/src/models/qwen4exp/load/qfn_run.cpp
 +++ b/src/models/qwen4exp/load/qfn_run.cpp
 @@ -22,9 +22,14 @@ namespace basalt::models::qwen4exp {
@@ -31,9 +31,9 @@ index 98b620e..db0134b 100644
  int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
      using namespace basalt::models::qwen4exp::generate;
 +    if (o.bare_loop) {
-+        if (!o.loop_overlay.empty() || (o.loop_passes && o.loop_passes != 2))
-+            return fatal_start_error("--bare-loop requires two passes and no overlay");
-+        o.loop_passes = 2;
++        if (!o.loop_overlay.empty() || (o.loop_passes && o.loop_passes != 2 && o.loop_passes != 3))
++            return fatal_start_error("--bare-loop requires two or three passes and no overlay");
++        if (!o.loop_passes) o.loop_passes = 2;
 +    }
      if (!o.loop_passes) o.loop_passes = o.loop_overlay.empty() ? 1 : 2;
      if (o.loop_passes > 1) {
@@ -81,7 +81,7 @@ index e8cd24c..0a11688 100644
  private:
      int rank_ = 0, device_ = -1;
 diff --git a/src/models/qwen4exp/serve/loop_verify.cpp b/src/models/qwen4exp/serve/loop_verify.cpp
-index 45cb996..7279eb7 100644
+index 45cb996..8773415 100644
 --- a/src/models/qwen4exp/serve/loop_verify.cpp
 +++ b/src/models/qwen4exp/serve/loop_verify.cpp
 @@ -9,12 +9,16 @@ bool QfnEngine::init_loop() {
@@ -92,7 +92,7 @@ index 45cb996..7279eb7 100644
      const int last_middle = n_stages - 2;
 -    if (!loop.prepare(stages.at(last_middle-1)->dev, qwen4exp::window_rows(o), err)) return false;
 +    if (o.bare_loop) {
-+        basalt::log::info("bare loop", "using the second middle output directly; zero overlay parameters");
++        basalt::log::info("bare loop", "using the raw output of middle pass %d; zero overlay parameters", o.loop_passes);
 +    } else {
 +        if (!loop.load(o.loop_overlay, model_file.path(), err)) return false;
 +        if (!loop.prepare(stages.at(last_middle-1)->dev, qwen4exp::window_rows(o), err)) return false;

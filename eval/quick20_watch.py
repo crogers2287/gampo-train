@@ -1,0 +1,127 @@
+"""Serve a read-only live scoreboard for the registered 20-question test."""
+
+import argparse
+import json
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from time import time
+
+HERE = Path(__file__).resolve().parent
+
+
+def read(path):
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def scoreboard(out):
+    rules = read(HERE / "quick20.json")
+    tasks = [q["id"] for q in rules["aime"]] + list(rules["terminal"])
+    arms = []
+    for key, spec in rules["arms"].items():
+        folder = out / key
+        state = read(folder / "activity.json")
+        phase = state.get("phase", "queued")
+        if (
+            phase in {"running", "loading", "restoring", "grading"}
+            and not Path(f"/proc/{state.get('pid', 0)}").exists()
+        ):
+            phase = "paused"
+        if phase == "loading":
+            log = folder / (key + "-backend.log")
+            if log.is_file():
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size - 8192))
+                    for line in stream.read().decode(errors="replace").splitlines():
+                        if line.startswith("QUICK20 "):
+                            phase = line.removeprefix("QUICK20 ")[:110]
+        if phase == "queued" and spec["passes"] == 3:
+            phase = "Starts after two passes finish"
+        scores = {}
+        for task in tasks:
+            trial = read(folder / (task + ".json"))
+            if type(trial.get("passed")) is bool:
+                timing = read(folder / (task + ".timing.json"))
+                scores[task] = dict(
+                    seconds=timing.get("seconds"),
+                    grading_seconds=timing.get("grading_seconds"),
+                    passed=trial["passed"],
+                    tokens=trial["tokens"],
+                    turns=trial["turns"],
+                    limit=trial["hit_cap"],
+                    reason=(
+                        None
+                        if trial["passed"]
+                        else "Token limit"
+                        if trial["hit_cap"] and trial.get("parsed") is False
+                        else "No final number"
+                        if trial.get("parsed") is False
+                        else "Wrong number"
+                        if trial.get("parsed") is True
+                        else "Task checks failed"
+                    ),
+                    parsed=trial.get("parsed"),
+                    finished=(folder / (task + ".json")).stat().st_mtime,
+                )
+        current = state.get("task")
+        active_timing = (
+            read(folder / (current + ".timing.json")) if current in tasks else {}
+        )
+        arms.append(
+            dict(
+                passes=spec["passes"],
+                device="Randy" if spec["passes"] == 1 else "tenspeed",
+                phase=phase,
+                task=state.get("task"),
+                since=active_timing.get("started", state.get("time")),
+                tokens=state.get("tokens"),
+                scores=scores,
+            )
+        )
+    return dict(tasks=tasks, arms=arms, now=time())
+
+
+class Handler(BaseHTTPRequestHandler):
+    def __init__(self, *args, out, **kwargs):
+        self.out = out
+        super().__init__(*args, **kwargs)
+
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        if path == "/":
+            data = (HERE / "quick20_watch.html").read_bytes()
+            mime = "text/html; charset=utf-8"
+        elif path == "/api/status":
+            data = json.dumps(scoreboard(self.out), allow_nan=False).encode()
+            mime = "application/json"
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--bind", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8765)
+    args = p.parse_args()
+    ThreadingHTTPServer(
+        (args.bind, args.port), partial(Handler, out=args.out)
+    ).serve_forever()

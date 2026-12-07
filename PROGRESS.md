@@ -379,3 +379,6 @@
 - **Tests run & result** — Exercised the harness on a one-call math submission and a two-call C/Python submission with a known working file. The latter compiled and ran under the original Terminal-Bench checks.
 - **Peak VRAM (GPU 0 / GPU 1)** — Harness controls used CPU. Hardware peaks are recorded by the native backend.
 - **Next step** — Score the paired hardware runs with the four original terminal graders and the 16 checked math answers.
+
+- **Supplementary live comparison** — Randy runs the untrained one-pass model alongside tenspeed’s two-pass model. Tenspeed then runs three passes. The official base pack and diagnostic executable are identical across both hosts. Each public question now runs to the model’s end token, with rolling context as needed. All 60 attempts start fresh after the capped pilot.
+- **Scoring and timing** — The browser shows each question’s verdict, elapsed time, and terminal grading time. The first stock failure was independently verified by checking all 720 permutations. The model omitted 120 valid cases and voluntarily submitted 276. [Method, live viewer, and audit](docs/BARE-LOOP-20.md)

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Loop test · Live scoreboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182923;
+      --muted: #556960;
+      --line: #cdd9d2;
+      --green: #146546;
+      --paper: #f7f9f5;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        16px/1.4 Inter,
+        system-ui,
+        sans-serif;
+    }
+    main,
+    .foot {
+      max-width: 950px;
+      margin: auto;
+      padding: 28px 24px;
+    }
+    main {
+      padding-bottom: 130px;
+    }
+    header {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 17px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      letter-spacing: -0.05em;
+      font-size: clamp(29px, 5vw, 48px);
+      font-weight: 650;
+    }
+    header p {
+      margin: 5px 0 0;
+      color: var(--muted);
+    }
+    #connection {
+      font:
+        12px ui-monospace,
+        monospace;
+      color: var(--green);
+      white-space: nowrap;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 12px 15px;
+    }
+    .card strong,
+    .card small {
+      display: block;
+    }
+    .card small {
+      margin-top: 4px;
+      color: var(--muted);
+    }
+    .score {
+      font-weight: 650;
+      color: var(--green);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 7px 8px;
+      text-align: center;
+      border-bottom: 1px solid var(--line);
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    thead th {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    td:first-child {
+      font-weight: 550;
+    }
+    .reason {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .pass,
+    .fail,
+    .running,
+    .grading,
+    .queued {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .pass {
+      background: #d8efdf;
+      color: #175638;
+    }
+    .fail {
+      background: #f7dfda;
+      color: #823527;
+    }
+    .running,
+    .grading {
+      background: #f6e9b8;
+      color: #6c4d08;
+    }
+    .queued {
+      color: #728078;
+    }
+    footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      border-top: 1px solid var(--line);
+      background: #f7f9f5f5;
+      backdrop-filter: blur(8px);
+    }
+    .foot {
+      padding-top: 13px;
+      padding-bottom: max(15px, env(safe-area-inset-bottom));
+    }
+    .numbers {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      gap: 8px;
+    }
+    progress {
+      display: block;
+      width: 100%;
+      height: 9px;
+      margin-top: 8px;
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      background: #dfe8e1;
+      overflow: hidden;
+    }
+    progress::-webkit-progress-bar {
+      background: #dfe8e1;
+    }
+    progress::-webkit-progress-value {
+      background: var(--green);
+    }
+    progress::-moz-progress-bar {
+      background: var(--green);
+    }
+    @media (max-width: 600px) {
+      main,
+      .foot {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      main {
+        padding-top: 16px;
+      }
+      header {
+        display: block;
+      }
+      #connection {
+        display: block;
+        margin-top: 8px;
+      }
+      .cards {
+        gap: 5px;
+        margin: 12px 0;
+      }
+      .card {
+        padding: 8px 6px;
+        font-size: 13px;
+      }
+      .card small {
+        font-size: 11px;
+      }
+      th,
+      td {
+        padding: 6px 2px;
+      }
+      td:first-child {
+        max-width: 128px;
+      }
+      table {
+        font-size: 12px;
+      }
+      .pass,
+      .fail,
+      .running,
+      .grading,
+      .queued {
+        font-size: 11px;
+        padding: 2px 4px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <h1>Loop test</h1>
+        <p>16 AIME problems · 4 Terminal-Bench tasks · No answer-token limit</p>
+      </div>
+      <span id="connection" role="status">Connecting…</span>
+    </header>
+    <section class="cards" id="cards" aria-label="Live runs"></section>
+    <table aria-label="Live per-question scores">
+      <thead>
+        <tr>
+          <th>Question</th>
+          <th>1 pass</th>
+          <th>2 passes</th>
+          <th>3 passes</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <footer>
+    <div class="foot">
+      <div class="numbers">
+        <strong id="count">Loading scores…</strong><span id="totals"></span>
+      </div>
+      <progress
+        id="bar"
+        value="0"
+        max="60"
+        aria-label="Scored attempts"
+      ></progress>
+    </div>
+  </footer>
+  <script>
+    const el = (t, v, c) => {
+      let n = document.createElement(t);
+      if (v !== undefined) n.textContent = v;
+      if (c) n.className = c;
+      return n;
+    };
+    const titles = {
+      "constraints-scheduling": "Schedule a meeting",
+      "gcode-to-text": "Read printer movements",
+      "circuit-fibsqrt": "Build a Fibonacci circuit",
+      "polyglot-c-py": "Write a C/Python program",
+    };
+    const title = (id) =>
+      titles[id] ||
+      "AIME " + id.split("-")[1] + " · " + Number(id.split("-")[2]);
+    const duration = (s) => {
+      if (s < 60) return Math.round(s) + "s";
+      let n = Math.round(s);
+      return Math.floor(n / 60) + "m " + String(n % 60).padStart(2, "0") + "s";
+    };
+    const phase = {
+      queued: "Queued",
+      loading: "Preparing model",
+      running: "Working",
+      grading: "Grading",
+      done: "Finished",
+      restoring: "Restoring service",
+      error: "Stopped on an error",
+      paused: "Paused",
+    };
+    async function refresh() {
+      try {
+        const r = await fetch("/api/status", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!r.ok) throw Error();
+        const s = await r.json();
+        let complete = 0,
+          correct = 0;
+        const cards = s.arms.map((a) => {
+          let res = Object.values(a.scores),
+            p = res.filter((x) => x.passed).length;
+          complete += res.length;
+          correct += p;
+          let c = el("article", undefined, "card");
+          c.append(
+            el(
+              "strong",
+              a.passes +
+                " " +
+                (a.passes === 1 ? "pass" : "passes") +
+                " · " +
+                a.device,
+            ),
+            el("span", p + " passed / " + res.length + " scored", "score"),
+            el(
+              "small",
+              (phase[a.phase] || a.phase) +
+                (a.task
+                  ? " · " +
+                    title(a.task) +
+                    " · " +
+                    duration(Math.max(0, s.now - a.since)) +
+                    (a.tokens
+                      ? " · " + a.tokens.toLocaleString() + " tokens"
+                      : "")
+                  : ""),
+            ),
+          );
+          let timed = res.filter((x) => x.seconds != null);
+          if (timed.length)
+            c.append(
+              el(
+                "small",
+                "Scored time · " +
+                  duration(timed.reduce((n, x) => n + x.seconds, 0)),
+              ),
+            );
+          return c;
+        });
+        document.querySelector("#cards").replaceChildren(...cards);
+        document.querySelector("#rows").replaceChildren(
+          ...s.tasks.map((id) => {
+            let tr = el("tr");
+            tr.append(el("td", title(id)));
+            s.arms.forEach((a) => {
+              let x = a.scores[id],
+                state = x
+                  ? x.passed
+                    ? "pass"
+                    : "fail"
+                  : a.task === id && ["running", "grading"].includes(a.phase)
+                    ? a.phase
+                    : "queued",
+                cell = el("td"),
+                badge = el(
+                  "span",
+                  {
+                    pass: "Pass",
+                    fail: "Fail",
+                    running: "Working",
+                    grading: "Grading",
+                    queued: "—",
+                  }[state],
+                  state,
+                );
+              badge.title = x
+                ? x.tokens +
+                  " tokens · " +
+                  x.turns +
+                  " model calls" +
+                  (x.limit ? " · Limit reached" : "") +
+                  (x.parsed === false ? " · No final number" : "")
+                : state === "queued"
+                  ? "Awaiting attempt"
+                  : state;
+              cell.append(badge);
+              if (x?.seconds != null)
+                cell.append(el("small", duration(x.seconds), "reason"));
+              if (x?.grading_seconds != null)
+                cell.append(
+                  el(
+                    "small",
+                    duration(x.grading_seconds) + " grading",
+                    "reason",
+                  ),
+                );
+              if (!x && ["running", "grading"].includes(state))
+                cell.append(
+                  el("small", duration(Math.max(0, s.now - a.since)), "reason"),
+                );
+              if (x?.reason) {
+                cell.append(el("small", x.reason, "reason"));
+              }
+              tr.append(cell);
+            });
+            return tr;
+          }),
+        );
+        const total = s.tasks.length * s.arms.length;
+        document.querySelector("#count").textContent =
+          complete + " of " + total + " scored";
+        document.querySelector("#totals").textContent =
+          correct + " passed · " + (complete - correct) + " failed";
+        let bar = document.querySelector("#bar");
+        bar.max = total;
+        bar.value = complete;
+        document.querySelector("#connection").textContent =
+          "● Live · " + new Date(s.now * 1000).toLocaleTimeString();
+      } catch {
+        document.querySelector("#connection").textContent =
+          "Disconnected · Retrying…";
+      } finally {
+        setTimeout(refresh, 2000);
+      }
+    }
+    refresh();
+  </script>
+</html>

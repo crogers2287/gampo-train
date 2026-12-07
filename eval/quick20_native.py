@@ -1,4 +1,4 @@
-"""Serve the two registered reasoning-test arms over a private stdio connection."""
+"""Serve the registered reasoning-test arms over a private stdio connection."""
 
 import argparse
 import json
@@ -11,12 +11,15 @@ from eval.run_3arm_eval import atomic, monitor
 from strata_kernels.basalt_loader import BasaltExperts
 from strata_kernels.basalt_pin import file_sha256, verify_engine
 from strata_kernels.qwen4_rollouts import (
-    completion,
     encode_prompt,
     pack_tokenizer,
     rollout_engine,
     sample,
 )
+
+
+def setup_status(message):
+    print("QUICK20 " + message, file=sys.stderr, flush=True)
 
 
 def send(data):
@@ -43,16 +46,45 @@ def encode_dialog(tokenizer, messages):
     return tokens
 
 
+def generate_until_eos(prompt, context, eos, generate):
+    """Keep all emitted tokens. Refill a physical context window when necessary."""
+    capacity = context - 8
+    if len(prompt) >= capacity:
+        raise ValueError("prompt occupies the entire native context")
+    room = capacity - len(prompt)
+    retained = room // 2
+    output = []
+    windows = 0
+    while True:
+        recent = output[-retained:] if retained else []
+        prefix = prompt + recent
+        count = capacity - len(prefix)
+        ids = generate(prefix, count, len(output))
+        if not ids or len(ids) > count:
+            raise RuntimeError("invalid native continuation length")
+        output.extend(ids)
+        windows += 1
+        if ids[-1] == eos:
+            return output, windows
+        if len(ids) < count:
+            raise RuntimeError(
+                "Basalt stopped before EOS or the end of the context window"
+            )
+
+
 def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
-    raw = args.arm == "bare_loop"
+    arm = rules["arms"][args.arm]
+    passes = arm["passes"]
+    raw = passes > 1
+    setup_status("Checking the frozen model file")
     with BasaltExperts.open(args.pack) as pack:
         if pack.sha256() != rules["base_sha256"]:
             raise ValueError("wrong base")
         tok = pack_tokenizer(pack, args.expert_profile.parents[2])
         args.out.mkdir(exist_ok=True, parents=True)
-        profile = rules["hardware"]
+        profile = arm["hardware"]
         log = args.out / (args.arm + ".log")
         log.write_text("")
         control = encode_prompt(
@@ -61,7 +93,8 @@ def main(args):
         )
         reference = args.out / "control.json"
         stock = verify_engine(args.stock, role="stock")
-        if not raw:
+        if passes in (1, 2) or not reference.exists():
+            setup_status("Loading stock for the practice question")
             with rollout_engine(
                 args.stock,
                 args.pack,
@@ -71,14 +104,19 @@ def main(args):
                 rules["context"],
                 args.out / "stock.log",
                 passes=1,
+                stock_expert_kernels=True,
             ) as proc:
+                setup_status("Running the stock practice question")
                 ids, lp = sample(proc, control, 32, rules["seed"], 0)
                 atomic(reference, dict(ids=ids, lp=lp, stock=stock))
         stamp = dict(
             arm=args.arm,
-            passes=2 if raw else 1,
+            passes=passes,
+            hardware=profile,
+            stock_control=json.loads(reference.read_text()),
             overlay=None,
             trained_parameters=0,
+            expert_kernels="stock",
             engine=file_sha256(args.engine),
             stock=stock,
             base=rules["base_sha256"],
@@ -86,6 +124,7 @@ def main(args):
         )
         folder = args.out / args.arm
         folder.mkdir(exist_ok=True)
+        setup_status(f"Loading the {passes}-pass model onto both GPUs")
         with (
             monitor(folder),
             rollout_engine(
@@ -98,47 +137,61 @@ def main(args):
                 log,
                 passes=stamp["passes"],
                 bare_loop=raw,
+                stock_expert_kernels=True,
             ) as proc,
         ):
             if raw:
                 trace = log.read_text()
                 if (
-                    "using the second middle output directly" not in trace
-                    or "2 passes, 2 independent middle verifier stages" not in trace
+                    f"using the raw output of middle pass {passes}; zero overlay parameters"
+                    not in trace
+                    or f"{passes} passes, {2 * (passes - 1)} independent middle verifier stages"
+                    not in trace
                 ):
                     raise RuntimeError(
-                        "bare runtime did not confirm both independent middle visits"
+                        "bare runtime did not confirm the independent middle visits"
                     )
             else:
                 ids, lp = sample(proc, control, 32, rules["seed"], 0)
-                if json.loads(reference.read_text()) != dict(
-                    ids=ids, lp=lp, stock=stock
-                ):
+                observed = dict(ids=ids, lp=lp, stock=stock)
+                atomic(args.out / "diagnostic-control.json", observed)
+                if json.loads(reference.read_text()) != observed:
                     raise ValueError(
-                        "one-pass diagnostic engine differs from pinned stock"
+                        "one-pass diagnostic engine differs from pinned stock; "
+                        "compare control.json and diagnostic-control.json"
                     )
+                stamp["stock_control_sha256"] = file_sha256(reference)
             send(stamp)
             for line in sys.stdin:
                 req = json.loads(line)
                 if req == "quit":
                     break
-                limit = req["limit"]
-                if not 1 <= limit <= rules["aime_max_output_tokens"]:
-                    raise ValueError("invalid generation budget")
                 prompt = encode_dialog(tok, req["messages"])
-                if len(prompt) + limit + 8 > rules["context"]:
+                if len(prompt) + 8 >= rules["context"]:
                     send(dict(overflow=len(prompt)))
                     continue
-                ids, lp = sample(
-                    proc, prompt, limit, rules["seed"], rules["temperature"]
-                )
                 eos = pack.metadata["tokenizer.ggml.eos_token_id"]
-                _, _, answer = completion(tok, ids, lp, eos=eos, stop=None)
+
+                def generate(prefix, count, offset):
+                    ids, _ = sample(
+                        proc,
+                        prefix,
+                        count,
+                        rules["seed"],
+                        rules["temperature"],
+                        progress=lambda n: send(dict(emitted=offset + n)),
+                    )
+                    return ids
+
+                ids, windows = generate_until_eos(
+                    prompt, rules["context"], eos, generate
+                )
                 send(
                     dict(
-                        text=answer,
+                        text=tok.decode(ids[:-1]),
                         tokens=len(ids),
-                        hit_cap=len(ids) == limit and ids[-1] != eos,
+                        stop_reason="eos",
+                        windows=windows,
                     )
                 )
         send(dict(vram=json.loads((folder / "peak.json").read_text())))
@@ -148,5 +201,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for field in ["pack", "engine", "stock", "expert-profile", "out"]:
         p.add_argument("--" + field, type=Path, required=True)
-    p.add_argument("--arm", choices=["base", "bare_loop"], required=True)
+    p.add_argument("--arm", choices=["base", "bare_loop", "bare_loop_3"], required=True)
     main(p.parse_args())

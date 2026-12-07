@@ -35,3 +35,40 @@ def test_bare_loop_rejects_learned_weights(tmp_path):
             bare_loop=True,
         ):
             pass
+
+
+def test_live_scoreboard_only_counts_scored_trials(tmp_path):
+    from eval.quick20_watch import scoreboard
+
+    folder = tmp_path / "bare_loop"
+    folder.mkdir()
+    task = "2026-I-07"
+    (folder / (task + ".traj.json")).write_text('{"private": "partial output"}')
+    snapshot = scoreboard(tmp_path)
+    assert len(snapshot["tasks"]) == 20
+    assert [arm["passes"] for arm in snapshot["arms"]] == [1, 2, 3]
+    assert not any(arm["scores"] for arm in snapshot["arms"])
+    trial = dict(
+        passed=False, tokens=2048, turns=1, hit_cap=True, parsed=False, text="private"
+    )
+    (folder / (task + ".json")).write_text(json.dumps(trial))
+    snapshot = scoreboard(tmp_path)
+    score = snapshot["arms"][1]["scores"][task]
+    assert score["passed"] is False and score["limit"] and score["parsed"] is False
+    assert "private" not in json.dumps(snapshot)
+
+
+def test_generation_continues_past_physical_window_until_eos():
+    from eval.quick20_native import generate_until_eos
+
+    calls = []
+    expected = list(range(40, 91)) + [999]
+
+    def generate(prompt, count, offset):
+        assert len(prompt) + count == 16
+        assert prompt[:3] == [1, 2, 3]
+        calls.append(offset)
+        return expected[offset : offset + count]
+
+    tokens, windows = generate_until_eos([1, 2, 3], 24, 999, generate)
+    assert tokens == expected and windows == len(calls) and windows > 3

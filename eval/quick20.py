@@ -1,12 +1,16 @@
 """Run the registered 16 AIME and four Terminal-Bench tasks on base and bare-loop Qwen4."""
 
 import argparse
-from contextlib import contextmanager
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
+import os
+import time
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +36,31 @@ def final_integer(answer):
     return int(tail[1] or tail[2]) if tail else None
 
 
+def verify_trajectory(folder, trial, rules):
+    path = folder / (trial["id"] + ".traj.json")
+    trace = json.loads(path.read_text())
+    info = trace["info"]
+    config = info["config"]
+    environment = (
+        "answer-sheet"
+        if trial["suite"] == "aime"
+        else "minisweagent.environments.docker.DockerEnvironment"
+    )
+    if (
+        config["agent_type"] != "minisweagent.agents.default.DefaultAgent"
+        or config["environment_type"] != environment
+        or info["mini_version"] != rules["harness_version"]
+        or trial["harness_version"] != info["mini_version"]
+        or info["model_stats"]["api_calls"] != trial["turns"]
+        or info["emitted_tokens"] != trial["tokens"]
+        or info["exit_status"] != trial["exit_status"]
+        or info["submission"] != trial["text"]
+        or trace["messages"][-1]["role"] != "exit"
+    ):
+        raise ValueError(f"mini-SWE-agent trajectory differs from saved trial: {path}")
+    return dict(trajectory_sha256=file_sha256(path), exit_status=info["exit_status"])
+
+
 @contextmanager
 def backend(command, arm, folder, rules):
     with (folder / (arm + "-backend.log")).open("a") as err:
@@ -55,9 +84,17 @@ def backend(command, arm, folder, rules):
                 proc.stdin.write(json.dumps(req) + "\n")
                 proc.stdin.flush()
 
-            def ask(messages, limit):
-                write(dict(messages=messages, limit=limit))
-                return receive()
+            def ask(messages, prior_tokens):
+                write(dict(messages=messages))
+                state = json.loads((folder / "activity.json").read_text())
+                while True:
+                    answer = receive()
+                    if "emitted" not in answer:
+                        return answer
+                    atomic(
+                        folder / "activity.json",
+                        state | dict(tokens=prior_tokens + answer["emitted"]),
+                    )
 
             stamp = receive()
             if (
@@ -68,7 +105,7 @@ def backend(command, arm, folder, rules):
                 stamp["protocol"],
             ) != (
                 arm,
-                1 if arm == "base" else 2,
+                rules["arms"][arm]["passes"],
                 rules["base_sha256"],
                 None,
                 file_sha256(PROTOCOL),
@@ -92,8 +129,110 @@ def backend(command, arm, folder, rules):
                 proc.wait(timeout=60)
 
 
-def run(args):
+def activity(folder, phase, task=None):
+    when = time.time()
+    atomic(
+        folder / "activity.json",
+        dict(phase=phase, task=task, time=when, pid=os.getpid()),
+    )
+    return when
+
+
+def run_arm(arm, command, args, rules, data):
     from eval.quick20_mini import AnswerSheet, run_agent
+
+    folder = args.out / arm
+    questions = {q["id"]: q for q in rules["aime"]}
+    ids = [*questions, *rules["terminal"]]
+    done = (folder / "peak.json").is_file() and all(
+        (folder / (i + ".json")).is_file() for i in ids
+    )
+    rows = []
+    activity(folder, "loading")
+    with nullcontext(None) if done else backend(command, arm, folder, rules) as ask:
+        for task in ids:
+            dest = folder / (task + ".json")
+            trace = folder / (task + ".traj.json")
+            math = task in questions
+            record = data[questions[task]["row"]] if math else None
+            timing_file = folder / (task + ".timing.json")
+            fresh = not dest.exists()
+            if not fresh:
+                trial = json.loads(dest.read_text())
+            else:
+                times = dict(started=activity(folder, "running", task))
+                atomic(timing_file, times)
+                if math:
+                    if (
+                        hashlib.sha256(record["problem"].encode()).hexdigest()
+                        != questions[task]["problem_sha256"]
+                    ):
+                        raise ValueError("AIME question changed")
+                    prompt = record["problem"] + (
+                        "\n\nSolve the problem. You may show your work. "
+                        "End with a separate line in the form Final: NNN, with your three-digit answer."
+                    )
+                    trial = run_agent(prompt, ask, rules, AnswerSheet(), trace)
+                else:
+
+                    def start_grading():
+                        times["grading_started"] = activity(folder, "grading", task)
+                        atomic(timing_file, times)
+
+                    trial = terminal_trial(
+                        task,
+                        rules,
+                        args.terminal,
+                        args.python,
+                        args.pytest,
+                        ask,
+                        trace,
+                        on_grade=start_grading,
+                    )
+                trial.update(id=task, suite="aime" if math else "terminal")
+            evidence = verify_trajectory(folder, trial, rules)
+            if math:
+                guess = final_integer(trial["text"])
+                trial.update(passed=guess == record["answer"], parsed=guess is not None)
+            if trial.get("id") != task or type(trial.get("passed")) is not bool:
+                raise ValueError("invalid saved trial")
+            if fresh:
+                atomic(dest, trial)
+                times["finished"] = dest.stat().st_mtime
+                times["seconds"] = times["finished"] - times["started"]
+                if "grading_started" in times:
+                    times["grading_seconds"] = (
+                        times["finished"] - times["grading_started"]
+                    )
+                atomic(timing_file, times)
+            row = {
+                k: trial[k]
+                for k in ("id", "suite", "tokens", "hit_cap", "passed", "turns")
+            }
+            if timing_file.exists():
+                times = json.loads(timing_file.read_text())
+                row.update(
+                    {k: times[k] for k in ("seconds", "grading_seconds") if k in times}
+                )
+            row["windows"] = trial["windows"]
+            if math:
+                row["parsed"] = trial["parsed"]
+            rows.append(row | evidence)
+            print(arm, task, "PASS" if trial["passed"] else "FAIL", flush=True)
+        activity(folder, "restoring")
+    stamp = json.loads((folder / "generation.json").read_text())
+    if (
+        stamp["protocol"] != file_sha256(PROTOCOL)
+        or stamp["hardware"] != rules["arms"][arm]["hardware"]
+    ):
+        raise ValueError("arm provenance differs from registered protocol")
+    activity(folder, "done")
+    return dict(
+        rows=rows, stamp=stamp, vram=json.loads((folder / "peak.json").read_text())
+    )
+
+
+def run(args):
 
     rules = json.loads(PROTOCOL.read_text())
     if file_sha256(args.aime) != rules["aime_sha256"]:
@@ -119,81 +258,51 @@ def run(args):
         check=True,
     )
     data = {r["id"]: r for r in map(json.loads, args.aime.read_text().splitlines())}
-    command = json.loads(args.backend.read_text())
-    if not isinstance(command, list) or not all(isinstance(x, str) for x in command):
-        raise ValueError(
-            "backend command must be an argv array ending before the arm name"
-        )
-    results = {}
-    for arm in rules["arms"]:
-        folder = args.out / arm
-        folder.mkdir(parents=True, exist_ok=True)
-        with backend(command, arm, folder, rules) as ask:
-            for item in rules["aime"]:
-                task_id = item["id"]
-                path = folder / (task_id + ".json")
-                if path.exists():
-                    continue
-                record = data[item["row"]]
-                if (
-                    hashlib.sha256(record["problem"].encode()).hexdigest()
-                    != item["problem_sha256"]
-                ):
-                    raise ValueError("AIME question changed")
-                prompt = (
-                    record["problem"]
-                    + "\n\nSolve the problem. You may show your work. "
-                    "End with a separate line in the form Final: NNN, with your three-digit answer."
-                )
-                response = run_agent(
-                    prompt, ask, rules, AnswerSheet(), folder / (task_id + ".traj.json")
-                )
-                response.update(id=task_id, suite="aime")
-                atomic(path, response)
-                print(arm, task_id, "saved", flush=True)
-            for task in rules["terminal"]:
-                path = folder / (task + ".json")
-                if path.exists():
-                    continue
-                trace = folder / (task + ".traj.json")
-                trial = terminal_trial(
-                    task, rules, args.terminal, args.python, args.pytest, ask, trace
-                )
-                atomic(path, dict(id=task, suite="terminal", **trial))
-                print(arm, task, "saved", flush=True)
-        rows = []
-        for item in rules["aime"]:
-            response = json.loads((folder / (item["id"] + ".json")).read_text())
-            guess = final_integer(response["text"])
-            rows.append(
-                dict(
-                    id=item["id"],
-                    suite="aime",
-                    passed=guess == data[item["row"]]["answer"],
-                    parsed=guess is not None,
-                    tokens=response["tokens"],
-                    hit_cap=response["hit_cap"],
-                )
-            )
-        for task in rules["terminal"]:
-            trial = json.loads((folder / (task + ".json")).read_text())
-            rows.append(
-                {
-                    k: trial[k]
-                    for k in ("id", "suite", "passed", "tokens", "hit_cap", "turns")
-                }
-            )
-        results[arm] = dict(
-            rows=rows,
-            stamp=json.loads((folder / "generation.json").read_text()),
-            vram=json.loads((folder / "peak.json").read_text()),
-        )
-    a, b = (results[r] for r in rules["arms"])
-    if (
-        a["stamp"]["engine"] != b["stamp"]["engine"]
-        or a["vram"]["devices"] != b["vram"]["devices"]
+    commands = json.loads(args.backend.read_text())
+    lanes = defaultdict(list)
+    for arm, settings in rules["arms"].items():
+        lanes[settings["hardware"]].append(arm)
+    if set(commands) != set(lanes) or any(
+        not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd)
+        for cmd in commands.values()
     ):
-        raise ValueError("both arms require the same engine and GPU pair")
+        raise ValueError(
+            "expected one backend argument array per registered hardware profile"
+        )
+
+    def run_lane(profile):
+        outputs = {}
+        for arm in lanes[profile]:
+            folder = args.out / arm
+            folder.mkdir(parents=True, exist_ok=True)
+            try:
+                outputs[arm] = run_arm(arm, commands[profile], args, rules, data)
+            except BaseException:
+                activity(folder, "error")
+                raise
+        return outputs
+
+    results = {}
+    with ThreadPoolExecutor(max_workers=len(lanes)) as pool:
+        jobs = [pool.submit(run_lane, profile) for profile in lanes]
+        for job in jobs:
+            results.update(job.result())
+    first, second, third = [results[name] for name in rules["arms"]]
+    if len({x["stamp"]["engine"] for x in results.values()}) != 1:
+        raise ValueError("the three arms require the same diagnostic executable")
+    if second["vram"]["devices"] != third["vram"]["devices"]:
+        raise ValueError("two and three passes must share the same GPU pair")
+    controls = [v["stamp"]["stock_control"] for v in (first, second, third)]
+    cross_error = max(
+        abs(a - b)
+        for ctrl in controls
+        for a, b in zip(ctrl["lp"], controls[0]["lp"], strict=True)
+    )
+    if (
+        any(ctrl["ids"] != controls[0]["ids"] for ctrl in controls)
+        or cross_error > 0.0001
+    ):
+        raise ValueError("stock practice output differs between GPU pairs")
     counts = {
         r: {
             k: sum(row["passed"] for row in arm["rows"] if row["suite"] == k)
@@ -201,15 +310,33 @@ def run(args):
         }
         for r, arm in results.items()
     }
-    paired = list(zip(a["rows"], b["rows"], strict=True))
-    assert all(x["id"] == y["id"] for x, y in paired) and len(paired) == 20
-    swings = {
-        role: [
-            x["id"] for x, y in paired if x["passed"] == base and y["passed"] != base
-        ]
-        for role, base in (("base_only", True), ("loop_only", False))
-    }
-    atomic(args.out / "result.json", dict(counts=counts, changes=swings, arms=results))
+    swings = {}
+    for name, old, new in (
+        ("one_to_two", first, second),
+        ("two_to_three", second, third),
+    ):
+        paired = list(zip(old["rows"], new["rows"], strict=True))
+        if len(paired) != 20 or any(a["id"] != b["id"] for a, b in paired):
+            raise ValueError("question identities differ between arms")
+        swings[name] = {
+            label: [
+                a["id"]
+                for a, b in paired
+                if a["passed"] == before and b["passed"] != before
+            ]
+            for label, before in (("gained", False), ("lost", True))
+        }
+    harness = dict(name=rules["harness"], version=rules["harness_version"])
+    atomic(
+        args.out / "result.json",
+        dict(
+            harness=harness,
+            counts=counts,
+            changes=swings,
+            arms=results,
+            stock_cross_rig_max_error=cross_error,
+        ),
+    )
     print(json.dumps(counts, indent=2))
 
 

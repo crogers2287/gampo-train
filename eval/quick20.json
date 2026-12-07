@@ -106,20 +106,27 @@
   "basalt_revision": "a8c99e072946458da9744423202cb2d3795cefa9",
   "seed": 818,
   "temperature": 0,
-  "aime_max_output_tokens": 2048,
-  "terminal_max_output_tokens": 3072,
-  "terminal_max_tokens_per_turn": 1024,
   "terminal_max_turns": 6,
   "context": 8192,
-  "hardware": "dual_5060ti_16gb",
-  "arms": [
-    "base",
-    "bare_loop"
-  ],
+  "arms": {
+    "base": {
+      "passes": 1,
+      "hardware": "5060ti_16gb_plus_5070_12gb"
+    },
+    "bare_loop": {
+      "passes": 2,
+      "hardware": "dual_5060ti_16gb"
+    },
+    "bare_loop_3": {
+      "passes": 3,
+      "hardware": "dual_5060ti_16gb"
+    }
+  },
   "selection": "2026 AIME I and II problems 7, 8, 9, 11, 12, 13, 14, 15; scores verified across both answer-key sources before generation.",
-  "terminal_time_limit_seconds": 900,
+  "terminal_time_limit_seconds": 0,
   "terminal_command_seconds": 25,
   "harness": "mini-swe-agent",
   "harness_version": "2.4.6",
-  "harness_revision": "a83fcae82d2a08f0ee0c688f9d137b3566c097f8"
+  "harness_revision": "a83fcae82d2a08f0ee0c688f9d137b3566c097f8",
+  "generation_stop": "model_eos"
 }

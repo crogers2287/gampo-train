@@ -110,12 +110,14 @@ def grade(image, flags, tests, grader):
     return p.returncode == 0, log[-1200:]
 
 
-def run(task, rules, terminal, python, grader, ask, trace):
+def run(task, rules, terminal, python, grader, ask, trace, on_grade=None):
     from eval.quick20_mini import run_agent
 
     instruction = (terminal / task / "instruction.md").read_text()
     with environment(rules, task, python) as (env, flags):
         result = run_agent(instruction, ask, rules, env, trace)
+        if on_grade is not None:
+            on_grade()
         passed, log = grade(
             rules["terminal"][task]["config"], flags, terminal / task / "tests", grader
         )
