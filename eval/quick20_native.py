@@ -23,6 +23,26 @@ def send(data):
     print(json.dumps(data, allow_nan=False), flush=True)
 
 
+def encode_dialog(tokenizer, messages):
+    tokens = []
+    for m in messages:
+        role = m["role"]
+        if role not in ("system", "user", "assistant"):
+            raise ValueError("unsupported agent message")
+        tokens.extend(
+            tokenizer.encode("<|im_start|>" + role + "\n", parse_special=True)
+        )
+        content = m["content"]
+        if role == "system":
+            content = "Reasoning effort is set to off.\n" + content
+        tokens.extend(tokenizer.encode(content))
+        tokens.extend(tokenizer.encode("<|im_end|>\n", parse_special=True))
+    tokens.extend(
+        tokenizer.encode("<|im_start|>assistant\n<think></think>", parse_special=True)
+    )
+    return tokens
+
+
 def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
@@ -105,7 +125,7 @@ def main(args):
                 limit = req["limit"]
                 if not 1 <= limit <= rules["aime_max_output_tokens"]:
                     raise ValueError("invalid generation budget")
-                prompt = encode_prompt(tok, dict(chat=True, prompt=req["prompt"]))
+                prompt = encode_dialog(tok, req["messages"])
                 if len(prompt) + limit + 8 > rules["context"]:
                     send(dict(overflow=len(prompt)))
                     continue

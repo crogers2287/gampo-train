@@ -373,3 +373,9 @@
 - **Tests run & result** — Confirmed every selected math answer with a second answer key. Each of four original terminal graders accepted its positive control and rejected the initial workspace.
 - **Peak VRAM (GPU 0 / GPU 1)** — The native diagnostic records physical device peaks in each arm’s generation journal.
 - **Next step** — Run both versions on tenspeed and compare all 20 paired answers. Randy continues the registered coding warm-up.
+
+- **Commit / Step** — Use mini-SWE-agent 2.4.6 for both versions of the 20-question test.
+- **What changed** — Replaced the initial driver’s shell-turn loop with upstream DefaultAgent and DockerEnvironment. AIME uses the same agent with a text-only answer sheet. Both arms save the original mini-SWE-agent trajectories.
+- **Tests run & result** — Exercised the harness on a one-call math submission and a two-call C/Python submission with a known working file. The latter compiled and ran under the original Terminal-Bench checks.
+- **Peak VRAM (GPU 0 / GPU 1)** — Harness controls used CPU. Hardware peaks are recorded by the native backend.
+- **Next step** — Score the paired hardware runs with the four original terminal graders and the 16 checked math answers.

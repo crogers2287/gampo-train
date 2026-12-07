@@ -3,8 +3,6 @@
 from contextlib import contextmanager
 import re
 import subprocess
-import tempfile
-import time
 
 TASKS = {"constraints-scheduling", "gcode-to-text", "circuit-fibsqrt", "polyglot-c-py"}
 
@@ -43,51 +41,32 @@ def environment(rules, task, python):
             "--env",
             "PATH=/opt/python/bin:/usr/local/bin:/usr/bin:/bin",
         ]
-    container = None
+    from minisweagent.environments.docker import DockerEnvironment
+
+    env = None
     try:
-        container = docker("run", "-d", *flags, image, "sleep", "infinity")
-        yield container, flags
+        env = DockerEnvironment(
+            image=image,
+            cwd="/app",
+            run_args=flags,
+            timeout=rules["terminal_command_seconds"] + 3,
+            interpreter=[
+                "timeout",
+                "-k",
+                "1",
+                str(rules["terminal_command_seconds"]),
+                "bash",
+                "-c",
+            ],
+            forward_env=[],
+            env={},
+        )
+        yield env, flags
     finally:
-        if container:
-            subprocess.run(
-                ["docker", "rm", "-f", container], check=True, stdout=subprocess.DEVNULL
-            )
+        if env is not None and env.container_id:
+            docker("rm", "-f", env.container_id)
+            env.container_id = None
         docker("volume", "rm", volume)
-
-
-def shell_command(container, source, seconds=25):
-    # The command is delivered only to the task container on stdin.
-    with tempfile.TemporaryFile() as out:
-        inner = [
-            "docker",
-            "exec",
-            "-i",
-            container,
-            "timeout",
-            "-k",
-            "1",
-            str(seconds),
-            "bash",
-            "-s",
-        ]
-        # cap the returned terminal stream even if a command emits unbounded output
-        with subprocess.Popen(
-            inner,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        ) as p:
-            p.stdin.write(source.encode())
-            p.stdin.close()
-            remaining = 5000
-            while data := p.stdout.read(65536):
-                if remaining:
-                    fragment = data[:remaining]
-                    out.write(fragment)
-                    remaining -= len(fragment)
-            p.wait()
-        out.seek(0)
-        return p.returncode, out.read().decode("utf8", errors="replace")
 
 
 def grade(image, flags, tests, grader):
@@ -131,66 +110,13 @@ def grade(image, flags, tests, grader):
     return p.returncode == 0, log[-1200:]
 
 
-def run(task, rules, terminal, python, grader, ask, journal):
+def run(task, rules, terminal, python, grader, ask, trace):
+    from eval.quick20_mini import run_agent
+
     instruction = (terminal / task / "instruction.md").read_text()
-    prefix = (
-        "You are operating a Linux shell in /app. Solve this task using the files in the shell. "
-        "Reply with one fenced bash block to run, or with DONE once your output is saved. "
-        "Each block runs in a fresh shell in /app; files persist. You have up to six turns.\n\n"
-        + instruction
-        + "\n\n"
-    )
-    history = []
-    budget = rules["terminal_max_output_tokens"]
-    cutoff = False
-    start = time.monotonic()
-    with environment(rules, task, python) as (container, flags):
-        for _ in range(rules["terminal_max_turns"]):
-            if (
-                not budget
-                or time.monotonic() - start > rules["terminal_time_limit_seconds"]
-            ):
-                cutoff = True
-                break
-            # Keep the original task and the most recent shell interactions within context.
-            context = "\n".join(history)[-9000:]
-            limit = min(budget, rules["terminal_max_tokens_per_turn"])
-            response = ask(prefix + context + "\nYour next action:", limit)
-            if "overflow" in response:
-                response = ask(prefix + context[-2500:] + "\nYour next action:", limit)
-            budget -= response["tokens"]
-            text = response["text"]
-            code = re.search(
-                r"```(?:bash|sh|shell)?[ \t]*\n(.*?)```",
-                text,
-                re.DOTALL | re.IGNORECASE,
-            )
-            trace = dict(response=response)
-            if code:
-                status, output = shell_command(
-                    container, code.group(1), rules["terminal_command_seconds"]
-                )
-                history.append(
-                    f"Assistant:\n{text[-2500:]}\nTerminal (exit {status}):\n{output}"
-                )
-                trace.update(exit=status, stdout=output)
-            elif re.search(r"(?mi)^\s*DONE[.!]?\s*$", text):
-                journal.append(trace)
-                break
-            else:
-                history.append(
-                    "Your reply contained no complete shell block. Send one fenced bash block or DONE."
-                )
-            journal.append(trace)
-        else:
-            cutoff = True
+    with environment(rules, task, python) as (env, flags):
+        result = run_agent(instruction, ask, rules, env, trace)
         passed, log = grade(
             rules["terminal"][task]["config"], flags, terminal / task / "tests", grader
         )
-    return dict(
-        passed=passed,
-        tokens=rules["terminal_max_output_tokens"] - budget,
-        turns=len(journal),
-        hit_cap=cutoff or budget == 0,
-        verifier=log,
-    )
+    return dict(**result, passed=passed, verifier=log)

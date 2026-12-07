@@ -55,8 +55,8 @@ def backend(command, arm, folder, rules):
                 proc.stdin.write(json.dumps(req) + "\n")
                 proc.stdin.flush()
 
-            def ask(prompt, limit):
-                write(dict(prompt=prompt, limit=limit))
+            def ask(messages, limit):
+                write(dict(messages=messages, limit=limit))
                 return receive()
 
             stamp = receive()
@@ -93,6 +93,8 @@ def backend(command, arm, folder, rules):
 
 
 def run(args):
+    from eval.quick20_mini import AnswerSheet, run_agent
+
     rules = json.loads(PROTOCOL.read_text())
     if file_sha256(args.aime) != rules["aime_sha256"]:
         raise ValueError("AIME dataset mismatch")
@@ -143,7 +145,9 @@ def run(args):
                     + "\n\nSolve the problem. You may show your work. "
                     "End with a separate line in the form Final: NNN, with your three-digit answer."
                 )
-                response = ask(prompt, rules["aime_max_output_tokens"])
+                response = run_agent(
+                    prompt, ask, rules, AnswerSheet(), folder / (task_id + ".traj.json")
+                )
                 response.update(id=task_id, suite="aime")
                 atomic(path, response)
                 print(arm, task_id, "saved", flush=True)
@@ -151,11 +155,11 @@ def run(args):
                 path = folder / (task + ".json")
                 if path.exists():
                     continue
-                trace = []
+                trace = folder / (task + ".traj.json")
                 trial = terminal_trial(
                     task, rules, args.terminal, args.python, args.pytest, ask, trace
                 )
-                atomic(path, dict(id=task, suite="terminal", **trial, turns_log=trace))
+                atomic(path, dict(id=task, suite="terminal", **trial))
                 print(arm, task, "saved", flush=True)
         rows = []
         for item in rules["aime"]:
