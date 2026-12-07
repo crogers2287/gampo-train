@@ -6,6 +6,15 @@ The six official source shard hashes are pinned. A salted SHA-256 ordering of pl
 
 The preregistered warm-up is 2,000,000 supervised response tokens per trained arm from accepted Python 3 solutions in the CodeContests training split. The corpus contains 45,911 unique prompt/solution records from the first training shard, ordered by record hash. General coding pretraining can include public contest material, so the held-out scores measure the incremental effect of this training protocol. [CodeContests source](https://huggingface.co/datasets/deepmind/code_contests/tree/802411c3010cb00d1b05bad57ca77365a3c699d6/data)
 
+Those 45,911 solutions cover 203 distinct problems. Scanning the frozen file in training order with the production tokenizer gives the following coverage. Each count includes the solution that contains the last supervised token of that budget.
+
+| Warm-up point | Accepted solutions reached | Distinct problems | Response tokens from the ten most represented problems |
+| --- | ---: | ---: | ---: |
+| Saved update 400 (62,358 tokens) | 396 | 89 | 29,003 (46.5%) |
+| Planned warm-up per arm (2,000,000 tokens) | 12,600 | 177 | 756,802 (37.8%) |
+
+The split check used the underlying statements before chat instructions or starter code were added. After Unicode NFKC normalization, case folding and collapsing whitespace, zero of the 150 held-out statements matched any of the 203 warm-up statements or the 200 reward-training statements. This checks repeated statement text. Paraphrases and related problem families can still cross the split.
+
 For reward training each arm samples four continuations per training task from its own snapshot. A matched pair uses the shorter of the two emitted lengths to give both updates exactly the same count of labeled actions. The sandbox rejudges the truncated programs before GRPO computes relative advantages. The loss includes the stock anchor and 25% supervised replay. The ledger requires matching measured training budgets, protocol digest and active parameter counts.
 
 Decoding uses the pinned Qwen4 one-turn chat format with reasoning effort off, temperature 0.2, four fixed seeds, full-vocabulary sampling and a cap of 2,048 emitted tokens. The grader accepts complete Python programs and fenced Python solutions. It tests standard input/output programs and adapts LeetCode methods to JSON argument lines. Each case runs in its own libseccomp-filtered Python process with the Phase 3 CPU and memory limits. These are local sandbox scores. Two patch canaries run genuine pytest checks in isolated checkouts. Pass@1 averages the 600 binary results; tokens per solved completion includes every emitted token on successful trials. This excludes unsuccessful trials from the token-efficiency denominator.
