@@ -187,3 +187,17 @@ Starting again from the original C/Python prompt with seed 818, the added penalt
 The resumed full board automatically stopped the three-pass grid problem (AIME I #15) at 8,705 output tokens in 220.7 seconds. The last 4,140 characters at token 8,704 contained 18 identical 230-character passages. The engine emitted one more token while processing the stop and then accepted the next question. With the pack vocabulary the same passage repeated every 76 tokens, longer than the registered 64-token lookback.
 
 Three AIME questions already had recorded three-pass repetition failures when this follow-up was scheduled. They are I #7, I #14 and I #15. The follow-up uses Tenspeed, three untrained passes, the original questions, seed 818, full context and six non-thinking settings. It adds the same 512-token lookback and 0.1 frequency penalty used in the C/Python replay. For I #7 an existing 512-token control isolates the added frequency penalty. For I #14 and I #15 the paired originals used 64 tokens and zero frequency penalty, so the comparison measures the combined change. The follow-up runs after the main board, thinking-on comparison and stock crossover. Each question gets a separate correctness grade and records whether it ended naturally or triggered the repetition rule.
+
+## Completed full-context bare-loop board
+
+One pass solved 10/20 and two passes solved 6/20. On the 15 questions missed by either, one pass solved 5, two passes solved 1 and three passes solved 1.
+
+| Arm | Questions solved | Solved on the same 15 | Repetition failures | Peak VRAM, GPU 0 / 1 (MiB) |
+|---|---:|---:|---:|---:|
+| One pass | 10/20 | 5/15 | 0 | 14269 / 11231 |
+| Two passes | 6/20 | 1/15 | 1 | 14096 / 14112 |
+| Three passes | 1/15 | 1/15 | 6 | 15436 / 15438 |
+
+The third pass gained 1 previously missed by two passes (II#9) and lost 1 solved by two passes (II#11).
+
+These results use the untrained loop, the non-thinking preset, seed 818 and the original 64-token penalty history. The five joint successes were skipped on three passes. Each published row contains elapsed time, output and input token counts, and a fingerprint of its graded trajectory. The supplementary sampling replays have separate scores. [Per-question results](quick20-full-board-results.json)

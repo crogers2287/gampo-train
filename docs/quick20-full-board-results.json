@@ -1,0 +1,1230 @@
+{
+  "protocol_sha256": "3b5870fbbc545c37af306d5af60b57dba60e29e9afd76912923e423eb1bc97cc",
+  "seed": 818,
+  "non_thinking_sampling": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repetition_penalty": 1.01
+  },
+  "harness": {
+    "name": "mini-swe-agent",
+    "version": "2.4.6"
+  },
+  "third_pass_selection": {
+    "rule": "failed_one_or_two",
+    "eligible": [
+      "2026-I-07",
+      "2026-I-11",
+      "2026-I-14",
+      "2026-I-15",
+      "2026-II-08",
+      "2026-II-09",
+      "2026-II-11",
+      "2026-II-12",
+      "2026-II-13",
+      "2026-II-14",
+      "2026-II-15",
+      "constraints-scheduling",
+      "gcode-to-text",
+      "circuit-fibsqrt",
+      "polyglot-c-py"
+    ],
+    "skipped": [
+      "2026-I-08",
+      "2026-I-09",
+      "2026-I-12",
+      "2026-I-13",
+      "2026-II-07"
+    ]
+  },
+  "delta_on_selected": {
+    "one_to_two": {
+      "gained": [
+        "2026-II-11"
+      ],
+      "lost": [
+        "2026-I-07",
+        "2026-I-14",
+        "2026-II-08",
+        "2026-II-09",
+        "constraints-scheduling"
+      ]
+    },
+    "two_to_three": {
+      "gained": [
+        "2026-II-09"
+      ],
+      "lost": [
+        "2026-II-11"
+      ]
+    }
+  },
+  "counts": {
+    "base": {
+      "aime": 9,
+      "terminal": 1
+    },
+    "bare_loop": {
+      "aime": 6,
+      "terminal": 0
+    },
+    "bare_loop_3": {
+      "aime": 1,
+      "terminal": 0
+    }
+  },
+  "stock_cross_rig_max_error_nats": 5.400000000000001e-05,
+  "arms": {
+    "base": {
+      "passes": 1,
+      "context": 196608,
+      "hardware": "5060ti_16gb_plus_5070_12gb",
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "stock": "da68aa0d8420845e63ffcca216e7391d50698d2845289f2db4b95946021677c1",
+      "prefill_chunk": 512,
+      "loop_reserve_mib": null,
+      "expert_cache_slots": null,
+      "peak_vram_mib": [
+        14269,
+        11231
+      ],
+      "trials": [
+        {
+          "id": "2026-I-07",
+          "passed": true,
+          "seconds": 21.31,
+          "output_tokens": 1071,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 148,
+            "input_processed": 148,
+            "thinking": 0,
+            "regular": 1070,
+            "control": 1
+          },
+          "trajectory_sha256": "10f3ff91a722247a48a5921d28f3ec98285c557ed915a4c9d8030639b3e1b3f3",
+          "exit_status": "Submitted",
+          "submitted_integer": 396
+        },
+        {
+          "id": "2026-I-08",
+          "passed": true,
+          "seconds": 27.35,
+          "output_tokens": 1464,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 134,
+            "input_processed": 134,
+            "thinking": 0,
+            "regular": 1463,
+            "control": 1
+          },
+          "trajectory_sha256": "3d2dd11a38d9166e2e8bfcc254e04b31c61980f83de217f5ee1cc6170a123dda",
+          "exit_status": "Submitted",
+          "submitted_integer": 244
+        },
+        {
+          "id": "2026-I-09",
+          "passed": true,
+          "seconds": 90.75,
+          "output_tokens": 5104,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 254,
+            "input_processed": 254,
+            "thinking": 0,
+            "regular": 5103,
+            "control": 1
+          },
+          "trajectory_sha256": "05ffcea0ae8dad9ef1f6158e18aaf37c829372d2a3b0c1e06491734f6b8afe84",
+          "exit_status": "Submitted",
+          "submitted_integer": 29
+        },
+        {
+          "id": "2026-I-11",
+          "passed": false,
+          "seconds": 19.9,
+          "output_tokens": 894,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 237,
+            "input_processed": 237,
+            "thinking": 0,
+            "regular": 893,
+            "control": 1
+          },
+          "trajectory_sha256": "6b64e6b7f297d3667f2d4d8b0a4b727415597efbafb3027bf09d96d539a689d1",
+          "exit_status": "Submitted",
+          "submitted_integer": 563
+        },
+        {
+          "id": "2026-I-12",
+          "passed": true,
+          "seconds": 35.81,
+          "output_tokens": 1612,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 258,
+            "input_processed": 258,
+            "thinking": 0,
+            "regular": 1611,
+            "control": 1
+          },
+          "trajectory_sha256": "6473e35cb96532580b586721731f2aa778f8dd1248629c6d51d95aef632aa869",
+          "exit_status": "Submitted",
+          "submitted_integer": 161
+        },
+        {
+          "id": "2026-I-13",
+          "passed": true,
+          "seconds": 125.62,
+          "output_tokens": 6064,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 253,
+            "input_processed": 253,
+            "thinking": 0,
+            "regular": 6063,
+            "control": 1
+          },
+          "trajectory_sha256": "3217b44a94b2b767c068d4fdd4bc4ab8eee70d5e4c7f0eab054dc381bb5535e3",
+          "exit_status": "Submitted",
+          "submitted_integer": 39
+        },
+        {
+          "id": "2026-I-14",
+          "passed": true,
+          "seconds": 81.11,
+          "output_tokens": 4071,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 169,
+            "input_processed": 169,
+            "thinking": 0,
+            "regular": 4070,
+            "control": 1
+          },
+          "trajectory_sha256": "c220f11d55a9711f254154c43d5f780d1fc286f7b2bde9c13eb5d630c1afd0fc",
+          "exit_status": "Submitted",
+          "submitted_integer": 681
+        },
+        {
+          "id": "2026-I-15",
+          "passed": false,
+          "seconds": 146.08,
+          "output_tokens": 8038,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 335,
+            "input_processed": 335,
+            "thinking": 0,
+            "regular": 8037,
+            "control": 1
+          },
+          "trajectory_sha256": "57cfd4e940d99939496ecf447d5f96aec9234fe5a0b3455b69fa1b0f8c23cce0",
+          "exit_status": "Submitted",
+          "submitted_integer": 126
+        },
+        {
+          "id": "2026-II-07",
+          "passed": true,
+          "seconds": 33.71,
+          "output_tokens": 1641,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 189,
+            "input_processed": 189,
+            "thinking": 0,
+            "regular": 1640,
+            "control": 1
+          },
+          "trajectory_sha256": "c94f034c9e3fd16be4832e23b3bd9cd89ab18c4c3e010150e5a4c0ae55231aed",
+          "exit_status": "Submitted",
+          "submitted_integer": 754
+        },
+        {
+          "id": "2026-II-08",
+          "passed": true,
+          "seconds": 294.04,
+          "output_tokens": 15823,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 153,
+            "input_processed": 153,
+            "thinking": 0,
+            "regular": 15822,
+            "control": 1
+          },
+          "trajectory_sha256": "ecf7f92513aecb9a6db083ca8ddea87781f39a44bdf0264e6264cad906a28738",
+          "exit_status": "Submitted",
+          "submitted_integer": 245
+        },
+        {
+          "id": "2026-II-09",
+          "passed": true,
+          "seconds": 19.17,
+          "output_tokens": 864,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 171,
+            "input_processed": 171,
+            "thinking": 0,
+            "regular": 863,
+            "control": 1
+          },
+          "trajectory_sha256": "8eae0d19c9fc026439b86769f3a65f8ab812a3afdb2b8b9b1b7912b08b6e3dd8",
+          "exit_status": "Submitted",
+          "submitted_integer": 669
+        },
+        {
+          "id": "2026-II-11",
+          "passed": false,
+          "seconds": 19.26,
+          "output_tokens": 873,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 184,
+            "input_processed": 184,
+            "thinking": 0,
+            "regular": 872,
+            "control": 1
+          },
+          "trajectory_sha256": "92a01c6cb3396c7a29250bc6ece949cd00ed983087d9d62b1726e17112aca3b6",
+          "exit_status": "Submitted",
+          "submitted_integer": 100
+        },
+        {
+          "id": "2026-II-12",
+          "passed": false,
+          "seconds": 26.75,
+          "output_tokens": 1167,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 228,
+            "input_processed": 228,
+            "thinking": 0,
+            "regular": 1166,
+            "control": 1
+          },
+          "trajectory_sha256": "b10712504e9dc5418d27489f4d368a46a97f7e5bfc5ee194020f6ce70b995035",
+          "exit_status": "Submitted",
+          "submitted_integer": 85
+        },
+        {
+          "id": "2026-II-13",
+          "passed": false,
+          "seconds": 303.35,
+          "output_tokens": 17954,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 211,
+            "input_processed": 211,
+            "thinking": 0,
+            "regular": 17953,
+            "control": 1
+          },
+          "trajectory_sha256": "492f08af9b627ccc6581128891dfc083301d9364864808bdca36dced8fa30341",
+          "exit_status": "Submitted",
+          "submitted_integer": 12
+        },
+        {
+          "id": "2026-II-14",
+          "passed": false,
+          "seconds": 20.86,
+          "output_tokens": 873,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 258,
+            "input_processed": 258,
+            "thinking": 0,
+            "regular": 872,
+            "control": 1
+          },
+          "trajectory_sha256": "222e2a61c817d283ac07d8de7d42f66f384296b2abedb1b197094ec6ec528a32",
+          "exit_status": "Submitted",
+          "submitted_integer": 7
+        },
+        {
+          "id": "2026-II-15",
+          "passed": false,
+          "seconds": 36.05,
+          "output_tokens": 1695,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 248,
+            "input_processed": 248,
+            "thinking": 0,
+            "regular": 1694,
+            "control": 1
+          },
+          "trajectory_sha256": "a2d2f7b292bf9efa8cf5dbff51d8de775928ccb68b2f5d2390b15ec9bdca5078",
+          "exit_status": "Submitted",
+          "submitted_integer": 243
+        },
+        {
+          "id": "constraints-scheduling",
+          "passed": true,
+          "seconds": 348.67,
+          "output_tokens": 2101,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 688,
+            "input_processed": 22909,
+            "thinking": 0,
+            "regular": 2095,
+            "control": 6
+          },
+          "trajectory_sha256": "f4b96fe2443fe460293df5b08c953040df6fc410645d667eb9a2911b36a7e490",
+          "exit_status": "Submitted",
+          "grading_seconds": 2.58
+        },
+        {
+          "id": "gcode-to-text",
+          "passed": false,
+          "seconds": 94.39,
+          "output_tokens": 107,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 130,
+            "input_processed": 61793,
+            "thinking": 0,
+            "regular": 101,
+            "control": 6
+          },
+          "trajectory_sha256": "02839f06dbd7a60e786097f38fe93dc15cb29e15f3d3b9967140d92ce2b16dc8",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 2.79
+        },
+        {
+          "id": "circuit-fibsqrt",
+          "passed": false,
+          "seconds": 246.69,
+          "output_tokens": 458,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 369,
+            "input_processed": 14996,
+            "thinking": 0,
+            "regular": 452,
+            "control": 6
+          },
+          "trajectory_sha256": "7aa15aab50f5778173301de3e815599a6ddd65a6b511fc790f627ddadcbcdc3d",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 3.91
+        },
+        {
+          "id": "polyglot-c-py",
+          "passed": false,
+          "seconds": 549.29,
+          "output_tokens": 25819,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 207,
+            "input_processed": 6616,
+            "thinking": 0,
+            "regular": 25813,
+            "control": 6
+          },
+          "trajectory_sha256": "5d3450ee2e51281b18f176b49a8e404bdc626b04e16c2a4af085ac073409d2a0",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 2.02
+        }
+      ]
+    },
+    "bare_loop": {
+      "passes": 2,
+      "context": 262144,
+      "hardware": "dual_5060ti_16gb",
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "stock": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8",
+      "prefill_chunk": 512,
+      "loop_reserve_mib": 4096,
+      "expert_cache_slots": null,
+      "peak_vram_mib": [
+        14096,
+        14112
+      ],
+      "trials": [
+        {
+          "id": "2026-I-07",
+          "passed": false,
+          "seconds": 26.1,
+          "output_tokens": 1068,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 148,
+            "input_processed": 148,
+            "thinking": 0,
+            "regular": 1067,
+            "control": 1
+          },
+          "trajectory_sha256": "1af4d0270e7bd4553109cc0b993e6aaca278b9661babf8c29e874c58b3a924e9",
+          "exit_status": "Submitted",
+          "submitted_integer": 381
+        },
+        {
+          "id": "2026-I-08",
+          "passed": true,
+          "seconds": 33.03,
+          "output_tokens": 1436,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 134,
+            "input_processed": 134,
+            "thinking": 0,
+            "regular": 1435,
+            "control": 1
+          },
+          "trajectory_sha256": "48183122ef43cba7fcbd6ad0af0f5d283787d5f64e3bebfa39348c15d3ac6a8a",
+          "exit_status": "Submitted",
+          "submitted_integer": 244
+        },
+        {
+          "id": "2026-I-09",
+          "passed": true,
+          "seconds": 350.78,
+          "output_tokens": 16250,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 254,
+            "input_processed": 254,
+            "thinking": 0,
+            "regular": 16249,
+            "control": 1
+          },
+          "trajectory_sha256": "9d9d5d5a36d8d7569278f82865f7119eb735ac6dad288100cd9afd05e693d872",
+          "exit_status": "Submitted",
+          "submitted_integer": 29
+        },
+        {
+          "id": "2026-I-11",
+          "passed": false,
+          "seconds": 23.84,
+          "output_tokens": 874,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 237,
+            "input_processed": 237,
+            "thinking": 0,
+            "regular": 873,
+            "control": 1
+          },
+          "trajectory_sha256": "5b2c7926ce99849da7cddede4102ab91ac54f3a586e41a36db29c8707531d759",
+          "exit_status": "Submitted",
+          "submitted_integer": 140
+        },
+        {
+          "id": "2026-I-12",
+          "passed": true,
+          "seconds": 132.61,
+          "output_tokens": 5932,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 258,
+            "input_processed": 258,
+            "thinking": 0,
+            "regular": 5931,
+            "control": 1
+          },
+          "trajectory_sha256": "437c40998919403d41a8901fef050035b6fdc586938cfb892c40878da3ad3b58",
+          "exit_status": "Submitted",
+          "submitted_integer": 161
+        },
+        {
+          "id": "2026-I-13",
+          "passed": true,
+          "seconds": 330.99,
+          "output_tokens": 15304,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 253,
+            "input_processed": 253,
+            "thinking": 0,
+            "regular": 15303,
+            "control": 1
+          },
+          "trajectory_sha256": "3880d5e21b020b63e5f6fc0f84c4a109ac862a91068e5a13bfdc02b4b1dba3d7",
+          "exit_status": "Submitted",
+          "submitted_integer": 39
+        },
+        {
+          "id": "2026-I-14",
+          "passed": false,
+          "seconds": 19.66,
+          "output_tokens": 733,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 169,
+            "input_processed": 169,
+            "thinking": 0,
+            "regular": 732,
+            "control": 1
+          },
+          "trajectory_sha256": "3b4bbfd67a27e71997a48aabbf0796189092702f2e83289129813765eba57246",
+          "exit_status": "Submitted",
+          "submitted_integer": 445
+        },
+        {
+          "id": "2026-I-15",
+          "passed": false,
+          "seconds": 32.28,
+          "output_tokens": 1204,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 335,
+            "input_processed": 335,
+            "thinking": 0,
+            "regular": 1203,
+            "control": 1
+          },
+          "trajectory_sha256": "d484680c3660ae9d76cd3a1f3a6b734f2388fe0b556a0fa82a4b70bdf86220bb",
+          "exit_status": "Submitted",
+          "submitted_integer": 0
+        },
+        {
+          "id": "2026-II-07",
+          "passed": true,
+          "seconds": 37.04,
+          "output_tokens": 1601,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 189,
+            "input_processed": 189,
+            "thinking": 0,
+            "regular": 1600,
+            "control": 1
+          },
+          "trajectory_sha256": "b5881e17bc186b60d1c86b2ded88eb396f9d992f22e78c723cafb130b2ad47a5",
+          "exit_status": "Submitted",
+          "submitted_integer": 754
+        },
+        {
+          "id": "2026-II-08",
+          "passed": false,
+          "seconds": 359.52,
+          "output_tokens": 16886,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 153,
+            "input_processed": 153,
+            "thinking": 0,
+            "regular": 16885,
+            "control": 1
+          },
+          "trajectory_sha256": "7f84ac6a7e493c06136a4937bb5b118490746e400ffcf6d4b0d0cf4c8dc571d9",
+          "exit_status": "Submitted",
+          "submitted_integer": null
+        },
+        {
+          "id": "2026-II-09",
+          "passed": false,
+          "seconds": 24.67,
+          "output_tokens": 997,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 171,
+            "input_processed": 171,
+            "thinking": 0,
+            "regular": 996,
+            "control": 1
+          },
+          "trajectory_sha256": "0da5311d282478853e0da697eae2cf4074d8cfba321f66d8a22a251dd87aee5a",
+          "exit_status": "Submitted",
+          "submitted_integer": 550
+        },
+        {
+          "id": "2026-II-11",
+          "passed": true,
+          "seconds": 28.9,
+          "output_tokens": 1188,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 184,
+            "input_processed": 184,
+            "thinking": 0,
+            "regular": 1187,
+            "control": 1
+          },
+          "trajectory_sha256": "d7f16754132caee105a05eef46023e7ee6a73adbd93b2bae778835e72f85fd6d",
+          "exit_status": "Submitted",
+          "submitted_integer": 132
+        },
+        {
+          "id": "2026-II-12",
+          "passed": false,
+          "seconds": 28.74,
+          "output_tokens": 1116,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 228,
+            "input_processed": 228,
+            "thinking": 0,
+            "regular": 1115,
+            "control": 1
+          },
+          "trajectory_sha256": "c3e49f356a24db94c20327e2c474169c3e31bd512f21ce95b3b220cbda5be33a",
+          "exit_status": "Submitted",
+          "submitted_integer": 838
+        },
+        {
+          "id": "2026-II-13",
+          "passed": false,
+          "seconds": 21.61,
+          "output_tokens": 821,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 211,
+            "input_processed": 211,
+            "thinking": 0,
+            "regular": 820,
+            "control": 1
+          },
+          "trajectory_sha256": "e810b04b668508c75202bf65c07a1026ffbbb2167f485599cb22b10f4e4b52a3",
+          "exit_status": "Submitted",
+          "submitted_integer": 273
+        },
+        {
+          "id": "2026-II-14",
+          "passed": false,
+          "seconds": 33.78,
+          "output_tokens": 1335,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 258,
+            "input_processed": 258,
+            "thinking": 0,
+            "regular": 1334,
+            "control": 1
+          },
+          "trajectory_sha256": "2c594919a9852dfc4153d5b6c8aeac996e2d0a56855e3cd7603928fe45bfde85",
+          "exit_status": "Submitted",
+          "submitted_integer": 131
+        },
+        {
+          "id": "2026-II-15",
+          "passed": false,
+          "seconds": 24.15,
+          "output_tokens": 884,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 248,
+            "input_processed": 248,
+            "thinking": 0,
+            "regular": 883,
+            "control": 1
+          },
+          "trajectory_sha256": "19f42e4184acd1e163e26b0edfb15d86116784c606ba47643f27c2d06145a28b",
+          "exit_status": "Submitted",
+          "submitted_integer": 213
+        },
+        {
+          "id": "constraints-scheduling",
+          "passed": false,
+          "seconds": 386.24,
+          "output_tokens": 3432,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 688,
+            "input_processed": 15542,
+            "thinking": 0,
+            "regular": 3426,
+            "control": 6
+          },
+          "trajectory_sha256": "653f8127c7bc0afdccc5f771b89b3015be5b78fffe424850acc3960e157e8be0",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 2.16
+        },
+        {
+          "id": "gcode-to-text",
+          "passed": false,
+          "seconds": 504.43,
+          "output_tokens": 129,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 130,
+            "input_processed": 24909,
+            "thinking": 0,
+            "regular": 123,
+            "control": 6
+          },
+          "trajectory_sha256": "812025c31db1216d5773e477a9d9992f2a88766eb1cf62f1d9695ce9bff1cb02",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 2.77
+        },
+        {
+          "id": "circuit-fibsqrt",
+          "passed": false,
+          "seconds": 315.21,
+          "output_tokens": 1367,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 369,
+            "input_processed": 13713,
+            "thinking": 0,
+            "regular": 1361,
+            "control": 6
+          },
+          "trajectory_sha256": "ef8e00860a6603b15263e032c3dda3c53d7cd481cec6efc5ee7243a560e910f4",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 3.77
+        },
+        {
+          "id": "polyglot-c-py",
+          "passed": false,
+          "seconds": 1637.24,
+          "output_tokens": 75076,
+          "turns": 4,
+          "windows": 4,
+          "usage": {
+            "first_input": 207,
+            "input_processed": 7475,
+            "thinking": 0,
+            "regular": 75073,
+            "control": 3
+          },
+          "trajectory_sha256": "dadaffbc3f57e0de3929f50865338bc6a3059a8d42a7070f099711affb56a950",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 1120,
+            "consecutive_copies": 8,
+            "matched_characters": 8960,
+            "detected_at": 7424,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096
+            }
+          }
+        }
+      ]
+    },
+    "bare_loop_3": {
+      "passes": 3,
+      "context": 262144,
+      "hardware": "dual_5060ti_16gb",
+      "engine": "c31cc97e8d8dce90130e488cd0d1383f0c5d9b64197f88be1e2f416bb86e218e",
+      "stock": "4cb5a4601dd338133c6f68d508cff836a977f2a0a22aee1c9db01b0af4be49f8",
+      "prefill_chunk": 512,
+      "loop_reserve_mib": 4096,
+      "expert_cache_slots": 2048,
+      "peak_vram_mib": [
+        15436,
+        15438
+      ],
+      "trials": [
+        {
+          "id": "2026-I-07",
+          "passed": false,
+          "seconds": 449.55,
+          "output_tokens": 18658,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 148,
+            "input_processed": 148,
+            "regular": 18658,
+            "thinking": 0,
+            "control": 0
+          },
+          "trajectory_sha256": "bedd8dd337e8df7d9fab5e8e8ec42424876cef4296724b9be7e34e1f4c4b0287",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 760,
+            "consecutive_copies": 8,
+            "matched_characters": 6080,
+            "detected_at": 9344,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096
+            }
+          }
+        },
+        {
+          "id": "2026-I-11",
+          "passed": false,
+          "seconds": 583.18,
+          "output_tokens": 23158,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 237,
+            "input_processed": 237,
+            "thinking": 0,
+            "regular": 23156,
+            "control": 2
+          },
+          "trajectory_sha256": "0cf8a4334fd1b2a681d4202ea60cd54c4bc4fc618c69a40e6e721c7dc25783e6",
+          "exit_status": "Submitted",
+          "submitted_integer": 92
+        },
+        {
+          "id": "2026-I-14",
+          "passed": false,
+          "seconds": 845.36,
+          "output_tokens": 33997,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 169,
+            "input_processed": 169,
+            "regular": 33997,
+            "thinking": 0,
+            "control": 0
+          },
+          "trajectory_sha256": "68a308ed4e6b2bf0d8b0ff886245cc3b6b43af10319defcfce5f64c83e2bd992",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "kind": "copied_passage",
+            "matched_characters": 8192,
+            "distance_characters": 16632,
+            "detected_at": 32384,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096,
+              "min_nonoverlapping_copy": 8192,
+              "max_copy_distance": 131072
+            }
+          }
+        },
+        {
+          "id": "2026-I-15",
+          "passed": false,
+          "seconds": 220.71,
+          "output_tokens": 8705,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 335,
+            "input_processed": 335,
+            "thinking": 0,
+            "regular": 8705,
+            "control": 0
+          },
+          "trajectory_sha256": "e114d329b627e1bc694fe05ead9b318fac8858c88d0bb5b7538e835911808013",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 230,
+            "consecutive_copies": 18,
+            "matched_characters": 4140,
+            "detected_at": 8704,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096,
+              "min_nonoverlapping_copy": 8192,
+              "max_copy_distance": 131072
+            }
+          }
+        },
+        {
+          "id": "2026-II-08",
+          "passed": false,
+          "seconds": 565.85,
+          "output_tokens": 22657,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 153,
+            "input_processed": 153,
+            "thinking": 0,
+            "regular": 22657,
+            "control": 0
+          },
+          "trajectory_sha256": "b0f36681706fe773d8071698b195a13e9f1260da90a302b8ebd1b60d4665c334",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 314,
+            "consecutive_copies": 14,
+            "matched_characters": 4396,
+            "detected_at": 22656,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096,
+              "min_nonoverlapping_copy": 8192,
+              "max_copy_distance": 131072
+            }
+          }
+        },
+        {
+          "id": "2026-II-09",
+          "passed": true,
+          "seconds": 58.39,
+          "output_tokens": 2173,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 171,
+            "input_processed": 171,
+            "thinking": 0,
+            "regular": 2172,
+            "control": 1
+          },
+          "trajectory_sha256": "dba9ccaa6ba74d0fdea26f4adeeca476a13d8888f25ef29608a40b48d464c49f",
+          "exit_status": "Submitted",
+          "submitted_integer": 669
+        },
+        {
+          "id": "2026-II-11",
+          "passed": false,
+          "seconds": 96.76,
+          "output_tokens": 3663,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 184,
+            "input_processed": 184,
+            "thinking": 0,
+            "regular": 3661,
+            "control": 2
+          },
+          "trajectory_sha256": "f70a6b0d01446f935471b1be92d608df5f7c6cb01d0d37c6bc8a128cf942d41a",
+          "exit_status": "Submitted",
+          "submitted_integer": 136
+        },
+        {
+          "id": "2026-II-12",
+          "passed": false,
+          "seconds": 45.0,
+          "output_tokens": 1568,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 228,
+            "input_processed": 228,
+            "thinking": 0,
+            "regular": 1567,
+            "control": 1
+          },
+          "trajectory_sha256": "3638b68bff25a506a4646934565c047ef2e069dc280d90eb0cd5b3abd6f1566b",
+          "exit_status": "Submitted",
+          "submitted_integer": null
+        },
+        {
+          "id": "2026-II-13",
+          "passed": false,
+          "seconds": 28.19,
+          "output_tokens": 930,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 211,
+            "input_processed": 211,
+            "thinking": 0,
+            "regular": 929,
+            "control": 1
+          },
+          "trajectory_sha256": "b699eeae24b58b097d0e685a0a5ec1a690291a04b73c143b005255b2544157c0",
+          "exit_status": "Submitted",
+          "submitted_integer": 4
+        },
+        {
+          "id": "2026-II-14",
+          "passed": false,
+          "seconds": 288.2,
+          "output_tokens": 11649,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 258,
+            "input_processed": 258,
+            "thinking": 0,
+            "regular": 11649,
+            "control": 0
+          },
+          "trajectory_sha256": "0f0fbd19009d06a66b698da48d476250226c0bc3a25785b4f3592af7a60b43bf",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 1240,
+            "consecutive_copies": 8,
+            "matched_characters": 9920,
+            "detected_at": 11648,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096,
+              "min_nonoverlapping_copy": 8192,
+              "max_copy_distance": 131072
+            }
+          }
+        },
+        {
+          "id": "2026-II-15",
+          "passed": false,
+          "seconds": 75.42,
+          "output_tokens": 2751,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 248,
+            "input_processed": 248,
+            "thinking": 0,
+            "regular": 2750,
+            "control": 1
+          },
+          "trajectory_sha256": "1fbb27b5fde9243ed6a413fef3c865cbb6b2ef18c125178ceb82c48c4b18ad36",
+          "exit_status": "Submitted",
+          "submitted_integer": 651
+        },
+        {
+          "id": "constraints-scheduling",
+          "passed": false,
+          "seconds": 676.88,
+          "output_tokens": 8535,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 688,
+            "input_processed": 20011,
+            "thinking": 0,
+            "regular": 8526,
+            "control": 9
+          },
+          "trajectory_sha256": "6e302dd5b14dc7b2579657f281e2bd83f8c75b35795cf5160be9ad8e309355a5",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 1.91
+        },
+        {
+          "id": "gcode-to-text",
+          "passed": false,
+          "seconds": 564.84,
+          "output_tokens": 356,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 130,
+            "input_processed": 23248,
+            "thinking": 0,
+            "regular": 350,
+            "control": 6
+          },
+          "trajectory_sha256": "6942383a91eaef8054f1c9ca4a349a73a147ba63b2f40b9cccae2155442af7bc",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 2.93
+        },
+        {
+          "id": "circuit-fibsqrt",
+          "passed": false,
+          "seconds": 469.56,
+          "output_tokens": 2230,
+          "turns": 6,
+          "windows": 6,
+          "usage": {
+            "first_input": 369,
+            "input_processed": 17015,
+            "thinking": 0,
+            "regular": 2223,
+            "control": 7
+          },
+          "trajectory_sha256": "1692a1e0b0dd69bdc8eb32e1045fb49069a4aabf8609274be93d4b093766bf77",
+          "exit_status": "LimitsExceeded",
+          "grading_seconds": 3.44
+        },
+        {
+          "id": "polyglot-c-py",
+          "passed": false,
+          "seconds": 125.71,
+          "output_tokens": 5121,
+          "turns": 1,
+          "windows": 1,
+          "usage": {
+            "first_input": 207,
+            "input_processed": 207,
+            "thinking": 0,
+            "regular": 5121,
+            "control": 0
+          },
+          "trajectory_sha256": "288beb3fc536af11371ddd0ed54967bb08c7d762b9f971a06f6af569d343a21c",
+          "exit_status": "RepeatedOutput",
+          "repetition": {
+            "period_characters": 127,
+            "consecutive_copies": 33,
+            "matched_characters": 4191,
+            "detected_at": 5120,
+            "policy": {
+              "min_copies": 8,
+              "min_characters": 4096,
+              "max_period": 4096,
+              "min_nonoverlapping_copy": 8192,
+              "max_copy_distance": 131072
+            }
+          }
+        }
+      ]
+    }
+  },
+  "source_result_sha256": "d736cc5255f4a515cfb0754f05936117a5d27a5c5d380e33f24a050e3c412cdd",
+  "operator_stops": [
+    {
+      "arm": "bare_loop",
+      "id": "polyglot-c-py",
+      "final_call_output_tokens": 72226,
+      "total_tokens": 75076,
+      "stream_sha256": "9a42be1921d23bf8d2c9c36f43fd4f3318682e0bae257c0fb24859bd824abdbe",
+      "period_characters": 1120,
+      "verified_copies_in_final_suffix": 180
+    },
+    {
+      "arm": "bare_loop_3",
+      "id": "2026-I-07",
+      "final_call_output_tokens": 18658,
+      "total_tokens": 18658,
+      "stream_sha256": "9b48eec6c784b44a4c3d10721805b591dd92d3decfc5bf38bc194e6c2ab66736",
+      "period_characters": 760,
+      "verified_copies_in_final_suffix": 38
+    },
+    {
+      "arm": "bare_loop_3",
+      "id": "2026-I-14",
+      "final_call_output_tokens": 33997,
+      "total_tokens": 33997,
+      "stream_sha256": "9d17c48a3ceb546bcc41d09c95050943b5dd33a5efe3c0212c5a5a881e19b111",
+      "distance_characters": 16632,
+      "verified_final_suffix_characters": 11700
+    }
+  ]
+}
