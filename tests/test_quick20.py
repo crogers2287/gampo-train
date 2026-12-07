@@ -66,6 +66,8 @@ def test_scoreboard_distinguishes_compiler_errors_from_generation_failures():
     assert failure_reason(trial) == "C compilation failed"
     assert failure_reason(trial | {"exit_status": "RepeatedOutput"}) == "Repeated output"
     assert failure_reason(trial | {"verifier": "1 failed: wrong Fibonacci output"}) == "Task checks failed"
+    missing = "E       FileNotFoundError: [Errno 2] No such file or directory: '/app/out.txt'"
+    assert failure_reason(trial | {"verifier": missing}) == "Grader could not find /app/out.txt"
 
 
 def test_generation_continues_past_physical_window_until_eos():

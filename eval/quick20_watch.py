@@ -25,10 +25,16 @@ def failure_reason(trial):
         return "Stopped by operator"
     if trial["passed"]:
         return None
-    if trial.get("suite") == "terminal" and re.search(
-        r"(?m)^/app/[^\n:]+\.c:\d+:\d+: (?:fatal )?error:", trial.get("verifier", "")
-    ):
-        return "C compilation failed"
+    if trial.get("suite") == "terminal":
+        report = trial.get("verifier", "")
+        if re.search(r"(?m)^/app/[^\n:]+\.c:\d+:\d+: (?:fatal )?error:", report):
+            return "C compilation failed"
+        missing = re.search(
+            r"(?m)^E\s+FileNotFoundError: \[Errno 2\] No such file or directory: '(/app/[\w./-]{1,120})'$",
+            report,
+        )
+        if missing:
+            return f"Grader could not find {missing[1]}"
     if trial.get("parsed") is False:
         final = re.findall(
             r"(?im)^\s*(?:final(?: answer)?|answer)\s*[:=]\s*(-?\d+)\s*[.!]?\s*$",
