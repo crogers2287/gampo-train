@@ -105,6 +105,7 @@
   "base_sha256": "bf3508be2b110236fe6142182821ef774a7dce3fa18f0c5dc94cd7c49d2531fb",
   "basalt_revision": "a8c99e072946458da9744423202cb2d3795cefa9",
   "seed": 818,
+  "eos_token_ids": [248046, 248044],
   "sampling_profiles": {
     "non-thinking": {
       "temperature": 0.7,

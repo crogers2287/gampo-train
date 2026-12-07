@@ -103,6 +103,7 @@ def scoreboard(out):
     return dict(
         tasks=tasks,
         arms=arms,
+        stopped_at=read(out / "stopped.json").get("time"),
         run_config=read(out / "sampling.json"),
         now=time(),
         question_tokens=read(HERE / "quick20_question_tokens.json"),

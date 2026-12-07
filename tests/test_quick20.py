@@ -70,7 +70,7 @@ def test_generation_continues_past_physical_window_until_eos():
         calls.append(offset)
         return expected[offset : offset + count]
 
-    tokens, windows = generate_until_eos([1, 2, 3], 24, 999, generate)
+    tokens, windows = generate_until_eos([1, 2, 3], 24, {999}, generate)
     assert tokens == expected and windows == len(calls) and windows > 3
 
 
@@ -91,18 +91,58 @@ def test_target_third_pass_only_at_failures():
         third_pass_selection(ids, first[:-1], second)
 
 
+@pytest.mark.parametrize("stop", [248044, 248046])
+@pytest.mark.parametrize("length", [2, 15])
+def test_qwen_end_tokens_stop_even_at_window_boundary(stop, length):
+    from eval.quick20 import PROTOCOL
+    from eval.quick20_native import generate_until_eos, split_output
+
+    ends = set(json.loads(PROTOCOL.read_text())["eos_token_ids"])
+
+    def generate(prefix, count, offset):
+        assert count == 15 and offset == 0
+        return [5] * (length - 1) + [stop]
+
+    ids, windows = generate_until_eos([3], 24, ends, generate)
+    assert windows == 1
+    assert split_output(ids, 10, 30, ends, False) == (
+        [5] * (length - 1), dict(regular=length - 1, thinking=0, control=1)
+    )
+
+
+def test_engine_must_advertise_both_registered_qwen_end_tokens(tmp_path):
+    from contextlib import nullcontext
+    import sys
+
+    for advertised in ("248044,248046", "248046"):
+        engine = tmp_path / "engine"
+        engine.write_text(
+            f"#!{sys.executable}\n"
+            f"print('INFO eos_ids={advertised}')\n"
+            "print('READY 8192', flush=True)\n"
+            "assert input() == 'QUIT'\n"
+        )
+        engine.chmod(0o700)
+        expected = nullcontext() if "," in advertised else pytest.raises(RuntimeError, match="end tokens")
+        with expected, rollout_engine(
+            engine, "model", "profile", "dual_5060ti_16gb", None, 8192, tmp_path / "log",
+            passes=1, expected_eos_ids={248046, 248044}
+        ):
+            pass
+
+
 def test_token_accounting_and_out_of_range_submission():
     from eval.quick20_native import split_output
     from eval.quick20_watch import failure_reason
 
-    visible, usage = split_output([10, 20, 21, 30, 12, 99], 10, 30, 99, False)
+    visible, usage = split_output([10, 20, 21, 30, 12, 99], 10, 30, {99}, False)
     assert visible == [12]
     assert usage == {
         "thinking": 2,
         "regular": 1,
         "control": 3,
     }
-    assert split_output([20, 21, 30, 12, 99], 10, 30, 99, True) == (
+    assert split_output([20, 21, 30, 12, 99], 10, 30, {99}, True) == (
         [12], dict(thinking=2, regular=1, control=2)
     )
     assert (

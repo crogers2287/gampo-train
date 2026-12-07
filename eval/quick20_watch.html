@@ -329,7 +329,7 @@
                   ? " · " +
                     title(a.task) +
                     " · " +
-                    duration(Math.max(0, s.now - a.since)) +
+                    duration(Math.max(0, (s.stopped_at ?? s.now) - a.since)) +
                     (a.tokens
                       ? " · " + a.tokens.toLocaleString() + " tokens"
                       : "")
@@ -367,6 +367,8 @@
                   ? x.passed
                     ? "pass"
                     : "fail"
+                  : s.stopped_at && a.task === id
+                    ? "unfinished"
                   : a.task === id && ["running", "grading"].includes(a.phase)
                     ? a.phase
                     : a.passes === 3 && s.skipped.includes(id)
@@ -380,6 +382,7 @@
                     fail: "Fail",
                     running: "Working",
                     grading: "Grading",
+                    unfinished: "Unfinished",
                     queued: "—",
                     skipped: "Skipped",
                   }[state],
@@ -393,7 +396,7 @@
                   (x.limit ? " · Limit reached" : "") +
                   (x.reason ? " · " + x.reason : "")
                 : state === "queued"
-                  ? "Awaiting attempt"
+                  ? (s.stopped_at ? "Not run" : "Awaiting attempt")
                   : state;
               cell.append(badge);
               if (x?.seconds != null)
@@ -451,7 +454,8 @@
         bar.max = total;
         bar.value = complete;
         document.querySelector("#connection").textContent =
-          "● Live · " + new Date(s.now * 1000).toLocaleTimeString();
+          (s.stopped_at ? "Stopped · " : "● Live · ") +
+          new Date((s.stopped_at ?? s.now) * 1000).toLocaleTimeString();
       } catch {
         document.querySelector("#connection").textContent =
           "Disconnected · Retrying…";

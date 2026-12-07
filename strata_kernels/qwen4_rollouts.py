@@ -35,7 +35,8 @@ def rollout_context(prompt_tokens, max_new_tokens):
 
 @contextmanager
 def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log, *, passes=2,
-                   single_pass_adapter=False, bare_loop=False, stock_expert_kernels=False):
+                   single_pass_adapter=False, bare_loop=False, stock_expert_kernels=False,
+                   expected_eos_ids=None):
     env = os.environ.copy()
     env.pop("GAMPO_TRAIN_IO", None)
     env.pop("GAMPO_REPLAY_TAPE", None)
@@ -87,11 +88,16 @@ def rollout_engine(engine, pack, expert_profile, profile, overlay, context, log,
             flags, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=env, text=True, bufsize=1
         )
         try:
+            advertised_eos = set()
             for line in proc.stdout:
+                if expected_eos_ids is not None and line.startswith("INFO eos_ids="):
+                    advertised_eos = {int(value) for value in line.split("=", 1)[1].strip().split(",") if value}
                 if line.startswith("READY "):
                     break
             else:
                 raise RuntimeError(f"Basalt failed to start; see {log}")
+            if expected_eos_ids is not None and advertised_eos != set(expected_eos_ids):
+                raise RuntimeError(f"Basalt reported different end tokens: {sorted(advertised_eos)}")
             yield proc
             proc.stdin.write("QUIT\n")
             proc.stdin.flush()

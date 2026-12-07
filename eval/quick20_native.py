@@ -37,7 +37,7 @@ def encode_dialog(encoder, tokenizer, messages, thinking):
     ]
 
 
-def generate_until_eos(prompt, context, eos, generate):
+def generate_until_eos(prompt, context, eos_ids, generate):
     """Keep all emitted tokens. Refill a physical context window when necessary."""
     capacity = context - 8
     if len(prompt) >= capacity:
@@ -55,7 +55,7 @@ def generate_until_eos(prompt, context, eos, generate):
             raise RuntimeError("invalid native continuation length")
         output.extend(ids)
         windows += 1
-        if ids[-1] == eos:
+        if ids[-1] in eos_ids:
             return output, windows
         if len(ids) < count:
             raise RuntimeError(
@@ -63,14 +63,14 @@ def generate_until_eos(prompt, context, eos, generate):
             )
 
 
-def split_output(ids, open_think, close_think, eos, thinking):
+def split_output(ids, open_think, close_think, eos_ids, thinking):
     visible = []
     counts = dict(thinking=0, regular=0, control=0)
     for token in ids:
         if token == open_think or token == close_think:
             thinking = token == open_think
             counts["control"] += 1
-        elif token == eos:
+        elif token in eos_ids:
             counts["control"] += 1
         else:
             counts["thinking" if thinking else "regular"] += 1
@@ -83,6 +83,7 @@ def main(args):
     protocol = ROOT / "eval/quick20.json"
     rules = json.loads(protocol.read_text())
     sampling = rules["sampling_profiles"][args.mode]
+    eos_ids = frozenset(rules["eos_token_ids"])
     thinking = args.mode == "thinking"
     arm = rules["arms"][args.arm]
     passes = arm["passes"]
@@ -120,6 +121,7 @@ def main(args):
                 args.out / "stock.log",
                 passes=1,
                 stock_expert_kernels=True,
+                expected_eos_ids=eos_ids,
             ) as proc:
                 setup_status("Running the stock practice question")
                 ids, lp = sample(proc, control, 32, rules["seed"], 0)
@@ -156,6 +158,7 @@ def main(args):
                 passes=stamp["passes"],
                 bare_loop=raw,
                 stock_expert_kernels=True,
+                expected_eos_ids=eos_ids,
             ) as proc,
         ):
             if raw:
@@ -188,7 +191,6 @@ def main(args):
                 if len(prompt) + 8 >= rules["context"]:
                     send(dict(overflow=len(prompt)))
                     continue
-                eos = pack.metadata["tokenizer.ggml.eos_token_id"]
 
                 processed_input = 0
 
@@ -207,9 +209,9 @@ def main(args):
                     return ids
 
                 ids, windows = generate_until_eos(
-                    prompt, rules["context"], eos, generate
+                    prompt, rules["context"], eos_ids, generate
                 )
-                visible, usage = split_output(ids, open_think, close_think, eos, thinking)
+                visible, usage = split_output(ids, open_think, close_think, eos_ids, thinking)
                 send(
                     dict(
                         text=tok.decode(visible),
