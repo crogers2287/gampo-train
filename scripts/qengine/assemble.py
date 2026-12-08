@@ -85,14 +85,21 @@ def finalize(src, stock, out):
                 f"incompatible tensor names, dimensions or dtypes in {name}"
             )
         entries[name] = header(out / name)
-    for key, name in index["weight_map"].items():
-        if key not in entries[name]:
-            raise ValueError(f"invalid weight map entry {name} {key}")
-    union = {k for v in entries.values() for k in v}
-    # Stock's index may omit its INT6 high bit planes. Index every tensor we export.
+    stock_map = index["weight_map"]
+    union = {key for tensors in entries.values() for key in tensors}
+    # The stock JSON was inherited from an earlier INT4 model. Physical tensor
+    # headers are authoritative. Keep stock's valid choice for duplicated MTP keys.
+    weight_map = {
+        key: name
+        for key, name in stock_map.items()
+        if name in entries and key in entries[name]
+    }
+    stale_count = len(stock_map) - len(weight_map)
+    missing_count = len(union - weight_map.keys())
     for name, tensors in entries.items():
         for key in tensors:
-            index["weight_map"].setdefault(key, name)
+            weight_map.setdefault(key, name)
+    index["weight_map"] = weight_map
     if set(index["weight_map"]) != union:
         raise ValueError("index does not match the candidate")
     index["metadata"] = {
@@ -127,6 +134,8 @@ def finalize(src, stock, out):
         "source": (src / "GAMPO_SOURCE_REVISION").read_text().strip(),
         "qengine": QENGINE,
         "verified_files": len(entries),
+        "stale_stock_index_entries_removed": stale_count,
+        "physical_tensors_added_to_index": missing_count,
         "indexed_tensors": len(union),
         "bytes": index["metadata"]["total_size"],
     }
