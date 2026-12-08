@@ -1,0 +1,385 @@
+{
+  "date_utc": "2026-12-08",
+  "hardware": "Randy, 2 x RTX 3090 24 GiB",
+  "engine": "QEngine 1.7.4",
+  "image": "ghcr.io/bpx03/qengine@sha256:9357b49f4bfcee79d766d9c2581b81a51b56d73bcecba83acbf5ce2c25bea5a8",
+  "model_route": "qwen4-35b-a3b-qengine",
+  "context_window": 1048576,
+  "checkpoint_mounted_read_only": true,
+  "conversion": {
+    "source": "184bef25ada4bf9e4b7f5a017ae7f267ab61e20f",
+    "qengine": "3fe0a6b01cb8662591abeae2ae8373c5851ca6fe",
+    "verified_files": 84,
+    "stale_stock_index_entries_removed": 164,
+    "physical_tensors_added_to_index": 362,
+    "indexed_tensors": 2412,
+    "bytes": 54188353528
+  },
+  "calibration": {
+    "token_sha256": "6952c9ef9b52b0977ed1608112524462dceab14e31745b58c8fd5c447f5fcb66",
+    "tokens": 1536,
+    "sequence_length": 128,
+    "documents": [
+      "README.md",
+      "PHASE-5.md",
+      "qwen4_training.py",
+      "README.md",
+      "config.json",
+      "decoder.py"
+    ],
+    "source": "184bef25ada4bf9e4b7f5a017ae7f267ab61e20f",
+    "program_sha256": "4c72b42d00e72a4975c301b7c98a35d6d948fbf18f122ffe95c4bee84e8419b3"
+  },
+  "lookup_table_vs_stock": {
+    "tensor_count": 128,
+    "identical_payloads": 128,
+    "compared_bytes": 20800465920,
+    "checked_rows_vs_bf16": 8192,
+    "mean_relative_row_error_percent": 0.6416,
+    "max_relative_row_error_percent": 1.1008
+  },
+  "heldout_expert_weight_fidelity": {
+    "source": "184bef25ada4bf9e4b7f5a017ae7f267ab61e20f",
+    "passages": 6,
+    "next_token_positions": 258,
+    "kl_nats": 0.018717516100624318,
+    "mean_true_token_nll_change_nats": -0.01440213041654391,
+    "top1_agreement": 0.9186046511627907,
+    "thresholds": {
+      "max_kl_nats": 0.15,
+      "max_nll_increase_nats": 0.15
+    },
+    "passed": true
+  },
+  "unbound": {
+    "hermes": {
+      "route": "qwen4-35b-a3b-qengine",
+      "read_file_called": true,
+      "tool_result_contains_code": true,
+      "final_exact": true,
+      "passed": true,
+      "elapsed_seconds": 33.396
+    },
+    "short_prompt": {
+      "model": "qwen4-35b-a3b-qengine",
+      "local_content_tokens": 4039,
+      "usage": {
+        "prompt_tokens": 4062,
+        "completion_tokens": 13,
+        "total_tokens": 4075,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4062,
+        "prompt_ms": 412.651,
+        "prompt_per_token_ms": 0.102,
+        "prompt_per_second": 9843.66,
+        "predicted_n": 13,
+        "predicted_ms": 995.888,
+        "predicted_per_token_ms": 76.607,
+        "predicted_per_second": 13.05,
+        "ttft_s": 34.85,
+        "tok_s": 13.05
+      },
+      "first_token_seconds": 34.873253365047276,
+      "wall_seconds": 35.86920416704379,
+      "finish_reason": "stop",
+      "exact_retrieval": true,
+      "passed": true
+    },
+    "million_token_prompt": {
+      "model": "qwen4-35b-a3b-qengine",
+      "local_content_tokens": 1048135,
+      "usage": {
+        "prompt_tokens": 1048158,
+        "completion_tokens": 13,
+        "total_tokens": 1048171,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1048158,
+        "prompt_ms": 439918.334,
+        "prompt_per_token_ms": 0.42,
+        "prompt_per_second": 2382.62,
+        "predicted_n": 13,
+        "predicted_ms": 165.072,
+        "predicted_per_token_ms": 12.698,
+        "predicted_per_second": 78.75,
+        "ttft_s": 460.987,
+        "tok_s": 78.75
+      },
+      "first_token_seconds": 465.3555719309952,
+      "wall_seconds": 465.5342987650074,
+      "finish_reason": "stop",
+      "exact_retrieval": true,
+      "passed": true
+    },
+    "live_decode": {
+      "route": "qwen4-35b-a3b-qengine",
+      "runs": [
+        {
+          "topic": "observing tides",
+          "usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 256,
+            "total_tokens": 304,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 48,
+            "prompt_ms": 42.187,
+            "prompt_per_token_ms": 0.879,
+            "prompt_per_second": 1137.8,
+            "predicted_n": 256,
+            "predicted_ms": 4632.656,
+            "predicted_per_token_ms": 18.096,
+            "predicted_per_second": 55.26,
+            "ttft_s": 2.481,
+            "tok_s": 55.26
+          },
+          "finish_reason": "length",
+          "seconds": 7.1229485149960965
+        },
+        {
+          "topic": "restoring old railway clocks",
+          "usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 606.978,
+            "prompt_per_token_ms": 12.387,
+            "prompt_per_second": 80.73,
+            "predicted_n": 256,
+            "predicted_ms": 2626.767,
+            "predicted_per_token_ms": 10.261,
+            "predicted_per_second": 97.46,
+            "ttft_s": 1.325,
+            "tok_s": 97.46
+          },
+          "finish_reason": "length",
+          "seconds": 3.960661004995927
+        },
+        {
+          "topic": "mapping walking trails",
+          "usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 256,
+            "total_tokens": 304,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 48,
+            "prompt_ms": 63.538,
+            "prompt_per_token_ms": 1.324,
+            "prompt_per_second": 755.46,
+            "predicted_n": 256,
+            "predicted_ms": 2326.755,
+            "predicted_per_token_ms": 9.089,
+            "predicted_per_second": 110.02,
+            "ttft_s": 0.073,
+            "tok_s": 110.02
+          },
+          "finish_reason": "length",
+          "seconds": 2.4067374700680375
+        }
+      ],
+      "decode_tokens_per_second": [
+        55.26,
+        97.46,
+        110.02
+      ]
+    },
+    "quiet_decode": {
+      "isolated_runs": [],
+      "observation_seconds": 60.268338097957894
+    },
+    "published_probe_recheck": {
+      "hermes": {
+        "route": "qwen4-35b-a3b-qengine",
+        "read_file_called": true,
+        "tool_result_contains_code": true,
+        "final_exact": true,
+        "passed": true,
+        "elapsed_seconds": 6.692
+      },
+      "short_prompt": {
+        "model": "qwen4-35b-a3b-qengine",
+        "local_content_tokens": 4039,
+        "usage": {
+          "prompt_tokens": 4062,
+          "completion_tokens": 13,
+          "total_tokens": 4075,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 4062,
+          "prompt_ms": 481.356,
+          "prompt_per_token_ms": 0.119,
+          "prompt_per_second": 8438.65,
+          "predicted_n": 13,
+          "predicted_ms": 153.068,
+          "predicted_per_token_ms": 11.774,
+          "predicted_per_second": 84.93,
+          "ttft_s": 0.482,
+          "tok_s": 84.93
+        },
+        "first_token_seconds": 0.5187957379966974,
+        "wall_seconds": 0.6709806220605969,
+        "finish_reason": "stop",
+        "exact_retrieval": true,
+        "passed": true
+      }
+    }
+  },
+  "stock_control": {
+    "hermes": {
+      "route": "qwen4-35b-a3b-qengine",
+      "read_file_called": true,
+      "tool_result_contains_code": true,
+      "final_exact": true,
+      "passed": true,
+      "elapsed_seconds": 2.925
+    },
+    "short_prompt": {
+      "model": "qwen4-35b-a3b-qengine",
+      "local_content_tokens": 4040,
+      "usage": {
+        "prompt_tokens": 4063,
+        "completion_tokens": 14,
+        "total_tokens": 4077,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4063,
+        "prompt_ms": 388.506,
+        "prompt_per_token_ms": 0.096,
+        "prompt_per_second": 10458.02,
+        "predicted_n": 14,
+        "predicted_ms": 55.389,
+        "predicted_per_token_ms": 3.956,
+        "predicted_per_second": 252.76,
+        "ttft_s": 0.395,
+        "tok_s": 252.76
+      },
+      "first_token_seconds": 0.41901639103889465,
+      "wall_seconds": 0.47484712419100106,
+      "finish_reason": "stop",
+      "exact_retrieval": true,
+      "passed": true
+    },
+    "live_decode": {
+      "route": "qwen4-35b-a3b-qengine",
+      "runs": [
+        {
+          "topic": "observing tides",
+          "usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 256,
+            "total_tokens": 304,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 48,
+            "prompt_ms": 36.2,
+            "prompt_per_token_ms": 0.754,
+            "prompt_per_second": 1325.97,
+            "predicted_n": 256,
+            "predicted_ms": 1548.99,
+            "predicted_per_token_ms": 6.051,
+            "predicted_per_second": 165.27,
+            "ttft_s": 0.042,
+            "tok_s": 165.27
+          },
+          "finish_reason": "length",
+          "seconds": 1.6056890350300819
+        },
+        {
+          "topic": "restoring old railway clocks",
+          "usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 30.764,
+            "prompt_per_token_ms": 0.628,
+            "prompt_per_second": 1592.75,
+            "predicted_n": 256,
+            "predicted_ms": 1323.236,
+            "predicted_per_token_ms": 5.169,
+            "predicted_per_second": 193.47,
+            "ttft_s": 0.404,
+            "tok_s": 193.47
+          },
+          "finish_reason": "length",
+          "seconds": 1.7445711658801883
+        },
+        {
+          "topic": "mapping walking trails",
+          "usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 256,
+            "total_tokens": 304,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 48,
+            "prompt_ms": 45.495,
+            "prompt_per_token_ms": 0.948,
+            "prompt_per_second": 1055.07,
+            "predicted_n": 256,
+            "predicted_ms": 1327.815,
+            "predicted_per_token_ms": 5.187,
+            "predicted_per_second": 192.8,
+            "ttft_s": 0.046,
+            "tok_s": 192.8
+          },
+          "finish_reason": "length",
+          "seconds": 1.3834846911486238
+        }
+      ],
+      "decode_tokens_per_second": [
+        165.27,
+        193.47,
+        192.8
+      ]
+    }
+  },
+  "conditions": "The stock and Unbound live tests ran at different times on the shared production route. Each lookup used a newly generated code. Quiet decode samples required no other active or queued request before and after, and an increment of exactly one in the request counter."
+}

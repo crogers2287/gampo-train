@@ -115,8 +115,11 @@ def main():
             alt = layer(
                 alt, position_embeddings=rope, attention_mask=mask, ple_input_ids=ids
             )
+        cosine = F.cosine_similarity(
+            hidden.flatten().double(), alt.flatten().double(), dim=0
+        )
         print(
-            f"compared layer {i}, hidden cosine {F.cosine_similarity(hidden.flatten(), alt.flatten()).item():.6f}",
+            f"compared layer {i}, hidden cosine {cosine.item():.6f}",
             flush=True,
         )
         del layer
